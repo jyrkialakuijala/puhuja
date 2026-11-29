@@ -41,6 +41,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "rng.h"
+
 namespace puhuja {
 
 // A second-order low-pass (RBJ), self-contained so the line links alone.
@@ -304,7 +306,7 @@ class VocalTractLine {
   float output() const { return out_; }  // the radiated sound, anti-aliased
   const TransmissionLine& oral() const { return oral_; }
   float velumArea() const { return an_; }  // the velum's opening as the nasal branch sees it (cm^2)
-  void reseed(uint64_t s) { rng_ = s | 1; }  // PUHUJA_SEED: the frication noise starts over from s (never 0)
+  void reseed(uint64_t s) { rng_ = s | 1; fixedRng_.reseed(s); }  // PUHUJA_SEED: the frication noise starts over from s (never 0)
 
  private:
   float noise();
@@ -388,6 +390,7 @@ class VocalTractLine {
   float softHoldA_ = -1.0f, softHoldRe_ = 0;  // the area and the mean Re while the envelope was last fed (LINE_NOISE_SOFT_HOLD)
   float winMin_[32] = {}, winSum_[32] = {}, winMinOld_ = 0, winSumOld_ = 0; int winI_ = 0, winN_ = 0;  // (LINE_NOISE_SOFT_WIN_MS)
   float softA_ = -1.0f; int softK_ = -1;  // the area and place a substep ago (is the constriction opening?)
+  Rng fixedRng_{1611686018427387904ull};  // LINE_NOISE_RNG 1's generator (rng.h)
 };
 
 }  // namespace puhuja

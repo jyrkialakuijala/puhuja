@@ -288,14 +288,14 @@ constexpr float kReRoundFactor = 2.0f * TransmissionLine::kRho / kMuAir;
 uint64_t sar(uint64_t a, int shift) { return static_cast<uint64_t>(static_cast<int64_t>(a) >> shift); }
 uint64_t rotOld(uint64_t a, int shift) { return sar(a, shift) | (a << (64 - shift)); }
 
-// LINE_NOISE_RNG 1: filters.h's nextNoise, uniform in [-1, 1). The first form's output lies in [-2, 0) (mean -1.12,
+// LINE_NOISE_RNG 1: filters.h's nextNoise (rng.h's generator, fixedRng_), uniform in [-1, 1). The first form's output lies in [-2, 0) (mean -1.12,
 // 62 % below -1): harmless while every consumer is high-passed, but a thump on each fricative on a path that is not
 // (review dsp.md B4). A different sequence, so a different draw of every hiss: not yet heard.
 const bool kNoiseRngFixed = param("LINE_NOISE_RNG", 0.0f) > 0;
 }  // namespace
 
 float VocalTractLine::noise() {
-  if (kNoiseRngFixed) return nextNoise(rng_);
+  if (kNoiseRngFixed) return nextNoise(fixedRng_);
   rng_ += rotOld(rng_, 15);
   rng_ ^= sar(rng_, 17);
   rng_ += rotOld(rng_, 31);

@@ -12037,18 +12037,15 @@ size_t Synth::pull(float* out, size_t n) {
 float Synth::noise() { return nextNoise(rng_); }
 
 namespace {
-uint64_t splitMix(uint64_t x) {  // a 64-bit mix (splitmix64's finaliser)
-  x += 0x9e3779b97f4a7c15ull;
-  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
-  x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
-  return x ^ (x >> 31);
-}
+constexpr uint64_t kLineTag = 0x6c696e65ull;  // ("line": the line tract's frication noise, a stream of its own)
 }  // namespace
 
+// The seeds mixed by rng.h's own seeding (splitmix64): the shared generator from the seed, the line's from the seed
+// and its tag; at each input line both from the seed and the line's key.
 void Synth::seedNoise(uint64_t seed) {
   seed_ = seed ? seed : 1;
-  rng_ = splitMix(seed_) | 1;
-  line_.reseed(splitMix(seed_ ^ 0x6c696e65ull));
+  rng_.reseed(seed_);
+  line_.reseed(Rng(seed_ ^ kLineTag).next());
 }
 
 void Synth::markInputLine(uint64_t key) {
@@ -12059,9 +12056,9 @@ void Synth::markInputLine(uint64_t key) {
 
 float Synth::tick() {
   while (!reseeds_.empty() && reseeds_.front().first <= t_) {  // PUHUJA_SEED: an input line begins
-    const uint64_t s = splitMix(seed_ ^ splitMix(reseeds_.front().second));
-    rng_ = s | 1;
-    line_.reseed(splitMix(s ^ 0x6c696e65ull));
+    const uint64_t s = Rng(seed_ ^ Rng(reseeds_.front().second).next()).next();
+    rng_.reseed(s);
+    line_.reseed(Rng(s ^ kLineTag).next());
     if (std::getenv("PUHUJA_SEED_TRACE")) std::fprintf(stderr, "reseed t %.4f key %016llx\n", t_ / fs_, static_cast<unsigned long long>(reseeds_.front().second));
     reseeds_.pop_front();
   }

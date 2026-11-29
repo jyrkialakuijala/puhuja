@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+
+#include "rng.h"
 #include <cstdint>
 
 namespace puhuja {
@@ -31,16 +33,8 @@ inline float polyBlep(float t, float dt) {
   return 0.0f;
 }
 
-// 64-bit noise: a multiply by a large odd constant (carries the low bits
-// up), then xorshifts to the right (carry the high bits back down). Each
-// step is a bijection, so the state never reaches 0. The top 24 bits are
-// used. Uniform in [-1, 1).
-inline float nextNoise(uint64_t& rng) {
-  rng *= 0x9e3779b97f4a7c15ull;
-  rng ^= rng >> 32;
-  rng ^= rng >> 29;
-  return static_cast<float>(rng >> 40) * (1.0f / 8388608.0f) - 1.0f;
-}
+// Noise, uniform in [-1, 1) (24 bits): the next draw of rng.h's generator.
+inline float nextNoise(Rng& rng) { return rng.uniform(); }
 
 // Second-order resonator (Klatt 1980 form), unity gain at DC.
 class Resonator {

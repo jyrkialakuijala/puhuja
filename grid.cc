@@ -189,10 +189,8 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
     for (int j = 0; j < L; ++j)
       for (int i = 0; i < S; ++i) {
         const float taper = 1.0f - kTaper + kTaper * std::sin(kPi * (i + 0.5f) / S);
-        unsigned hsh = 2654435761u * (1u + f * 1000u + j * 100u + i);
-        hsh ^= hsh >> 13;
-        hsh *= 0x5bd1e995u;
-        const float pattern = static_cast<float>((hsh >> 8) & 0xffff) / 32767.5f - 1.0f;  // -1..1
+        Rng cell((uint64_t(f) << 32) | (uint64_t(j) << 16) | uint64_t(i));  // (each mass its own draw, the same every time)
+        const float pattern = cell.uniform();  // -1..1
         mass[f][j][i] = kLayerMass[j] / S * taper * (1.0f + kInhom * pattern) * (f == 1 ? 1.0f + kAsym : 1.0f) * massMul('M', f, j, i) *
                         kRowMass[j] * kColMass[i];
         const float w0 = 2 * kPi * kNaturalF0;

@@ -135,7 +135,7 @@ std::vector<Larynx::Param> Larynx::controls() const {
 // ---------------------------------------------------------------------------
 // FoldLarynx
 
-void FoldLarynx::init(float fs, float baseF0, uint64_t* rng) {
+void FoldLarynx::init(float fs, float baseF0, Rng* rng) {
   (void)baseF0;
   fs_ = fs;
   rng_ = rng;
@@ -463,7 +463,7 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
 // ---------------------------------------------------------------------------
 // PulseLarynx
 
-void PulseLarynx::init(float fs, float baseF0, uint64_t* rng) {
+void PulseLarynx::init(float fs, float baseF0, Rng* rng) {
   fs_ = fs;
   baseF0_ = baseF0;
   folds_.init(fs, baseF0, rng);
@@ -577,7 +577,7 @@ void PulseLarynx::step(const LarynxControl& c, LarynxOutput& out) {
 // ---------------------------------------------------------------------------
 // WaveLarynx
 
-void WaveLarynx::init(float fs, float baseF0, uint64_t* rng) {
+void WaveLarynx::init(float fs, float baseF0, Rng* rng) {
   (void)baseF0;
   (void)rng;
   kTriLeak_ = 2.0f * kPi * 5.0f / fs;  // ~5 Hz: removes drift, keeps the shape

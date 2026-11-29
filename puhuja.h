@@ -873,7 +873,7 @@ class Synth {
   float pitch1_ = 0, pitch2_ = 0;  // smoothed pitch multiplier (two stages)
   float kPitchLag_ = 0;
   float duty_ = 0.5f;  // carrier duty for the current cycle
-  uint64_t rng_ = 0x123456789abcdef1ull;
+  Rng rng_{0x123456789abcdef1ull};
   uint64_t seed_ = 0;  // PUHUJA_SEED (seedNoise; 0: none)
   std::deque<std::pair<double, uint64_t>> reseeds_;  // (plan time, line key): markInputLine's reseeds, applied in tick()
 
