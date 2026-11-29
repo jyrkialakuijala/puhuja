@@ -12880,6 +12880,7 @@ float Synth::tick() {
     }
     lc.restX = adduction_ * (expr_.empty() ? 1.0f : exprAdduct_);  // (setAdduction, Expr::adduct)
     lc.shield = shield_, lc.shieldHz = shieldHz_;  // (setTractShield)
+    lc.bulge = bulge_, lc.bulgeHz = bulgeHz_, lc.bulgeZeta = bulgeZeta_;  // (setFoldBulge)
     {  // (setFoldMass)
       float m = 1.0f;
       if (foldKneeHz_ > 0 && foldKnee2Hz_ <= 0) {
@@ -12893,7 +12894,6 @@ float Synth::tick() {
       }
       lc.foldMass = foldMass_ * m;
     }
-    lc.bulge = bulge_, lc.bulgeHz = bulgeHz_, lc.bulgeZeta = bulgeZeta_;  // (setFoldBulge)
     lc.pitchControl = pitchControl_;
     if (!tensionMap_.empty()) {  // (singing: the tension known for this pitch)
       const float at = std::clamp(12.0f * std::log2(std::max(lc.f0, 1.0f) / tensionLoHz_), 0.0f, static_cast<float>(tensionMap_.size() - 1));

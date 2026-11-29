@@ -52,14 +52,14 @@ class StringFolds {
   // Displacement (cm, outward > 0) and velocity: [layer][lane].
   alignas(64) float x_[kLayers][kLanes] = {};
   alignas(64) float v_[kLayers][kLanes] = {};
+  // (STRING_BULGE: the tissue's thickening where the fold is pressed on the midline, and its velocity)
+  alignas(64) float q_[kLayers][kLanes] = {};
+  alignas(64) float qv_[kLayers][kLanes] = {};
   alignas(64) float restW_[kLanes] = {};  // rest slit width per lane (cm; both folds together)
   alignas(64) float u_[kLanes] = {}, uOut_[kLanes] = {};  // flow per lane channel, and through the rounded area
   float uSum_ = 0, uOutSum_ = 0;
   alignas(64) float aHeard_[kLanes] = {};  // the heard channel area per lane, its closing slowed by kCloseMs
   float surface_ = 0;  // volume velocity of the moving surfaces (cm^3/s, both folds)
-  // (STRING_BULGE: the tissue's thickening where the fold is pressed on the midline, and its velocity)
-  alignas(64) float q_[kLayers][kLanes] = {};
-  alignas(64) float qv_[kLayers][kLanes] = {};
   float p1Lp_ = 0, p1LpH_ = 0, p1LpA_ = 0, p1LpHz_ = -1;  // the low-passed tract pressure on the superior surface (STRING_P1SUP), its step and share
   unsigned openMask_ = 0;
   float area_ = 0;  // the membranous part's open area (cm^2)

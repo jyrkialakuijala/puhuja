@@ -100,9 +100,6 @@ struct LarynxControl {
   // (pajupilli, singing: CHANGES.md 2026-11-26) the folds' mass x this, for a higher voice; the larynx follows a
   // change smoothly (98 % of it in 3 ms). 1: as built. Synth::setFoldMass.
   float foldMass = 1;
-  // (from pajupilli, singing: CHANGES.md 2026-11-29) the collision's thickening: share, resonance (Hz), damping
-  // ratio; bulge < 0: the knobs' (STRING_BULGE). Synth::setFoldBulge.
-  float bulge = -1, bulgeHz = 600, bulgeZeta = 0.2f;
   // (pajupilli, singing: CHANGES.md 2026-11-26) the folds brought together: their rest gap and the chink while
   // voicing x this (< 1: firmer closure, a flow that shuts sharply, stronger overtones). 1: as built.
   float restX = 1;
@@ -110,6 +107,9 @@ struct LarynxControl {
   // pressure: this share of it, low-passed at shieldHz, is taken off the pressure on the folds' layers, so they
   // feel the drop across them more than the tract's resonance. < 0: as built. Synth::setTractShield.
   float shield = -1, shieldHz = 0;
+  // (pajupilli, singing: CHANGES.md 2026-11-29, the collision's thickening) a singer's own share, resonance and
+  // damping of it. bulge < 0: the knobs' (STRING_BULGE). Synth::setFoldBulge.
+  float bulge = -1, bulgeHz = 600, bulgeZeta = 0.2f;
 };
 
 // What the larynx gives back for this sample.

@@ -51,16 +51,17 @@ const float kShearRel = param("STRING_SHEAR", 6.899f) /* cost Whisper 852 compos
 // Damping ratios while open per layer; extra while touching the wall.
 constexpr float kZeta[L] = {0.1f, 0.4f};
 const float kZetaClosed = param("STRING_ZCLOSED", 0.08202616f) /* cost 5.3123456789012345 schwa-run2-kokoro-dB */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 0.207612, then 15 % back toward the earlier 0.1868 (Jyrki: the more trained voice) */;
-const float kCollision = param("STRING_COLLISION", 2.79108f);  // collision stiffness / the lane's total stiffness (a knob since 2026-11-07: the closing phase)
-// The collision's thickening (from pajupilli, 2026-11-29; owner: "when the voice cords hit together, perhaps they could
-// move the energy to thickening and then this thickening could release energy for getting out of the closed situation").
-// The tissue does not compress: pressed on the midline it bulges up and down. Each lane of each layer has a second
-// coordinate q (cm of the squeeze taken up) with the lane's mass, a spring to STRING_BULGE_HZ and the damping ratio
-// STRING_BULGE_ZETA. The contact spring feels the squeeze less STRING_BULGE q and pushes q with STRING_BULGE times its
-// force. 0: not run.
+// The collision's thickening (on since 2026-11-29, not run at 0; the author: "when the voice cords hit together,
+// perhaps they could move the energy to thickening and then this thickening could release energy for getting out
+// of the closed situation"). The tissue does not compress: pressed on the midline it gives way upward and
+// downward. Each lane of each layer has a second coordinate q (cm of the squeeze taken up) with the lane's own
+// mass, a spring to its natural frequency STRING_BULGE_HZ and the damping ratio STRING_BULGE_ZETA. The contact
+// spring feels the squeeze less STRING_BULGE q, and pushes q with STRING_BULGE times its force: the energy of
+// the impact goes into q and comes back through the same spring while the fold is leaving the midline.
 const float kBulge = param("STRING_BULGE", 1.0f);  // 0 until 2026-11-29 (owner: "for man and woman: new2")
 const float kBulgeHz = param("STRING_BULGE_HZ", 1200.0f);  // the male voice; the female 2400 (tuned_defaults.h): above the sung or spoken pitch
 const float kBulgeZeta = param("STRING_BULGE_ZETA", 0.2f);
+const float kCollision = param("STRING_COLLISION", 2.79108f);  // collision stiffness / the lane's total stiffness (a knob since 2026-11-07: the closing phase)
 // The share of the air pressure on the surface that drives it.
 // The oral pressure's slow part on the folds' superior surface (2026-11-11,
 // review voice.md B1): the layers took the absolute tract pressure P1 as an
@@ -254,6 +255,8 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   }
   area_ = aOld;
   const float drive = in.ps - in.p1;
+  // (Input::bulge: a singer's own thickening; the knobs' otherwise)
+  const float bulge = in.bulge >= 0 ? in.bulge : kBulge, bulgeHz = in.bulge >= 0 ? in.bulgeHz : kBulgeHz, bulgeZeta = in.bulge >= 0 ? in.bulgeZeta : kBulgeZeta;
   const float supHz = in.shield >= 0 ? in.shieldHz : kP1SupHz;  // (Input::shield: a singer's own share and corner)
   if (h != p1LpH_ || supHz != p1LpHz_) p1LpH_ = h, p1LpHz_ = supHz, p1LpA_ = 1.0f - std::exp(-2.0f * kPi * supHz * h);
   p1Lp_ += p1LpA_ * (in.p1 - p1Lp_);
@@ -347,8 +350,6 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   // neighbours (the anchors are zero lanes, so the row shifted by one lane is
   // always right), the shear to the other layer, the collision spring with
   // the wall and its extra damping while touching.
-  const float bulge = in.bulge >= 0 ? in.bulge : kBulge;
-  const float bulgeHz = in.bulge >= 0 ? in.bulgeHz : kBulgeHz, bulgeZeta = in.bulge >= 0 ? in.bulgeZeta : kBulgeZeta;
   alignas(64) float force[L][N];
   {
     const V16 x0 = loadRow(x_[0]), x1 = loadRow(x_[1]);
@@ -362,7 +363,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
         const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
         const V16 squeeze = -0.5f * (0.0f < gap ? V16{} : gap) - bulge * q;
         coll = kCollision * kTotal * (squeeze > 0 ? squeeze : V16{});
-        const float w = 2.0f * kPi * bulgeHz;
+        const float w = 6.2831853f * bulgeHz;
         const V16 qvNew = qv + h * (bulge * coll * im - w * w * q - 2.0f * bulgeZeta * w * qv);
         storeRow(qv_[j], qvNew);
         storeRow(q_[j], q + h * qvNew);

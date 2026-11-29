@@ -274,8 +274,12 @@ class Synth {
   // pressure: `share` of it, low-passed at `hz`, no longer pushes on the folds' layers. Where the sung pitch meets
   // the vowel's first resonance the full pressure throws the folds into a rough, flat swing; with half of it taken
   // off (0.5 at 3000 Hz) they hold. share < 0: as built (STRING_P1SUP).
-  void setFoldBulge(float share, float hz = 600, float zeta = 0.2f) { bulge_ = share; bulgeHz_ = hz; bulgeZeta_ = zeta; }  // (the collision's thickening, string.cc STRING_BULGE; share < 0: the knobs')
   void setTractShield(float share, float hz) { shield_ = share; shieldHz_ = hz; }
+  // (pajupilli, singing: CHANGES.md 2026-11-29, the collision's thickening) Where the folds are pressed on each
+  // other the tissue gives way into a thickening, which takes this share of the squeeze, rings at hz with the
+  // damping ratio zeta and gives the energy back as the folds part. share < 0: the knobs'
+  // (STRING_BULGE, string.cc: on since 2026-11-29).
+  void setFoldBulge(float share, float hz = 600, float zeta = 0.2f) { bulge_ = share; bulgeHz_ = hz; bulgeZeta_ = zeta; }
   // (pajupilli, singing: CHANGES.md 2026-11-26, a held pitch) The motion plan's smoothness weight for the pitch line
   // alone (PLAN_EPS, 0.05, for all four lines otherwise). A speaker's pitch never rests; a singer's note is to hold
   // still, and with 0.05 a held note wandered 20 to 30 cents around its pitch. < 0: as built.
@@ -828,10 +832,10 @@ class Synth {
   float tensionLoHz_ = 0;  // (setTensionMap)
   std::vector<float> tensionMap_;
   float larynxLow_ = 0, larynxRaiseX_ = 1;  // (setLarynx)
-  float bulge_ = -1, bulgeHz_ = 600, bulgeZeta_ = 0.2f;  // (setFoldBulge)
   float foldMass_ = 1, foldKneeHz_ = 0, foldPower_ = 2, foldKnee2Hz_ = 0, foldPower2_ = 2;  // (setFoldMass)
   float adduction_ = 1;  // (setAdduction)
   float shield_ = -1, shieldHz_ = 0;  // (setTractShield)
+  float bulge_ = -1, bulgeHz_ = 600, bulgeZeta_ = 0.2f;  // (setFoldBulge)
   float planPitchEps_ = -1;  // (setPitchSmoothing)
   float pitchDriftX_ = 1;  // (setPitchDrift)
   float diploX_ = 0;       // (setDiplo)
