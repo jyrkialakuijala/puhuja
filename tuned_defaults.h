@@ -92,6 +92,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"RED_S_P_R", 0.097314284f},
     {"RED_S_P_V", 0.493677536f},
     {"RED_S_P_W", 0.603092808f},
+    {"STRING_BULGE_HZ@f", 2400.0f},  // owner 2026-11-29: "for man and woman: new2" (male 1200, string.cc)
     {"DUR_CS_FUNC@f", 1.0f},  // VOWDICT agent36 #2: female only, the pre-search value
     {"DUR_CS_H@f", 1.0f},  // VOWDICT agent36 #2: female only, the pre-search value
     {"EN_ACC_WORD_LEN@f", 1.0f},  // VOWDICT agent36 #2: female only, the pre-search value
