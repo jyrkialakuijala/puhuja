@@ -473,7 +473,7 @@ const float kRColourFrontMix = param("LINE_RCOLOR_FRONT_MIX", 0.82517786f);
 const float kRColourFrontAt = param("LINE_RCOLOR_FRONT_AT", 0.87201727f);  // the colouring from 85 % of a front vowel (all vowels: 60 %)
 // ... and the r-coloured ɜ (ER) itself: its bunched tongue is a wide bump too, so before a labial ("for which", "for
 // progress") the lips' demand won and its F3 stayed at 2800 Hz, no r colour ("for" heard as "fur"/"fuh", Jyrki 2026-11-06).
-const float kErPlaceW = param("SPLAN_ER_PLACE_W", 1.0066969f);  // Jyrki 2026-11-06: "deploy the fix as default" ("for which" ɜ F3 2666 -> 1832 Hz; kennedy Whisper 854 -> 856)
+const float kErPlaceW = param("SPLAN_ER_PLACE_W", 0.956362093f);  // Jyrki 2026-11-06: "deploy the fix as default" ("for which" ɜ F3 2666 -> 1832 Hz; kennedy Whisper 854 -> 856)
 bool frontVowel(Ph p) { return p == Ph::E || p == Ph::I || p == Ph::IH || p == Ph::EH || p == Ph::AE || p == Ph::Y || p == Ph::OE; }
 // ɜ's own shape demand (2026-11-04): a short unstressed final -er (Water,
 // Never, Power, 173 ms) did not reach the r-coloured shape from the vowel or
@@ -10655,7 +10655,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // (W agent round G, lab; 1 / -1: as before) a p t k before w: the puff's hold x LINE_W_VOT, its noise x LINE_W_ASP,
       // the adduction into voice over LINE_W_ADDUCT_MS (< 0: LINE_VOT_ADDUCT_MS). "twice": the puff ran through the
       // whole 64 ms w, voiced only its last 25 ms (Kokoro's: ~45 ms of voiced w at F2 800 after the puff).
-      static const float kWVot = param("LINE_W_VOT", 1.0151839f), kWAsp = param("LINE_W_ASP", 0.9700452f), kWAdductMs = param("LINE_W_ADDUCT_MS", -1.0f);
+      static const float kWVot = param("LINE_W_VOT", 0.964424734f), kWAsp = param("LINE_W_ASP", 0.9700452f), kWAdductMs = param("LINE_W_ADDUCT_MS", -1.0f);
       const bool wNext = *next == Ph::W;
       if (wNext) rel.lineAspMul *= kWAsp;
       // (K-INITIAL agent 13 round L, lab; < 0: as before) a word-initial stressed k's adduction into voice over
