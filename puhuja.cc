@@ -3514,7 +3514,7 @@ void ahShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool afterPau
   static const float kAa = param("LINE_AH_MIX_AA", 0.10064433f), kAo = param("LINE_AH_MIX_AO", 0.0f),
                      kSw = param("LINE_AH_MIX_SCHWA", 0.0f), kAe = param("LINE_AH_MIX_AE", 0.0f),
                      kDx = param("LINE_AH_DX", 0.0f), kAc = param("LINE_AH_AC", 1.0180412f), kWc = param("LINE_AH_WC", 1.0141753f),
-                     kAph = param("LINE_AH_APH", 0.69696315f), kAor = param("LINE_AH_AOR", 1.35381597f), kLipA = param("LINE_AH_LIPA", 0.9975392f),
+                     kAph = param("LINE_AH_APH", 0.69696315f), kAor = param("LINE_AH_AOR", 1.35381597f), kLipA = param("LINE_AH_LIPA", 1.04741618f),
                      kLipL = param("LINE_AH_LIPL", 1.0f), kAlar = param("LINE_AH_ALAR", 0.9940011f), kLen = param("LINE_AH_LEN", 0.0f),
                      kCorBack = param("LINE_AH_COR_BACK", 0.0f), kNasBack = param("LINE_AH_NAS_BACK", 0.202172776f),
                      kFAc = param("LINE_AH_F_AC", 1.0078853f), kFAph = param("LINE_AH_F_APH", 1.000868f);
@@ -4332,7 +4332,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // ... and a phrase-initial θ x LINE_INIT_TH_FRIC, a θ inside the phrase (not before a pause) x LINE_MED_TH_FRIC (TH agent7,
   // round H; 1: as before).
   if (tract_ == Tract::Line && tok.ph == Ph::TH && e.lineFricMul > 0) {
-    static const float kLineInitThFric = param("LINE_INIT_TH_FRIC", 0.9966401f), kLineMedThFric = param("LINE_MED_TH_FRIC", 0.98982509f);
+    static const float kLineInitThFric = param("LINE_INIT_TH_FRIC", 1.04647209f), kLineMedThFric = param("LINE_MED_TH_FRIC", 0.98982509f);
     if (prevWasPause_) e.lineFricMul *= kLineInitThFric;
     else if (next && *next != Ph::Stop) e.lineFricMul *= kLineMedThFric;
   }
@@ -8394,7 +8394,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       if (lastPh_ == Ph::IH && kNgPreXIh >= 0) v.xc = kNgPreXIh;
       if (lastPh_ == Ph::IH && kNgPreAcIh >= 0) v.ac = kNgPreAcIh;
       // (NG-M-FINAL agent23 round U, lab; 2: as before) the pinch's half-width LINE_NG_PRE_WC.
-      static const float kNgPreWc = param("LINE_NG_PRE_WC", 1.9423031f);
+      static const float kNgPreWc = param("LINE_NG_PRE_WC", 1.84518791f);
       v.wc = kNgPreWc;
       v.sc = 1.0f;
       // After ɔ ɑ ɒ o u ʊ the weight is LINE_NG_PRE_BACK_W instead (< 0: the same): the pinch's low F3 there was
@@ -9890,7 +9890,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // control 1559 -> 1571; the t's burst 3.8 kHz (female 4.6, af_heart 4.3). The k or the t alone moves the confusion to
   // the other ("Park" fixed, "Part" -> park).
   {
-    static const float kPl2Mix[3] = {param("LINE_PL2_MIX_P", 0.0f), param("LINE_PL2_MIX_T", 0.0f), param("LINE_PL2_MIX_K", 0.5946241f)};
+    static const float kPl2Mix[3] = {param("LINE_PL2_MIX_P", 0.0f), param("LINE_PL2_MIX_T", 0.0f), param("LINE_PL2_MIX_K", 0.624355307f)};
     static const int kPl2Row[3] = {static_cast<int>(param("LINE_PL2_ROW_P", 8.0f)), static_cast<int>(param("LINE_PL2_ROW_T", 9.0f)),
                                    static_cast<int>(param("LINE_PL2_ROW_K", 9.0f))};
     static const float kPl2Ms = param("LINE_PL2_MS", 30.0f), kPl2Lips = param("LINE_PL2_LIPS", 1.0145597f),
@@ -11844,7 +11844,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // rang the front cavity as a click (perception review 2026-11-11: Sites, Gifts, Rights, Costs +7..+14 dB over the
     // word's loudest 50 ms in 1-8 kHz, Kokoro -1..-19). 0.06: pclick 45-62 -> 19-33 (Kokoro's maximum 17-49), the
     // t k s errors unchanged in Whisper (0.05: 79 -> 80 of 1228). BUG-POP 2026-11-11.
-    static const float kLineBurstAreaSib = param("LINE_BURST_AREA_SIB", 0.061193456f);
+    static const float kLineBurstAreaSib = param("LINE_BURST_AREA_SIB", 0.0552270931f);
     const bool sib = *next == Ph::S || *next == Ph::Z || *next == Ph::SH || *next == Ph::ZH;
     burst.ac = (sib && kLineBurstAreaSib >= 0 ? kLineBurstAreaSib : kLineBurstArea) * (tSoft ? softBurst : 1.0f);
     burst.acMs = 3;
