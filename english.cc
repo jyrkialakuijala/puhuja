@@ -829,7 +829,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
           // 240-310 ms against a 50 ms ʒ, Jyrki 2026-11-09: "the vi could be shorter, the ci could be shorter")
           static const float kPreZhVowel = param("EN_PRE_ZH_VOWEL", 0.61594592f);
           // (EN_AA_PRE_VLESS: the ɑ before a voiceless plosive x this instead of 0.75; 2026-11-10 AA agent: "not, got, hot, stop")
-          static const float kAaPreVless = param("EN_AA_PRE_VLESS", 0.79231776f);
+          static const float kAaPreVless = param("EN_AA_PRE_VLESS", 0.752701861f);
           // (EN_PRE_T_VOWEL, T agent 10 round K, lab; < 0: as the other voiceless plosives) the vowel before a t x this.
           static const float kPreTVowel = param("EN_PRE_T_VOWEL", -1.0f);
           // (TD-MED agent27 round Y, lab; < 0: as above) ... before a t between vowels whose next vowel is unstressed.
