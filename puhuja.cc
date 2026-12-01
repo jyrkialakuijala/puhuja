@@ -7025,7 +7025,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // its vowel fading 4-6 dB over its last 30 ms under a rising hiss.
     static const float kGapLeadMs = param("GAP_LEAD_MS", 39.98969f), kGapSon = param("GAP_SON", 1.0f);
     static const bool kGapAny = param("GAP_FRIC_DB", 0.0f) != 0 || param("GAP_ASP_DB", 0.0f) != 0 || param("GAP_BREATH", 0.0f) != 0 ||
-                                param("GAP_OUT_DB", 0.0f) != 0 || param("GAP_PS_DB", -3.8893217f) != 0 || param("GAP_RE_MS", 0.29988403f) > 0 ||
+                                param("GAP_OUT_DB", 0.0f) != 0 || param("GAP_PS_DB", -4.08378789f) != 0 || param("GAP_RE_MS", 0.29988403f) > 0 ||
                                 param("GAP_RISE_DB_MS", 2.0f) > 0 || param("GAP_SLIT_W", 1.0051546f) != 1.0f ||
                                 param("GAP_CRIT_X", 1.0025773f) != 1.0f;
     const bool gapPrev = prevWasVowel_ || isVowel(lastPh_) || (kGapSon > 0 && sonPrev);  // (prevWasVowel_ is false across a word boundary)
@@ -12718,7 +12718,7 @@ float Synth::tick() {
       static const float kAspDb = param("GAP_ASP_DB", 0.0f), kAspS = param("GAP_ASP_S", -10.0f), kAspP = param("GAP_ASP_P", 5.0f), kAspE = param("GAP_ASP_E", 30.0f);
       static const float kBreath = param("GAP_BREATH", 0.0f), kBrS = param("GAP_BREATH_S", -10.0f), kBrP = param("GAP_BREATH_P", 5.0f), kBrE = param("GAP_BREATH_E", 30.0f);
       static const float kOutDb = param("GAP_OUT_DB", 0.0f), kOutS = param("GAP_OUT_S", 0.0f), kOutP = param("GAP_OUT_P", 12.0f), kOutE = param("GAP_OUT_E", 30.0f);
-      static const float kPsDb = param("GAP_PS_DB", -3.8893217f), kPsS = param("GAP_PS_S", -39.587629f), kPsP = param("GAP_PS_P", 0.0f), kPsE = param("GAP_PS_E", 10.512742f);
+      static const float kPsDb = param("GAP_PS_DB", -4.08378789f), kPsS = param("GAP_PS_S", -39.587629f), kPsP = param("GAP_PS_P", 0.0f), kPsE = param("GAP_PS_E", 10.512742f);
       static const float kFx = param("GAP_F_X", 0.99114245f), kFemX = param("GAP_FEMALE_X", 1.0f);
       static const float kEnd = std::max({kFricE, kAspE, kBrE, kOutE, kPsE, param("GAP_RE_E", 38.045667f)});
       const float rel = static_cast<float>((t_ - gapAt_) * 1000.0 / fs_);
