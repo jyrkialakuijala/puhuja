@@ -229,7 +229,7 @@ static const struct {
   float xc, ac, wc, aLip, aPharynx, aOral, lLip, aLarynx, length;
   float f1, f2, f3;
 } kLineVowels[] = {
-    {0, param("LINE_V0_XC", 0.53256241f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_AC", 1.9618767f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_WC", 4.3347526f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_ALIP", 8.920986f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_APH", 0.78430382f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_AOR", 6.220585f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_LLIP", 1.561248f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_ALAR", 0.3070633f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_LEN", 17.471549f), 852.0f, 1471.0f, 2447.0f},  // a
+    {0, param("LINE_V0_XC", 0.53256241f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_AC", 1.9618767f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_WC", 4.11801493f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_ALIP", 8.920986f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_APH", 0.78430382f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_AOR", 6.220585f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_LLIP", 1.561248f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_ALAR", 0.3070633f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_LEN", 17.471549f), 852.0f, 1471.0f, 2447.0f},  // a
     {1, param("LINE_V1_XC", 0.16727692f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_AC", 3.3990839f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_WC", 1.7479755f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_ALIP", 3.4935425f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_APH", 4.9069477f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_AOR", 2.9078825f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_LLIP", 3.81802762f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_ALAR", 0.96128888f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_LEN", 17.4787f), 471.0f, 1603.0f, 2508.0f},  // e
     {2, param("LINE_V2_XC", 0.526398f), param("LINE_V2_AC", 2.0301081f), param("LINE_V2_WC", 2.334512f), param("LINE_V2_ALIP", 3.55515875f), param("LINE_V2_APH", 10.871691f), param("LINE_V2_AOR", 0.6657263f), param("LINE_V2_LLIP", 1.7451285f), param("LINE_V2_ALAR", 0.641111524f), param("LINE_V2_LEN", 17.44f), 209.0f, 2232.0f, 2916.0f},  // i: 2026-11-04 refit (linefit) to 280/2600/3200: the searched shape (XC 0.13, i.e. the hump in the larynx tube, no palatal narrowing) gave male F2 ~1830, an ɪ; now a narrow 0.42 cm^2 palatal channel at 0.67 of the length, rendered male "Need" 361/2286/2824 (Kokoro F2 ~2350). Whisper 30 iː words m+f: iː heard 10 -> 41 of 60, guards ɪ/eɪ/j same
     {3, param("LINE_V3_XC", 0.4776932f), param("LINE_V3_AC", 2.7436527f), param("LINE_V3_WC", 3.7253394f), param("LINE_V3_ALIP", 2.8504495f), param("LINE_V3_APH", 1.0541696f), param("LINE_V3_AOR", 7.9691267f), param("LINE_V3_LLIP", 0.59563552f), param("LINE_V3_ALAR", 2.7974458f), param("LINE_V3_LEN", 17.543214f), 599.0f, 1029.0f, 2124.0f},  // o
@@ -327,7 +327,7 @@ const float kLinePostJetD = param("LINE_POST_JET_D", 0.09528181f);
 // alone heard 123-128 instead of 110-120 of the 188 ʃʒʧʤ clips in words1000 over three draws (totals
 // 941/892/927 vs 919/893/902); fixed thin jets 0.01-0.03 did not help (the corner pinned at LINE_NOISE_FC_MAX),
 // 0.3 hurt. Jyrki: "could there be a new fuzzy soft switch then? looks like this is important to get right".
-const float kLinePostJetMix = param("LINE_POST_JET_MIX", 0.9562436f);
+const float kLinePostJetMix = param("LINE_POST_JET_MIX", 1.00405575f);
 const float kLinePostSlitScale = param("LINE_POST_SLIT_SCALE", 1.0f);  // x the followed slit height for ʃ ʒ ʧ ʤ
 // ... and the smoothing of their noise corner alone (ms; < 0: the global one). The followed slit starts the ʃ with a
 // 5.6 kHz spike in its first 4 ms ("revolu[ping]ionary", Jyrki 2026-11-09); the global smoothing cost words1000 55-70 words.
@@ -3908,7 +3908,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // (2026-11-09: the ʒ candidate 0.17 took the ʤ's release hiss away, ʤ errors 172 -> 205 in the lab).
   // (JH-INITIAL agent15 round N, lab knob; < 0: LINE_AG_VFRIC, as before) a word-initial ʤ's: this event lands at the
   // release after the ʤ's own LINE_JH_AG and wins, so the ʤ's frication glottis is LINE_AG_VFRIC's 0.25 cm^2.
-  static const float kJhInitFricAg = param("LINE_JH_INIT_FRIC_AG", 0.45655186f);
+  static const float kJhInitFricAg = param("LINE_JH_INIT_FRIC_AG", 0.433724257f);
   if (inAffricate_ && tok.ph == Ph::ZH) aero.ag = jhPos_ == 0 && kJhInitFricAg >= 0 ? kJhInitFricAg : kAgVoicedFric;
   if (inAffricate_ && chInit_ && tok.ph == Ph::SH && kChiAg >= 0) aero.ag = kChiAg;  // (LINE_CHI_AG: the ʃ part's own event wins over the release's)
   if (tract_ == Tract::Line && jhPressed_ && e.press < 0) { e.press = 1.0f; e.pressMs = 20; jhPressed_ = false; }  // (after LINE_JH_PRESS)
@@ -4445,7 +4445,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // 0.05, LINE_ZH_OFF_MS 50, LINE_ZH_FRIC 2.5 and the final ʒ (LINE_ZH_AG_FINAL 0.3, LINE_ZH_FRIC_FINAL 0.3): 32, words
   // right 111 -> 154, words1000 1383 -> 1383; RE_SCALE 2 alone: 35 but the hiss pulses with each cycle (snap +7 sigma).
   {
-    static const float kLineZhReScale = param("LINE_ZH_RE_SCALE", 1.9370454f);
+    static const float kLineZhReScale = param("LINE_ZH_RE_SCALE", 1.84019318f);
     static const float kLineZhReSmooth = param("LINE_ZH_RE_SMOOTH", 0.8810892f);
     static const float kLineZhReBoth = param("LINE_ZH_RE_BOTH", 0.0f);
     const bool zh = tok.ph == Ph::ZH && !inAffricate_;
@@ -11440,7 +11440,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     slit.ac = tFinalSlit && kTFinalSlitA >= 0 ? kTFinalSlitA : csSpeech_ && tBurstACs >= 0 ? tBurstACs : kLineTBurstA;
     // (BLEND agent28 round Z, lab; < 0: 3 ms) the voiceless stops' burst slit opens over LINE_PTK_SLIT_AC_MS (t: x
     // LINE_T_SLIT_AC_X): from a -40 dB closure the release jumped 23-27 dB in one 5 ms frame (11labs 9-18, Kokoro 9-10).
-    static const float kPtkSlitAcMs = param("LINE_PTK_SLIT_AC_MS", 6.0054124f), kTSlitAcX = param("LINE_T_SLIT_AC_X", 0.98779843f);
+    static const float kPtkSlitAcMs = param("LINE_PTK_SLIT_AC_MS", 6.0054124f), kTSlitAcX = param("LINE_T_SLIT_AC_X", 1.03718837f);
     slit.acMs = tFinalSlit && kTFinalSlitAcMs >= 0 ? kTFinalSlitAcMs : kPtkSlitAcMs >= 0 ? kPtkSlitAcMs * kTSlitAcX : 3;
     if (tSlitJetD > 0) slit.lineJetD = tSlitJetD, slit.lineJetMix = 1.0f;
     if (tFinalSlit && tSlitJetD > 0 && kTFinalFcMin >= 0) slit.lineJetFcMin = kTFinalFcMin;

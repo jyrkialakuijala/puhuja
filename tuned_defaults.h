@@ -22,7 +22,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"DUR_CS_P_Y", 1.00090206f},
     {"DUR_CS_P_ZH", 0.999742268f},
     {"LINE_AG_FRIC", 0.314004579f},
-    {"LINE_CAV_0_FL", -0.06297732f},
+    {"LINE_CAV_0_FL", -0.0598284553f},
     {"LINE_CAV_10_FA", 0.466760491f},
     {"LINE_CAV_10_FL", 0.657520718f},
     {"LINE_CAV_11_FA", -0.166973007f},
