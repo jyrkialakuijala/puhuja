@@ -6061,7 +6061,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // demanded from LINE_IHS_FROM to LINE_IHS_TO of its length (else 0.3 / 0.7), weight x LINE_IHS_W; with a late key
         // of its own (LINE_IHS_L_OFF ...) that key demanded from LINE_IHS_LATE_AT (else the r-colour share).
         static const float kIhsFrom = param("LINE_IHS_FROM", -1.0f), kIhsTo = param("LINE_IHS_TO", -1.0f),
-                           kIhsW = param("LINE_IHS_W", 1.00280675f), kIhsLateAt = param("LINE_IHS_LATE_AT", -1.0f);
+                           kIhsW = param("LINE_IHS_W", 0.952666441f), kIhsLateAt = param("LINE_IHS_LATE_AT", -1.0f);
         const bool ihsKey = tok.ph == Ph::IH && ihsCtx(tok.shape.ihctx) && lastPh_ != Ph::E && lastPh_ != Ph::A && lastPh_ != Ph::AO;
         // (IH-EY agent25 round W, lab; -1 / -1 / 1 / -1: as every vowel) the stressed ɪ with no l n m ɹ w beside it
         // (ihoCtx): its shape demanded from LINE_IHO_FROM to LINE_IHO_TO of its length, weight x LINE_IHO_W, its late key
@@ -6237,7 +6237,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // time (the o taken as LINE_OW_RAMP_SPLIT of it), weight x LINE_OW_RAMP_W. Kokoro's "go", "know": F2 falls
             // steadily 1250 -> 850 over the vowel; puhuja's held ~1250.
             static const float kOwRamp = param("LINE_OW_RAMP", 8.0f), kOwRampPow = param("LINE_OW_RAMP_POW", 0.99656355f),
-                               kOwRampSplit = param("LINE_OW_RAMP_SPLIT", 0.61511996f), kOwRampW = param("LINE_OW_RAMP_W", 0.995431814f);
+                               kOwRampSplit = param("LINE_OW_RAMP_SPLIT", 0.645875931f), kOwRampW = param("LINE_OW_RAMP_W", 0.995431814f);
             const bool owStart = chainStart && tok.ph == Ph::O && *next == Ph::UH;
             if ((owStart || owGlide) && kOwRamp > 1) {
               TractShape s0, s1, mid;
