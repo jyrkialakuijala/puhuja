@@ -104,8 +104,12 @@ class TransmissionLine {
   // The walls' total volume velocity (cm^3/s): the yielding tissue moves with
   // the pressure, and radiates (the throat and cheeks carry a voice bar).
   float wallFlow() const {
+    // (16 partial sums over the whole blocks, zero past n: the one running sum kept it scalar, 2 % of a render)
+    float part[kBlock] = {};
+    for (int b = 0; b < blocks_ * kBlock; b += kBlock)
+      for (int i = 0; i < kBlock; ++i) part[i] += sWall_[b + i] * wallV_[b + i];
     float s = 0;
-    for (int k = 0; k < n_; ++k) s += sWall_[k] * wallV_[k];
+    for (int i = 0; i < kBlock; ++i) s += part[i];
     return s;
   }
   float pressureAt(int k) const { return p_[k]; }
@@ -151,6 +155,18 @@ class TransmissionLine {
   int glideLeft_ = 0;
   alignas(64) float aTarget_[kMaxSections] = {};
   alignas(64) float aStep_[kMaxSections] = {};  // per-substep area ratio
+  // 1 / a and sqrt(a), gliding with a by their own ratios (exact at each setAreas): coefficients() runs every substep
+  // of a glide, and its square roots and divisions were most of its cost (2026-11-25).
+  alignas(64) float invA_[kMaxSections] = {};
+  alignas(64) float sqrtA_[kMaxSections] = {};
+  alignas(64) float invStep_[kMaxSections] = {};
+  alignas(64) float sqrtStep_[kMaxSections] = {};
+  void exactRoots() { for (int k = 0; k < n_; ++k) { invA_[k] = 1.0f / a_[k]; sqrtA_[k] = std::sqrt(a_[k]); } }
+  void glideStep() {  // one substep of the glide, then the coefficients
+    --glideLeft_;
+    for (int k = 0; k < n_; ++k) { a_[k] *= aStep_[k]; invA_[k] *= invStep_[k]; sqrtA_[k] *= sqrtStep_[k]; }
+    coefficients();
+  }
   float rrInv_ = 0, lrInvDt_ = 0;  // the lips' load
   // How open the lips are for radiation (0: a rigid end). Only a true closure
   // (under ~0.03 cm^2) is sealed; a labial fricative's 0.1 cm^2 radiates.

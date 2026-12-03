@@ -146,6 +146,22 @@ inline V16 fromLeft(V16 x) { return __builtin_shuffle(x, V16{}, I16{16, 0, 1, 2,
 inline V16 fromRight(V16 x) { return __builtin_shuffle(x, V16{}, I16{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}); }
 // 1 in the lanes 1..14, 0 at the two anchors.
 inline V16 innerLanes() { return V16{0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0}; }
+// 1 in the membranous lanes kFirst..kMembranousEnd - 1 (their closure is the glottal closure).
+inline V16 membranousLanes() {
+  V16 m{};
+  for (int l = kFirst; l < kMembranousEnd; ++l) m[l] = 1;
+  return m;
+}
+// The sum of the 16 lanes, as a tree (the running sum over the lanes was a chain of 14-32 dependent adds).
+inline float sumLanes(V16 x) {
+  x += __builtin_shuffle(x, I16{8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7});
+  x += __builtin_shuffle(x, I16{4, 5, 6, 7, 0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14, 15});
+  x += __builtin_shuffle(x, I16{2, 3, 0, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
+  x += __builtin_shuffle(x, I16{1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15});
+  return x[0];
+}
+// The open area of the membranous lanes of a row of lane areas.
+inline float membranousArea(V16 a, I16 membranous) { return sumLanes(membranous && a > 0 ? a : V16{}); }
 template <class A>
 void neighbourMean(const A& x, float (&mean)[L][N]) {
   const float norm = 1.0f / (2.0f + kMixLayer);
@@ -248,11 +264,12 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     for (int l = 0; l < N; ++l) g[j][l] = restW_[l] + 2.0f * x_[j][l];
   // Areas before the step: each lane channel's narrowest layer.
   alignas(64) float aMin[N];
-  float aOld = 0;
-  for (int l = 0; l < N; ++l) {
-    aMin[l] = l >= kFirst && l <= kLast ? kSeg * std::min(g[0][l], g[1][l]) : 0.0f;
-    if (l >= kFirst && l < kMembranousEnd) aOld += std::max(aMin[l], 0.0f);
+  const I16 moving = innerLanes() > 0, membranous = membranousLanes() > 0;
+  {
+    const V16 g0 = loadRow(g[0]), g1 = loadRow(g[1]);
+    storeRow(aMin, moving ? kSeg * (g1 < g0 ? g1 : g0) : V16{});
   }
+  const float aOld = membranousArea(loadRow(aMin), membranous);
   area_ = aOld;
   const float drive = in.ps - in.p1;
   // (Input::bulge: a singer's own thickening; the knobs' otherwise)
@@ -308,12 +325,9 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     uOut_[l] = moving ? uo : uOut_[l];
   }
   openMask_ = 0;
-  uSum_ = uOutSum_ = 0;
-  for (int l = kFirst; l <= kLast; ++l) {
-    openMask_ |= (aMin[l] > 0 ? 1u : 0u) << l;
-    uSum_ += u_[l];
-    uOutSum_ += uOut_[l];
-  }
+  for (int l = kFirst; l <= kLast; ++l) openMask_ |= (aMin[l] > 0 ? 1u : 0u) << l;
+  uSum_ = sumLanes(moving ? loadRow(u_) : V16{});
+  uOutSum_ = sumLanes(moving ? loadRow(uOut_) : V16{});
   {
     // Debug: PUHUJA_STRING_TRACE=file writes the glottal area (cm^2, the lanes' minima summed) every 4th substep.
     static FILE* strace = std::getenv("PUHUJA_STRING_TRACE") ? std::fopen(std::getenv("PUHUJA_STRING_TRACE"), "w") : nullptr;
@@ -397,21 +411,19 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   if (kClosedSmoothMs > 0) {
     const float mix = relaxShare(h, kClosedSmoothMs);
     for (int j = 0; j < L; ++j) {
-      float sum = 0;
-      for (int l = kFirst; l <= kLast; ++l) sum += v_[j][l];
-      const float m = sum * kMovingInv;
+      const float m = sumLanes(moving ? loadRow(v_[j]) : V16{}) * kMovingInv;
       for (int l = 0; l < N; ++l) {
         const float touching = g[j][l] < 0 ? 1.0f : 0.0f;
         v_[j][l] += touching * mix * (m - v_[j][l]);
       }
     }
   }
-  surface_ = 0;
-  for (int j = 0; j < L; ++j)
-    for (int l = 0; l < N; ++l) {
-      x_[j][l] += h * v_[j][l];
-      surface_ += 2.0f * kSeg * kLayer * v_[j][l];  // both folds
-    }
+  {
+    const V16 v0 = loadRow(v_[0]), v1 = loadRow(v_[1]);
+    storeRow(x_[0], loadRow(x_[0]) + h * v0);
+    storeRow(x_[1], loadRow(x_[1]) + h * v1);
+    surface_ = sumLanes(2.0f * kSeg * kLayer * v0 + 2.0f * kSeg * kLayer * v1);  // both folds
+  }
   // Continuity of the positions.
   if (kSmoothMs > 0) {
     const float mix = relaxShare(h, kSmoothMs);
@@ -423,9 +435,11 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   zeroAnchors(v_);
   zeroAnchors(x_);
   // The membranous area after the step.
-  float aNew = 0;
-  for (int l = kFirst; l < kMembranousEnd; ++l)
-    aNew += std::max(kSeg * std::min(restW_[l] + 2.0f * x_[0][l], restW_[l] + 2.0f * x_[1][l]), 0.0f);
+  float aNew;
+  {
+    const V16 r = loadRow(restW_), w0 = r + 2.0f * loadRow(x_[0]), w1 = r + 2.0f * loadRow(x_[1]);
+    aNew = membranousArea(kSeg * (w1 < w0 ? w1 : w0), membranous);
+  }
   // Debug: STRING_TRACE=file writes, once per output sample (every 4th step),
   // the open-lane mask, the flow and the membranous area.
   traceLine(openMask_, uSum_, aNew);

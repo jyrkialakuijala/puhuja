@@ -108,6 +108,7 @@ void TransmissionLine::init(float length, float fs, int sections) {
   hfA_ = 1.0f - std::exp(kM2PiL * kHfCorner * dt_);
   uL_ = uN_ = prevUN_ = radiated_ = 0;
   glideLeft_ = 0;
+  exactRoots();
   coefficients();
 }
 
@@ -118,16 +119,20 @@ void TransmissionLine::setLength(float length) {
 }
 
 void TransmissionLine::setAreas(const std::vector<float>& a, bool glide) {
+  static_assert(kGlide == 16, "the glide step is the 16th root: four square roots");
   for (int k = 0; k < n_; ++k) {
     aTarget_[k] = std::min(std::max(k < static_cast<int>(a.size()) ? a[k] : a.back(), kClosureMin), 1e3f);
     if (glide) {
-      aStep_[k] = std::pow(aTarget_[k] / a_[k], 1.0f / kGlide);
+      aStep_[k] = std::sqrt(std::sqrt(std::sqrt(std::sqrt(aTarget_[k] / a_[k]))));  // the 16th root: pow(r, 1 / kGlide) was 3 % of a render
+      sqrtStep_[k] = std::sqrt(aStep_[k]);
+      invStep_[k] = 1.0f / aStep_[k];
     } else {
       a_[k] = aTarget_[k];
       aStep_[k] = 1;
     }
   }
   glideLeft_ = glide ? kGlide : 0;
+  exactRoots();
   if (!glide) coefficients();
 }
 
@@ -145,22 +150,24 @@ void TransmissionLine::coefficients() {
   cU_[0] = 0; gU_[0] = 1; oriInv_[0] = 0;
   for (int k = n; k <= nb; ++k) { cU_[k] = 0; gU_[k] = 1; oriInv_[k] = 0; }
   // Interfaces 1..n-1 (0 is the glottis, n the lips: set each substep).
+  // The viscous resistance r = s / ah^2 viscK viscLoss lm (dyn s / cm^6 per cm) with the perimeter s = 2 sqrt(pi ah),
+  // so dt ah r / rho = gK lm sqrt(ah) / ah.
+  const float sqrtPi = std::sqrt(kPiL), gK = dt_ * (1.0f / kRho) * 2.0f * sqrtPi * viscK * viscLoss_;
   for (int k = 1; k < n; ++k) {
-    const float ah = std::min(a_[k], a_[k - 1]);
-    const float aw = std::max(a_[k], a_[k - 1]);
-    const float s = 2.0f * std::sqrt(kPiL * ah);
+    const bool behind = a_[k - 1] < a_[k];  // the narrower side
+    const float ah = behind ? a_[k - 1] : a_[k];
+    const float invAh = behind ? invA_[k - 1] : invA_[k], invAw = behind ? invA_[k] : invA_[k - 1];
+    const float sqrtAh = behind ? sqrtA_[k - 1] : sqrtA_[k];
     const float lm = lossMul_[k] > 0 ? lossMul_[k] : 1.0f;
-    const float invAh = 1.0f / ah;
-    const float r = s * invAh * invAh * viscK * viscLoss_ * lm;  // dyn s / cm^6 per cm
     cU_[k] = ah * dtOverRhoDx;
-    gU_[k] = 1.0f / (1.0f + dt_ * ah * (1.0f / kRho) * r);  // the loss, implicit
+    gU_[k] = 1.0f / (1.0f + gK * lm * sqrtAh * invAh);  // the loss, implicit
     // The Borda-Carnot loss of an area change: rho u|u| / (2 A^2) times
     // (1 - A_small / A_large)^2 at this interface, applied implicitly in
     // substep as 1 / (1 + oriInv |u|). Zero in a uniform tube; over a
     // contraction it sums to one dynamic head. (Applied as a full head at
     // every interface it added ~30 Hz to every formant's bandwidth, growing
     // with the section count, review 2026-11-01.)
-    const float contraction = 1.0f - ah / aw;
+    const float contraction = 1.0f - ah * invAw;
     oriInv_[k] = halfDtOverDx * invAh * contraction * contraction;
   }
   // LINE_JET_SEP (0: off, 1: full; 2026-11-23): the jet out of a narrowing stays separated while the tract widens, so
@@ -183,8 +190,8 @@ void TransmissionLine::coefficients() {
     }
   }
   for (int k = 0; k < n; ++k) {
-    cP_[k] = dtComp / a_[k];
-    sWall_[k] = 2.0f * std::sqrt(kPiL * a_[k]) * dx_;
+    cP_[k] = dtComp * invA_[k];
+    sWall_[k] = 2.0f * sqrtPi * sqrtA_[k] * dx_;
     wA_[k] = wDen;
     wB_[k] = dt_ * kWallMassInv * wDen;
   }
@@ -209,7 +216,7 @@ float TransmissionLine::substepSubglottal(float lungPressure, float uGlottis) {
   // The matched source alone would drop the DC pressure by rho c u / A (4800
   // dyn/cm^2 at 300 cm^3/s): the respiratory system holds the subglottal
   // pressure, so the lungs supply the slowly tracked mean flow on top.
-  if (glideLeft_ > 0) { --glideLeft_; for (int k = 0; k < n; ++k) a_[k] *= aStep_[k]; coefficients(); }
+  if (glideLeft_ > 0) glideStep();
   // The DC is supplied as a pressure source through the respiratory
   // resistance (kLungR, ~3 dyn s/cm^5: bronchi and lungs), the AC sees the
   // matched impedance. (Tracking the mean flow instead kept pumping air into
@@ -235,11 +242,7 @@ float TransmissionLine::substep(float u0) {
   // Debug: PUHUJA_LINE_TRACE=file writes u0, p0, lip flow per substep (the oral line only: n > 50).
   static FILE* trace = [] { const char* f = std::getenv("PUHUJA_LINE_TRACE"); return f ? std::fopen(f, "w") : nullptr; }();
   if (trace && n > 50) std::fprintf(trace, "%g\t%g\t%g\t%g\t%g\n", u0, p_[0], uN_, traceExtra_, traceExtra2_);
-  if (glideLeft_ > 0) {
-    --glideLeft_;
-    for (int k = 0; k < n; ++k) a_[k] *= aStep_[k];
-    coefficients();
-  }
+  if (glideLeft_ > 0) glideStep();
   // Momentum over all interfaces 1..nb (cU is 0 past n-1, so those stay 0);
   // u_[0] and u_[n] are set outside the loop.
   u_[0] = u0;
