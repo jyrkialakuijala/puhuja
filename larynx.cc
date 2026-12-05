@@ -60,7 +60,7 @@ constexpr float kMicro2Gain = 3.0f;
 constexpr float kTensionJitter = 0.4f, kRestJitter = 0.12f, kPressureShimmer = 1.6f;
 // Per-cycle gaussian deviations (off: they cost HNR). Knobs since round Z (VQ agent28, 2026-11-15): puhuja's
 // frame-to-frame f0 jitter 0.19 % (m) / 0.27 % (f) against 11labs 0.38 %, Kokoro 0.30-0.57 %.
-const float kCycleJitter = param("LARYNX_CYCLE_JITTER", 0.006f), kCycleShimmer = param("LARYNX_CYCLE_SHIMMER", 0.029724675f);
+const float kCycleJitter = param("LARYNX_CYCLE_JITTER", 0.00636f), kCycleShimmer = param("LARYNX_CYCLE_SHIMMER", 0.029724675f);
 // The slow micro-variation x this (1: as before).
 const float kMicroX = param("LARYNX_MICRO_X", 1.0f);
 // Round Z (VQ agent28): a first-order high shelf on the folds' flow as the line tract receives it (dB above
