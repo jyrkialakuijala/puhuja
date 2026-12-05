@@ -1542,7 +1542,7 @@ float linePlaceOf(Ph ph) {
   switch (ph) {
     case Ph::P: case Ph::B: case Ph::M: case Ph::W: return 0.97f;
     case Ph::F: case Ph::VV: case Ph::V: return 0.95f;
-    case Ph::TH: { static const float x = param("LINE_TH_X", 0.882957f); return x; }  // the θ's place (lab 2026-11-09: the same as s's 0.90)
+    case Ph::TH: { static const float x = param("LINE_TH_X", 0.9359344f); return x; }  // the θ's place (lab 2026-11-09: the same as s's 0.90)
     case Ph::DH: { static const float x = param("LINE_DH_X", 0.918f); return x; }  // (a lab knob 2026-11-09: the ð was heard as v; a v constricts at 0.95)
     case Ph::S: { static const float x = param("LINE_S_X", 0.90f); return x; }
     case Ph::Z: { static const float x = param("LINE_Z_X", 0.90f); return x; }  // the front cavity to the teeth ~1.7 cm: the hiss near 5 kHz (a lab knob 2026-11-11)
@@ -1550,7 +1550,7 @@ float linePlaceOf(Ph ph) {
     // ("Now." -> "hello", "New." -> "blue"; 0.77-0.80 best, 2026-11-04).
     case Ph::N: { static const float x = param("LINE_N_X", 0.848f); return x; }
     case Ph::T: { static const float x = param("LINE_T_X", 0.86775774f); return x; }
-    case Ph::D: { static const float x = param("LINE_D_X", 0.87979998f); return x; }  // (a lab knob 2026-11-10, D agent; t: LINE_T_X)
+    case Ph::D: { static const float x = param("LINE_D_X", 0.83f); return x; }  // (a lab knob 2026-11-10, D agent; t: LINE_T_X)
     case Ph::L: case Ph::R: return 0.87f;
     case Ph::SH: case Ph::ZH: { static const float x = param("LINE_SH_X", 0.75641105f); return x; }
     case Ph::CH: return 0.78f;
