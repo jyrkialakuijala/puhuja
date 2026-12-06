@@ -281,7 +281,7 @@ class VocalTractLine {
   void setCsAspLp(float hz, float mix) { csAspA_ = 1.0f - std::exp(-6.2831853f * hz * dt_); csAspMix_ = mix; }
   // NASAL agent32 (round AD): the nasal walls' radiation x s (1: as before); the nasal line's HF loss bandwidth (Hz)
   void setNasalRad(float s) { nasRadScale_ = s; }
-  void setNasalHfBw(float bw) { nasal_.setHfLoss(bw, nasHfFc_); }
+  void setNasalHfBw(float bw) { nasal_.setHfLoss(bw, nasHfFc_); if (nasSplit_) nasR_.setHfLoss(bw, nasHfFc_); }
   // NASAL agent32: the nasal passage's port / cavity / nostril areas (cm^2; < 0: LINE_NASAL_PORT_A / _CAVITY_A / LINE_NOSTRIL_A)
   void setNasalGeom(float portA, float cavA, float nostA, float endX = -1.0f, float endA = 8.0f);  // endX >= 0: from endX cm on, endA (an open end there)
   // NASAL2 agent33 (round AE): the velum port's coupling point on the oral line moves to `frac` of the oral tract (from
@@ -407,6 +407,17 @@ class VocalTractLine {
   float winMin_[32] = {}, winSum_[32] = {}, winMinOld_ = 0, winSumOld_ = 0; int winI_ = 0, winN_ = 0;  // (LINE_NOISE_SOFT_WIN_MS)
   float softA_ = -1.0f; int softK_ = -1;  // the area and place a substep ago (is the constriction opening?)
   Rng fixedRng_{1611686018427387904ull};  // LINE_NOISE_RNG 1's generator (rng.h)
+  // LINE_NASAL_SPLIT (owner 2026-12-03: "the nose has many resonances ... it likely will improve the 'ng' sound and 'n'
+  // and 'm'"): the septum splits the nose at the choanae into two passages that are never quite alike (Dang & Honda
+  // 1996: the asymmetry adds pole-zero pairs). nasal_ is then the nasopharynx and the left passage, nasR_ the right
+  // passage, fed from nasal_'s section nasKb_ (the last of the port) through a junction slug like the velum's. Each
+  // passage has its own maxillary sinus and nostril; both nostrils radiate. Last, so the members before keep their place.
+  TransmissionLine nasR_;
+  bool nasSplit_ = false;
+  int nasKb_ = 0, nasRSinK_ = -1;
+  float uBr_ = 0, brG_ = 0, brOri_ = 0;
+  void nasalAreas(float portA, float cavA, float nostA, float endX, float endA, bool glide);
+  void nasalSinuses(float vx1, float vx2, float qx, bool init);
 };
 
 }  // namespace puhuja

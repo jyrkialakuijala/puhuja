@@ -413,8 +413,21 @@ void VocalTractLine::init(float fs, float nasalScale) {
   dt_ = 1.0f / (TransmissionLine::kSubsteps * fs);
   oral_.init(17.5f, fs, kOralSections);
   nasal_.init(nasalScale == 1.0f ? kNasalLength : nasalScale * kNasalLength, fs, kNasalSections);
+  // LINE_NASAL_SPLIT 1: two passages from the choanae on (line.h, nasR_); LINE_NASAL_LEN_ASYM: the right one this much
+  // longer (a share; negative: shorter).
+  static const bool kNasalSplit = param("LINE_NASAL_SPLIT", 1.0f) > 0.5f;
+  static const float kNasalLenAsym = param("LINE_NASAL_LEN_ASYM", 0.05f);
+  nasSplit_ = kNasalSplit;
+  uBr_ = 0;
+  if (nasSplit_) {
+    nasKb_ = 0;
+    while (nasKb_ + 1 < nasal_.sections() && (nasKb_ + 1.5f) * nasal_.dx() < 2.0f * nasalScale) ++nasKb_;
+    const int nR = nasal_.sections() - (nasKb_ + 1);
+    nasR_.init((nasal_.sections() - (nasKb_ + 1)) * nasal_.dx() * (1.0f + kNasalLenAsym), fs, nR);
+  }
   static const float kNasalLoss = param("LINE_NASAL_LOSS", 0.96324238f);
   nasal_.setWallLoss(kNasalLoss);  // the nasal walls (mucosa, the sinuses) lose more than the mouth
+  if (nasSplit_) nasR_.setWallLoss(kNasalLoss);
   // The turbinates split the nose into narrow slits: everything above the
   // murmur's low resonance is damped. With the mouth's losses the n kept its
   // overtones (1-5 kHz only 10-20 dB under the 250 Hz peak; the readers'
@@ -426,38 +439,22 @@ void VocalTractLine::init(float fs, float nasalScale) {
   // starting with m (24 without it; Whisper, 2026-11-04).
   static const float kNasalHfBw = param("LINE_NASAL_HF_BW", 100.0f), kNasalHfFc = param("LINE_NASAL_HF_FC", 1000.0f);
   nasal_.setHfLoss(kNasalHfBw, kNasalHfFc);
+  if (nasSplit_) nasR_.setHfLoss(kNasalHfBw, kNasalHfFc);
   nasHfFc_ = kNasalHfFc;
-  nasalScale_ = nasalScale;
   static const float kNasalVisc = param("LINE_NASAL_VISC", 4.1457125f);
   nasal_.setViscLoss(kNasalVisc);  // (30: the m of "his mortal", starting from the voiceless z, fell to -26 dB)  // the turbinates: far more surface per volume than a tube
+  // LINE_NASAL_SPLIT_VISC: the split passages' viscosity x this (two half tubes have more wall per area than one: their
+  // loss grows by itself).
+  static const float kNasalSplitVisc = param("LINE_NASAL_SPLIT_VISC", 1.0f);
+  if (nasSplit_) { nasal_.setViscLoss(kNasalVisc * kNasalSplitVisc); nasR_.setViscLoss(kNasalVisc * kNasalSplitVisc); }
+  nasalScale_ = nasalScale;
   // The nasal passage: the port and nasopharynx, the cavity, the nostrils.
-  std::vector<float> na(nasal_.sections());
-  for (int k = 0; k < nasal_.sections(); ++k) {
-    const float x = (k + 0.5f) * nasal_.dx();
-    na[k] = x < 2.0f * nasalScale ? kNasalPortArea : x < 9.0f * nasalScale ? kNasalCavityArea : kNostrilArea;
-  }
-  nasal_.setAreas(na, false);
+  nasalAreas(kNasalPortArea, kNasalCavityArea, kNostrilArea, -1.0f, 8.0f, false);
   // The paranasal sinuses as Helmholtz side branches (Dang & Honda 1994: the
   // maxillary pair gives the murmur its zero near 500 Hz, the frontal and
   // sphenoid ones near 1-1.5 kHz; without them the line's n carried 1-2 kHz
   // only 17 dB under its low band, Kokoro 27-45, and "known" was "whole").
-  {
-    static const float v1 = param("LINE_SINUS1_V", 21.657403f), a1 = param("LINE_SINUS1_A", 0.098856103f), l1 = param("LINE_SINUS1_L", 0.6242561f);
-    static const float v2 = param("LINE_SINUS2_V", 0.0f), a2 = param("LINE_SINUS2_A", 0.09755848f), l2 = param("LINE_SINUS2_L", 0.48846771f);
-    static const float q = param("LINE_SINUS_Q", 5.3f);
-    // The maxillary pair as two cavities, one LINE_SINUS1_SPLIT times the other's volume (0: one cavity for both).
-    // Jyrki 2026-11-10: "make one sinus 12 % larger in volume than the other". Each half gets half the neck, so the
-    // pair's mean resonance stays near the single cavity's and the two zeros part by sqrt(split).
-    static const float split = param("LINE_SINUS1_SPLIT", 1.09803922f);
-    nasal_.clearSinuses();
-    if (v1 > 0 && split > 0) {
-      nasal_.addSinus(static_cast<int>(5.0f * nasalScale / nasal_.dx()), v1 * split / (1.0f + split), 0.5f * a1, l1, q);
-      nasal_.addSinus(static_cast<int>(5.0f * nasalScale / nasal_.dx()), v1 / (1.0f + split), 0.5f * a1, l1, q);
-    } else if (v1 > 0) {
-      nasal_.addSinus(static_cast<int>(5.0f * nasalScale / nasal_.dx()), v1, a1, l1, q);
-    }
-    if (v2 > 0) nasal_.addSinus(static_cast<int>(7.0f * nasalScale / nasal_.dx()), v2, a2, l2, q);
-  }
+  nasalSinuses(1.0f, 1.0f, 1.0f, true);
   velumK_ = static_cast<int>(0.55f * oral_.sections());
 #if defined(__SSE__)
   _mm_setcsr(_mm_getcsr() | 0x8040);  // flush denormals to zero: silence decays into them and the loops crawl
@@ -978,7 +975,7 @@ float VocalTractLine::substep(float u0) {
                    oral_.pressureAt(std::max(velumK_ - 4, 1)), slit, fricGain_, aspGain_, fcF, fcG, glotArea_, u0);
     }
   }
-  oral_.traceExtra_ = nasal_.lipFlow();  // the nostril flow, for the trace
+  oral_.traceExtra_ = nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow();  // the nostril flow, for the trace
   const float expandLp = expandLpHz_ >= 0 ? expandLpHz_ : kExpandLp;  // (setExpandLp: a closure's own, BDG-Z agent20)
   if (expandLp > 0 && !(expandFlow_ > 0 && expandSlow_)) expandPc_ = oral_.pressureAt(std::max(velumK_ - 4, 1));  // (tracks while idle)
   if (oralSinus_) oral_.sinusFlows();  // (round AB VQ3: the piriform fossae, LINE_PIRIFORM_HZ)
@@ -1118,9 +1115,20 @@ float VocalTractLine::substep(float u0) {
     expandShare_ = 0.0f;  // (the eased share starts from zero at the next closure)
   }
   oral_.traceExtra2_ = lungPressure_;
-  nasal_.sinusFlows();
-  nasal_.substep(uNasal_);
-  nasal_.sinusPressures();
+  if (nasSplit_) {  // (LINE_NASAL_SPLIT) the junction's flow from the pressures before the substep, as the velum's
+    uBr_ = (uBr_ + brG_ * (nasal_.pressureAt(nasKb_) - nasR_.pressureAt(0))) / (1.0f + brOri_ * std::fabs(uBr_));
+    nasal_.sinusFlows();
+    nasal_.substep(uNasal_);
+    nasal_.sink(nasKb_, uBr_);
+    nasal_.sinusPressures();
+    nasR_.sinusFlows();
+    nasR_.substep(uBr_);
+    nasR_.sinusPressures();
+  } else {
+    nasal_.sinusFlows();
+    nasal_.substep(uNasal_);
+    nasal_.sinusPressures();
+  }
   pSub_ = sub_.substepSubglottal(lungPressure_, u0);
   // The microphone: the radiated pressure is the derivative of the total
   // flow out of the mouth and the nostrils, low-passed at the substep rate
@@ -1149,10 +1157,10 @@ float VocalTractLine::substep(float u0) {
     static const float tracheaRad = param("LINE_TRACHEA_RADIATE", 0.0f), nasalRad = param("LINE_NASAL_WALL_RADIATE", 0.0f);
     static const float nasalRadAn = param("LINE_NASAL_RAD_AN", 0.10156428f), invNasalRadAn = 1.0f / std::max(nasalRadAn, 1e-4f);
     if (tracheaRad != 0) wall += tracheaRad * sub_.wallFlow();
-    if (nasalRad != 0) wall += nasalRad * nasRadScale_ * std::min(1.0f, an_ * invNasalRadAn) * nasal_.wallFlow();
+    if (nasalRad != 0) wall += nasalRad * nasRadScale_ * std::min(1.0f, an_ * invNasalRadAn) * (nasSplit_ ? nasal_.wallFlow() + nasR_.wallFlow() : nasal_.wallFlow());
   }
   if (wallLpHz_ > 0) wall = wallLp_.process(wall);
-  uAcc_ += aa2_.process(aa1_.process(oral_.lipFlow() + nasal_.lipFlow() + wall));
+  uAcc_ += aa2_.process(aa1_.process(oral_.lipFlow() + (nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow()) + wall));
   if (++subCount_ == TransmissionLine::kSubsteps) {
     const float mean = uAcc_ / TransmissionLine::kSubsteps;
     out_ = (mean - prevMean_) * fs_;
@@ -1167,28 +1175,81 @@ void VocalTractLine::setNasalGeom(float portA, float cavA, float nostA, float en
   if (portA < 0) portA = kNasalPortArea;
   if (cavA < 0) cavA = kNasalCavityArea;
   if (nostA < 0) nostA = kNostrilArea;
-  std::vector<float> na(nasal_.sections());
-  for (int k = 0; k < nasal_.sections(); ++k) {
-    const float x = (k + 0.5f) * nasal_.dx();
-    na[k] = x < 2.0f * nasalScale_ ? portA : x < 9.0f * nasalScale_ ? cavA : nostA;
-    if (endX >= 0 && x >= endX * nasalScale_) na[k] = endA;
-  }
-  nasal_.setAreas(na, true);
+  nasalAreas(portA, cavA, nostA, endX, endA, true);
 }
 
-void VocalTractLine::setSinusScale(float vx1, float vx2, float qx) {  // (NASAL2 agent33; the init's sinus layout)
+// The nasal area function: the port (nasopharynx) to 2 cm, the cavity to 9 cm, the nostrils (x nasalScale_). Split
+// (LINE_NASAL_SPLIT): from the choanae on, the left passage (nasal_) takes (1 + LINE_NASAL_ASYM) / 2 of the cavity and
+// (1 + LINE_NOSTRIL_ASYM) / 2 of the nostrils, the right one (nasR_) the rest.
+void VocalTractLine::nasalAreas(float portA, float cavA, float nostA, float endX, float endA, bool glide) {
+  static const float kAsym = param("LINE_NASAL_ASYM", 0.2f), kNostAsym = param("LINE_NOSTRIL_ASYM", 0.1f);
+  const auto at = [&](float x, float side, float nostSide) {
+    float a = x < 2.0f * nasalScale_ ? portA : x < 9.0f * nasalScale_ ? cavA * side : nostA * nostSide;
+    if (endX >= 0 && x >= endX * nasalScale_) a = endA * side;
+    return a;
+  };
+  std::vector<float> na(nasal_.sections());
+  for (int k = 0; k < nasal_.sections(); ++k)
+    na[k] = nasSplit_ && k > nasKb_ ? at((k + 0.5f) * nasal_.dx(), 0.5f * (1.0f + kAsym), 0.5f * (1.0f + kNostAsym))
+                                    : at((k + 0.5f) * nasal_.dx(), 1.0f, 1.0f);
+  nasal_.setAreas(na, glide);
+  if (!nasSplit_) return;
+  // The right passage: the left one's positions, stretched over its own length (LINE_NASAL_LEN_ASYM).
+  const int nR = nasR_.sections();
+  const float x0 = (nasKb_ + 1) * nasal_.dx(), span = (nasal_.sections() - (nasKb_ + 1)) * nasal_.dx();
+  std::vector<float> nr(nR);
+  for (int k = 0; k < nR; ++k) nr[k] = at(x0 + (k + 0.5f) * span / nR, 0.5f * (1.0f - kAsym), 0.5f * (1.0f - kNostAsym));
+  nasR_.setAreas(nr, glide);
+  // The junction from the port's last section into the right passage: a slug of the narrower area and one section's
+  // length, with the Borda-Carnot loss of the area change, as at the line's own interfaces.
+  const float ah = std::min(na[nasKb_], nr[0]), aw = std::max(na[nasKb_], nr[0]);
+  const float contraction = 1.0f - ah / aw;
+  brG_ = dt_ * ah * (1.0f / TransmissionLine::kRho) * nasal_.invDx();
+  brOri_ = 0.5f * dt_ * nasal_.invDx() / ah * contraction * contraction;
+}
+
+// The paranasal sinuses (Dang & Honda 1994: the maxillary pair gives the murmur its zero near 500 Hz, the frontal and
+// sphenoid ones near 1-1.5 kHz; without them the line's n carried 1-2 kHz only 17 dB under its low band, Kokoro 27-45,
+// and "known" was "whole"), as Helmholtz side branches; volumes x vx1 (the maxillary pair) / vx2 (the frontal), Q x qx.
+// init: added (with their places), else retuned in the same order. Split: the larger maxillary sinus on the left
+// passage, the smaller on the right one, each where the single line had them (5 cm).
+void VocalTractLine::nasalSinuses(float vx1, float vx2, float qx, bool init) {
   const float v1 = param("LINE_SINUS1_V", 21.657403f), a1 = param("LINE_SINUS1_A", 0.098856103f), l1 = param("LINE_SINUS1_L", 0.6242561f);
   const float v2 = param("LINE_SINUS2_V", 0.0f), a2 = param("LINE_SINUS2_A", 0.09755848f), l2 = param("LINE_SINUS2_L", 0.48846771f);
   const float q = param("LINE_SINUS_Q", 5.3f) * qx;
+  // The maxillary pair as two cavities, one LINE_SINUS1_SPLIT times the other's volume (0: one cavity for both).
+  // Jyrki 2026-11-10: "make one sinus 12 % larger in volume than the other". Each half gets half the neck, so the
+  // pair's mean resonance stays near the single cavity's and the two zeros part by sqrt(split).
   const float split = param("LINE_SINUS1_SPLIT", 1.09803922f);
-  int i = 0;
+  int iL = 0, iR = 0;
+  const auto put = [&](TransmissionLine& t, int& i, float atCm, float v, float a, float l) {
+    if (init) {
+      // (the right passage's sections stand for the left one's positions, stretched: one section per nasal_.dx() of them)
+      const int k = &t == &nasR_ ? static_cast<int>((atCm * nasalScale_ - (nasKb_ + 1) * nasal_.dx()) / nasal_.dx())
+                                 : static_cast<int>(atCm * nasalScale_ / nasal_.dx());
+      t.addSinus(std::max(0, std::min(t.sections() - 1, k)), v, a, l, q);
+    } else {
+      t.retuneSinus(i, v, a, l, q);
+    }
+    ++i;
+  };
+  if (init) { nasal_.clearSinuses(); nasR_.clearSinuses(); }
   if (v1 > 0 && split > 0) {
-    nasal_.retuneSinus(i++, vx1 * v1 * split / (1.0f + split), 0.5f * a1, l1, q);
-    nasal_.retuneSinus(i++, vx1 * v1 / (1.0f + split), 0.5f * a1, l1, q);
+    put(nasal_, iL, 5.0f, vx1 * v1 * split / (1.0f + split), 0.5f * a1, l1);
+    put(nasSplit_ ? nasR_ : nasal_, nasSplit_ ? iR : iL, 5.0f, vx1 * v1 / (1.0f + split), 0.5f * a1, l1);
   } else if (v1 > 0) {
-    nasal_.retuneSinus(i++, vx1 * v1, a1, l1, q);
+    if (nasSplit_) {
+      put(nasal_, iL, 5.0f, 0.5f * vx1 * v1, 0.5f * a1, l1);
+      put(nasR_, iR, 5.0f, 0.5f * vx1 * v1, 0.5f * a1, l1);
+    } else {
+      put(nasal_, iL, 5.0f, vx1 * v1, a1, l1);
+    }
   }
-  if (v2 > 0) nasal_.retuneSinus(i, vx2 * v2, a2, l2, q);
+  if (v2 > 0) put(nasal_, iL, 7.0f, vx2 * v2, a2, l2);
+}
+
+void VocalTractLine::setSinusScale(float vx1, float vx2, float qx) {  // (NASAL2 agent33; the init's sinus layout)
+  nasalSinuses(vx1, vx2, qx, false);
 }
 
 void VocalTractLine::setNasalCoupling(float frac, float ms) {  // (NASAL2 agent33)
