@@ -39,7 +39,7 @@ import zimt_words as zw  # noqa: E402
 GOLD = {'m': ['11labs1', '11labs3'], 'f': ['11labs2']}
 KOKO = {'m': ['am_adam', 'am_onyx', 'am_michael', 'am_eric', 'am_liam', 'bm_george'],
         'f': ['af_heart', 'af_bella', 'af_nicole', 'af_sarah', 'af_aoede', 'bf_emma']}
-W_GOLD = 0.6
+W_GOLD = None  # owner 2026-12-06: "let's make each voice to account the same amount": every reference voice weighs the same (was 0.6 on the 11labs readings, 0.4 on the six Kokoro voices)
 import re  # noqa: E402
 TIMING = re.compile(r'LEN|DUR|TEMPO|PAUSE|_MS|RATE|SPEED|HOLD|TIMING|Length')  # as knob_line.py
 TRACT = re.compile(r'^LINE_V\d+_LEN$|^LINE_LARYNX_LEN$')
@@ -88,7 +88,8 @@ def score(x, W, sex):
         if not a or not b:
             continue
         ga = float(np.mean(a)); kb = zw.weighted(b, 3)
-        dg.append(ga); dk.append(kb); dw.append(W_GOLD * ga + (1 - W_GOLD) * kb)
+        dg.append(ga); dk.append(kb)
+        dw.append(float(np.mean(a + b)) if W_GOLD is None else W_GOLD * ga + (1 - W_GOLD) * kb)
     return 1000 * float(np.mean(dw)), 1000 * float(np.mean(dg)), 1000 * float(np.mean(dk))
 
 

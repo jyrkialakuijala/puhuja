@@ -58,9 +58,12 @@ reference readings of the same text, word by word:
   silence to at least 200 ms, because Zimtohrli corrupts memory on signals under about 75 ms. Zimtohrli (48 kHz) is
   the distance, and it aligns in time.
 - Per word and voice:
-  `d_word = W_GOLD x mean(distance to the 11labs readings of that sex) + (1 - W_GOLD) x weighted best-3 of the
-  distances to six Kokoro voices`, with W_GOLD = 0.6. The best-3 takes the three smallest distances with linear
-  weights 1 .. 0.01. A word counts only when both sides have it.
+  `d_word = mean of the distances to every reference voice of that sex` (W_GOLD = None): each voice counts the
+  same, 1/8 for the male (two 11labs readings + six Kokoro voices), 1/7 for the female (one + six). Owner
+  2026-12-06: "let's make each voice to account the same amount, that is likely better for the whole"; from knob
+  308 of the second forced-choice pass on. Before: `W_GOLD x mean(11labs) + (1 - W_GOLD) x weighted best-3 of the
+  Kokoro distances` with W_GOLD = 0.6 (best-3: the three smallest distances, linear weights 1 .. 0.01). A word
+  counts only when both kinds of reference have it.
 - 11labs (GOLD): male ref/kennedy/11labs1.wav and 11labs3.wav, female 11labs2.wav.
 - Kokoro (KOKO): male am_adam, am_onyx, am_michael, am_eric, am_liam, bm_george; female af_heart, af_bella,
   af_nicole, af_sarah, af_aoede, bf_emma (ref/kokoro/kennedy-<voice>.wav with .words.tsv).
