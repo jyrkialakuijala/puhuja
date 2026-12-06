@@ -19,7 +19,7 @@ constexpr float kPiL = 3.14159265f;
 constexpr float kM2PiL = -2.0f * kPiL;
 // Wall per unit area (Ishizaka, Flanagan & Matsudaira 1975): mass (g/cm^2),
 // resistance (dyn s/cm^3), stiffness (dyn/cm^3).
-const float kLungR = param("LINE_LUNG_R", 7.149122f) /* cost 852 composite 23.90/26.04 92b-cheap9 */, kLungRInv = 1.0f / kLungR;  // the respiratory system's DC resistance (dyn s/cm^5)
+const float kLungR = param("LINE_LUNG_R", 7.5780698f) /* cost 852 composite 23.90/26.04 92b-cheap9 */, kLungRInv = 1.0f / kLungR;  // the respiratory system's DC resistance (dyn s/cm^5)
 const float kWallMass = param("LINE_WALL_M", 0.98594326f) /* cost 852 composite 23.90/26.04 92b-cheap9 */, kWallMassInv = 1.0f / kWallMass;
 const float kNoiseSt = param("LINE_NOISE_ST", 0.07503119f);         // Strouhal number of the noise corners (0: the fixed LINE_NOISE_HP; 0.1 on 2026-11-04: the s spectrum near the reference readings', word test neutral)
 const float kNoiseLpRatio = param("LINE_NOISE_LPR", 10.192124f);  // (2.5 -> 10 on 2026-11-04: in a 1.3-octave band the noise's peak hopped 0.30 octave per 10 ms frame, the readers' 0.06-0.08: the "zipping, zonking, pinging" Jyrki heard; at 10: 0.11; word test neutral)
@@ -29,11 +29,11 @@ const float kNoiseFcMax = param("LINE_NOISE_FC_MAX", 8000.0f);  // the corners' 
 const float kNoiseUMax = param("LINE_NOISE_U_MAX", 0.99596814f);  // > 0: the jet speed behind the corners and the constriction's Reynolds number capped at this x the Bernoulli speed sqrt(2 Ps / rho) (the line's flow lags a closing area: 1.3-1.4 x the limit into a p)
 const float kNoiseAreaExp = param("LINE_NOISE_AREA_EXP", 1.4863244f);  // 2026-11-05: the constriction noise drive x (LINE_NOISE_AREA_REF / area)^this. The Re^2 law (U^2 d^2 ~ u^2 / a) grows as a groove opens on the glottis-limited flow (u ~ a): the s of "save" rose 12 dB over its last 13 ms as its groove opened and its corner fell 8.8 -> 2.1 kHz, then the fade cut it (the reference readings: a 20 dB fade over the last 30 ms). Stevens: the source goes as U^3 / A^2.5. 0: as before.
 const float kNoiseAreaRef = param("LINE_NOISE_AREA_REF", 0.05f);  // cm^2 (an s groove): no change there
-const float kNoiseAreaTarget = param("LINE_NOISE_AREA_TARGET", 0.0009621371f);  // > 0: the reference is instead the constriction's own area (the smaller end of its glide, at least this many cm^2), and the factor never exceeds 1: every steady fricative keeps its level, only the glides out of and into a groove or a closure are damped (the absolute law cut z v ð by 15 dB and lifted f ʃ by 8: -45 in the word test)
+const float kNoiseAreaTarget = param("LINE_NOISE_AREA_TARGET", 0.0010198654f);  // > 0: the reference is instead the constriction's own area (the smaller end of its glide, at least this many cm^2), and the factor never exceeds 1: every steady fricative keeps its level, only the glides out of and into a groove or a closure are damped (the absolute law cut z v ð by 15 dB and lifted f ʃ by 8: -45 in the word test)
 const float kNoiseStSnap = param("LINE_NOISE_ST_SNAP", 0.0f);  // 2026-11-05: > 0: a smoothed corner follows its target at once while its jet is silent, so a hiss starts at its own corner and the smoothing shapes only the sweeps inside it (smoothed from the vowel floor, an s began 20 ms of dull f: -70 in the word test in round 6; the t release into ə swept 11 -> 4 kHz over 30 ms in the female voice)
 const float kExpandOnMs = param("LINE_EXPAND_ON_MS", 3.0015464f);  // the voiced closure sink's share eases in over this (ms; 0: a step)
 const float kNoiseStSmoothMs = param("LINE_NOISE_ST_SMOOTH_MS", 0.0f);  // ... the corners smoothed over this long (ms; 0: none)   // ... the low-pass corner at this times the high-pass one
-const float kGlottisLength = param("LINE_GLOTTIS_L", 1.3100727f);  // the glottis's length (cm): its width = area / this
+const float kGlottisLength = param("LINE_GLOTTIS_L", 1.2359176f);  // the glottis's length (cm): its width = area / this
 // The glottal jet's own low-pass ratio and floor (2026-11-04): at a p puff's
 // 0.6 cm^2 glottis fc ~0.6 kHz put the low-pass at 1.6 kHz, so the aspiration
 // had no 2-5 kHz hiss (its 1.5-3 kHz band 12-14 dB under 0.5-1.5 kHz; the
@@ -44,7 +44,7 @@ const float kSlitWidth = param("LINE_SLIT_W", 1.0560448f);         // a fricativ
 const float kWallRadiate = param("LINE_WALL_RADIATE", 10.251009f);  // the walls' volume velocity radiated with the lips' (0: not; 2026-11-04: 10 with LINE_VOICED_SOFT 2, d words right 24 -> 28 of 108, the vowels 2-4 dB less bright above 1 kHz)
 const float kWallDamp = param("LINE_WALL_B", 1.019e+04f) /* cost 0.0308115287161875 wobble */;
 const float kWallStiff = param("LINE_WALL_K", 3.0e5f);
-const float kClosureMin = param("LINE_CLOSURE_MIN", 0.0019678634f);  // the smallest constriction area the hump reaches (cm^2)
+const float kClosureMin = param("LINE_CLOSURE_MIN", 0.002085935f);  // the smallest constriction area the hump reaches (cm^2)
 // Viscous loss along the wall: R = S/A^2 sqrt(omega rho mu / 2) per cm,
 // taken at this frequency (mu = 1.86e-4 poise).
 const float kViscousHz = param("LINE_VISC_HZ", 1000.0f);
@@ -270,7 +270,7 @@ float TransmissionLine::substep(float u0) {
 // --- The whole airway ---------------------------------------------------
 
 namespace {
-const float kVelumScale = param("LINE_VELUM", 6.17866302f) /* cost 1814 run1-phon_err */;  // the port area per unit of the velum opening
+const float kVelumScale = param("LINE_VELUM", 6.5493828f) /* cost 1814 run1-phon_err */;  // the port area per unit of the velum opening
 // The nasal line, velum to nostrils (cm). With the velum at 55 % of a 17.5 cm
 // tract (9.6 cm from the glottis) the nasal path is 20.6 cm, 3.1 cm longer
 // than the oral one (Jyrki 2026-11-02: "the nasal tract may be longer,
@@ -279,7 +279,7 @@ const float kVelumScale = param("LINE_VELUM", 6.17866302f) /* cost 1814 run1-pho
 const float kNasalLength = param("LINE_NASAL_CM", 13.136525f);
 const float kReynoldsCrit = param("LINE_RE_CRIT", 1400.0f);  // 1800 until 2026-11-06: the voiced z's jet (Re 800-1600) never hissed, "is" heard as "in"; 1400 with LINE_AG_Z 0.16, LINE_Z_AC 1 (zA): word test 801 -> 853, Jyrki "sounded good"
 const float kFricA0 = param("LINE_FRIC_A0", 0.11444974f);  // the frication source at full strength below this constriction area (cm^2; the widest slit, ð, is 0.084) ...
-const float kFricA1 = param("LINE_FRIC_A1", 0.21137255f) /* cost 1814 run1-phon_err */;  // ... and silent above this (the approximants: 0.25-0.35; at 0.3 the r after a vowel, 0.25 cm^2, still hissed +17 dB)
+const float kFricA1 = param("LINE_FRIC_A1", 0.2240549f) /* cost 1814 run1-phon_err */;  // ... and silent above this (the approximants: 0.25-0.35; at 0.3 the r after a vowel, 0.25 cm^2, still hissed +17 dB)
 constexpr float kMuAir = 1.86e-4f;
 // Re = 2 rho |u| / (mu L) (slit) or 2 rho |u| / (mu sqrt(pi A)) (round duct): the constant factors once.
 const float kReSlitFactor = 2.0f * TransmissionLine::kRho / (kMuAir * kGlottisLength);
@@ -355,7 +355,7 @@ void TransmissionLine::sinusPressures() {
   }
 }
 
-const float kNoiseAsPressure = param("LINE_NOISE_P", 2.93087165f);  // as a flow drive the hiss grew only 0.45 dB per dB of gain (s stuck 18 dB under the vowels); as a section pressure x2 it sits at -9, the reference readings -5..-7 (2026-11-02)  // > 0: inject the turbulence as a section pressure (scaled by this) instead of an interface flow
+const float kNoiseAsPressure = param("LINE_NOISE_P", 2.76497325f);  // as a flow drive the hiss grew only 0.45 dB per dB of gain (s stuck 18 dB under the vowels); as a section pressure x2 it sits at -9, the reference readings -5..-7 (2026-11-02)  // > 0: inject the turbulence as a section pressure (scaled by this) instead of an interface flow
 const float kExpandHold = param("LINE_EXPAND_HOLD", 0.6003093f);  // a voiced closure's cavity pressure is held near this share of the lungs'
 const float kExpandLp = param("LINE_EXPAND_LP", 53.307817f);  // > 0: the voiced closure's expansion follows the cavity pressure low-passed at this (Hz), not as an acoustic shunt; 0: the instantaneous pressure (b's voice bar silent)
 const float kHumpReleaseMs = param("LINE_HUMP_RELEASE_MS", 40.0f);  // the constriction's area releases with this time constant beyond kHumpFastTo
@@ -441,7 +441,7 @@ void VocalTractLine::init(float fs, float nasalScale) {
   nasal_.setHfLoss(kNasalHfBw, kNasalHfFc);
   if (nasSplit_) nasR_.setHfLoss(kNasalHfBw, kNasalHfFc);
   nasHfFc_ = kNasalHfFc;
-  static const float kNasalVisc = param("LINE_NASAL_VISC", 4.1457125f);
+  static const float kNasalVisc = param("LINE_NASAL_VISC", 4.3944552f);
   nasal_.setViscLoss(kNasalVisc);  // (30: the m of "his mortal", starting from the voiceless z, fell to -26 dB)  // the turbinates: far more surface per volume than a tube
   // LINE_NASAL_SPLIT_VISC: the split passages' viscosity x this (two half tubes have more wall per area than one: their
   // loss grows by itself).
@@ -701,7 +701,7 @@ float VocalTractLine::substep(float u0) {
   // hiss reached 12+ kHz (Jyrki 2026-11-05: "s, sh, t, z, f, -tion ...
   // excessively bright"). x LINE_NOISE_ST_PRELP_GAIN.
   static const bool stPreLp = param("LINE_NOISE_ST_PRELP", 1.0f) > 0;
-  static const float stPreGain = param("LINE_NOISE_ST_PRELP_GAIN", 1.3839507f);
+  static const float stPreGain = param("LINE_NOISE_ST_PRELP_GAIN", 1.30561384f);
   const float stSrc = stPreLp ? stPreGain * lpNoise2_ : white;
   // ... for the glottal jet too (LINE_NOISE_ST_PRELP_G 1); 0: the glottis keeps
   // the white source (x LINE_NOISE_ST_PRELP_GAIN_G): a t's aspiration is

@@ -230,22 +230,22 @@ static const struct {
   float f1, f2, f3;
 } kLineVowels[] = {
     {0, param("LINE_V0_XC", 0.52212003f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_AC", 1.9234086f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_WC", 4.0372695f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_ALIP", 9.099406f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_APH", 0.79998992f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_AOR", 6.3449966f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_LLIP", 1.5306352f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_ALAR", 0.3132046f) /* cost 0.0360125915678626 n13-vowel0-c */, param("LINE_V0_LEN", 16.482592f), 852.0f, 1471.0f, 2447.0f},  // a
-    {1, param("LINE_V1_XC", 0.17062246f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_AC", 3.4670655f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_WC", 1.782935f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_ALIP", 3.5634133f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_APH", 5.0050866f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_AOR", 2.8508652f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_LLIP", 3.601913f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_ALAR", 0.9424401f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_LEN", 16.48934f), 471.0f, 1603.0f, 2508.0f},  // e
-    {2, param("LINE_V2_XC", 0.5579819f), param("LINE_V2_AC", 2.1519147f), param("LINE_V2_WC", 2.2887373f), param("LINE_V2_ALIP", 3.626262f), param("LINE_V2_APH", 11.089125f), param("LINE_V2_AOR", 0.6526728f), param("LINE_V2_LLIP", 1.8498362f), param("LINE_V2_ALAR", 0.65393378f), param("LINE_V2_LEN", 16.452831f), 209.0f, 2232.0f, 2916.0f},  // i: 2026-11-04 refit (linefit) to 280/2600/3200: the searched shape (XC 0.13, i.e. the hump in the larynx tube, no palatal narrowing) gave male F2 ~1830, an ɪ; now a narrow 0.42 cm^2 palatal channel at 0.67 of the length, rendered male "Need" 361/2286/2824 (reference readings F2 ~2350). In a word test on 30 iː words m+f: iː heard 10 -> 41 of 60, guards ɪ/eɪ/j same
-    {3, param("LINE_V3_XC", 0.46832667f), param("LINE_V3_AC", 2.9082717f), param("LINE_V3_WC", 3.6522935f), param("LINE_V3_ALIP", 2.6891034f), param("LINE_V3_APH", 1.0334997f), param("LINE_V3_AOR", 7.812869f), param("LINE_V3_LLIP", 0.63137367f), param("LINE_V3_ALAR", 2.8533947f), param("LINE_V3_LEN", 17.89408f), 599.0f, 1029.0f, 2124.0f},  // o
+    {1, param("LINE_V1_XC", 0.17062246f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_AC", 3.2708165f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_WC", 1.782935f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_ALIP", 3.5634133f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_APH", 5.0050866f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_AOR", 2.8508652f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_LLIP", 3.601913f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_ALAR", 0.9424401f) /* cost 0.0393701754025880 n13-vowel1-c */, param("LINE_V1_LEN", 16.48934f), 471.0f, 1603.0f, 2508.0f},  // e
+    {2, param("LINE_V2_XC", 0.5579819f), param("LINE_V2_AC", 2.1519147f), param("LINE_V2_WC", 2.2887373f), param("LINE_V2_ALIP", 3.626262f), param("LINE_V2_APH", 10.461438f), param("LINE_V2_AOR", 0.6526728f), param("LINE_V2_LLIP", 1.8498362f), param("LINE_V2_ALAR", 0.65393378f), param("LINE_V2_LEN", 16.452831f), 209.0f, 2232.0f, 2916.0f},  // i: 2026-11-04 refit (linefit) to 280/2600/3200: the searched shape (XC 0.13, i.e. the hump in the larynx tube, no palatal narrowing) gave male F2 ~1830, an ɪ; now a narrow 0.42 cm^2 palatal channel at 0.67 of the length, rendered male "Need" 361/2286/2824 (reference readings F2 ~2350). In a word test on 30 iː words m+f: iː heard 10 -> 41 of 60, guards ɪ/eɪ/j same
+    {3, param("LINE_V3_XC", 0.46832667f), param("LINE_V3_AC", 2.9082717f), param("LINE_V3_WC", 3.6522935f), param("LINE_V3_ALIP", 2.6891034f), param("LINE_V3_APH", 1.0334997f), param("LINE_V3_AOR", 7.370631f), param("LINE_V3_LLIP", 0.63137367f), param("LINE_V3_ALAR", 2.8533947f), param("LINE_V3_LEN", 17.89408f), 599.0f, 1029.0f, 2124.0f},  // o
     // u refit 2026-11-04 (linefit toward 300/820/2250): the old shape (AC 0.92,
     // lips 1.31) was half an o, F1 ~400 rendered, heard as OW; now "Who." 328/846.
     {4, param("LINE_V4_XC", 0.2970602f), param("LINE_V4_AC", 1.6677462f), param("LINE_V4_WC", 1.559978f), param("LINE_V4_ALIP", 1.6655983f), param("LINE_V4_APH", 11.8651708f), param("LINE_V4_AOR", 2.4316776f), param("LINE_V4_LLIP", 1.6587553f), param("LINE_V4_ALAR", 0.82600783f), param("LINE_V4_LEN", 18.736566f), 303.0f, 1205.0f, 2049.0f},  // u
     {6, param("LINE_V6_XC", 0.5806161f), param("LINE_V6_AC", 2.2800226f), param("LINE_V6_WC", 5.9055149f), param("LINE_V6_ALIP", 5.2988243f), param("LINE_V6_APH", 1.2570866f), param("LINE_V6_AOR", 4.664811f), param("LINE_V6_LLIP", 1.2770193f), param("LINE_V6_ALAR", 0.29877987f), param("LINE_V6_LEN", 16.473565f), 690.0f, 1566.0f, 2474.0f},  // æ: 2026-11-04 refit (linefit) to 730/1880/2500: the searched shape (5 cm lip tube) rendered F2 ~1510, an ɑ-like vowel heard as EH/AH/"ha"; now rendered m ~725/1700, æ heard 24 -> 33 of 50 in a word test
-    {8, param("LINE_V8_XC", 0.30577446f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_AC", 2.1355414f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_WC", 0.8392665f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_ALIP", 2.241383f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_APH", 8.18385f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_AOR", 2.3086333f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_LLIP", 1.2126983f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_ALAR", 2.7944217f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_LEN", 16.556603f), 309.0f, 1491.0f, 2152.0f},  // ə: wider mouth, narrower pharynx (2026-11-04; was ALIP 2.55 APH 5.74 AOR 1.85, F1/F2 ~430/1600, a front vowel heard as ɪ; now ~490/1450, reference readings ~520/1500; medial ə heard 12 -> 18 of 42 in a word test)
-    {9, param("LINE_V9_XC", 0.37747284f), param("LINE_V9_AC", 5.9621824f), param("LINE_V9_WC", 3.34469665f), param("LINE_V9_ALIP", 8.020926f), param("LINE_V9_APH", 3.8646104f), param("LINE_V9_AOR", 0.8513012f), param("LINE_V9_LLIP", 2.7054427f), param("LINE_V9_ALAR", 0.5709129f), param("LINE_V9_LEN", 18.507599f), 323.0f, 2197.0f, 2348.0f},  // ɪ
-    {10, param("LINE_V10_XC", 0.1712255f), param("LINE_V10_AC", 1.3535774f), param("LINE_V10_WC", 2.0658705f), param("LINE_V10_ALIP", 10.979029f), param("LINE_V10_APH", 4.0579274f), param("LINE_V10_AOR", 2.250572f), param("LINE_V10_LLIP", 2.449176f), param("LINE_V10_ALAR", 0.27846456f), param("LINE_V10_LEN", 16.7424f), 550.0f, 1943.0f, 2497.0f},  // ɛ: 2026-11-04 refit (linefit) to 560/1800/2500: the searched shape (XC 0.83, big mouth) had drifted to F2 1585, below ə, a central ʌ-like vowel heard as ɪ/ə/æ; rendered male F2 1495 -> 1556 (reference readings 1660-1710). In a word test on 30 ɛ words m+f: medial ɛ heard 18 -> 28 of 60, guards same
-    {11, param("LINE_V11_XC", 0.5904679f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_AC", 1.4382068f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_WC", 1.190128f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_ALIP", 2.115035f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_APH", 3.8107283f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_AOR", 6.0484165f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_LLIP", 1.4692996f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_ALAR", 0.72665594f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_LEN", 18.05997f), 462.0f, 1039.0f, 2300.0f},  // ʊ (2026-11-09: refit toward a reference male reading's 462/1039, ref/opt/lab/UH/fit.py; the old 537/1379 render aimed at a wrong 1486)
-    {12, param("LINE_V12_XC", 0.394222725f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_AC", 1.116714f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_WC", 3.85977354f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_ALIP", 2.5647058f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_APH", 3.5712602f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_AOR", 9.5546145f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_LLIP", 2.0349057f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_ALAR", 2.35190999f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_LEN", 18.965967f), 488.0f, 903.0f, 2760.0f},  // ɔ
+    {8, param("LINE_V8_XC", 0.30577446f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_AC", 2.1355414f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_WC", 0.8392665f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_ALIP", 2.241383f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_APH", 8.18385f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_AOR", 2.4471513f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_LLIP", 1.2126983f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_ALAR", 2.7944217f) /* cost 5.3123456789012345 schwa-run2-dB */, param("LINE_V8_LEN", 16.556603f), 309.0f, 1491.0f, 2152.0f},  // ə: wider mouth, narrower pharynx (2026-11-04; was ALIP 2.55 APH 5.74 AOR 1.85, F1/F2 ~430/1600, a front vowel heard as ɪ; now ~490/1450, reference readings ~520/1500; medial ə heard 12 -> 18 of 42 in a word test)
+    {9, param("LINE_V9_XC", 0.37747284f), param("LINE_V9_AC", 5.6247004f), param("LINE_V9_WC", 3.34469665f), param("LINE_V9_ALIP", 8.020926f), param("LINE_V9_APH", 4.096487f), param("LINE_V9_AOR", 0.8513012f), param("LINE_V9_LLIP", 2.5523044f), param("LINE_V9_ALAR", 0.5709129f), param("LINE_V9_LEN", 18.507599f), 323.0f, 2197.0f, 2348.0f},  // ɪ
+    {10, param("LINE_V10_XC", 0.16153349f), param("LINE_V10_AC", 1.3535774f), param("LINE_V10_WC", 2.0658705f), param("LINE_V10_ALIP", 10.979029f), param("LINE_V10_APH", 4.0579274f), param("LINE_V10_AOR", 2.250572f), param("LINE_V10_LLIP", 2.3105435f), param("LINE_V10_ALAR", 0.27846456f), param("LINE_V10_LEN", 16.7424f), 550.0f, 1943.0f, 2497.0f},  // ɛ: 2026-11-04 refit (linefit) to 560/1800/2500: the searched shape (XC 0.83, big mouth) had drifted to F2 1585, below ə, a central ʌ-like vowel heard as ɪ/ə/æ; rendered male F2 1495 -> 1556 (reference readings 1660-1710). In a word test on 30 ɛ words m+f: medial ɛ heard 18 -> 28 of 60, guards same
+    {11, param("LINE_V11_XC", 0.55704518f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_AC", 1.4382068f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_WC", 1.190128f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_ALIP", 2.115035f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_APH", 3.8107283f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_AOR", 6.0484165f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_LLIP", 1.5574576f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_ALAR", 0.72665594f) /* cost 0.0367746817152231 n13-vowel11-c */, param("LINE_V11_LEN", 18.05997f), 462.0f, 1039.0f, 2300.0f},  // ʊ (2026-11-09: refit toward a reference male reading's 462/1039, ref/opt/lab/UH/fit.py; the old 537/1379 render aimed at a wrong 1486)
+    {12, param("LINE_V12_XC", 0.394222725f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_AC", 1.116714f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_WC", 3.85977354f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_ALIP", 2.5647058f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_APH", 3.7855358f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_AOR", 9.5546145f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_LLIP", 2.0349057f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_ALAR", 2.35190999f) /* cost 0.0365812236825875 n13-vowel12-c */, param("LINE_V12_LEN", 18.965967f), 488.0f, 903.0f, 2760.0f},  // ɔ
     {13, param("LINE_V13_XC", 0.8547963f), param("LINE_V13_AC", 2.9384787f), param("LINE_V13_WC", 2.6017276f), param("LINE_V13_ALIP", 3.051776f), param("LINE_V13_APH", 2.154887f), param("LINE_V13_AOR", 3.8702792f), param("LINE_V13_LLIP", 1.04625985f), param("LINE_V13_ALAR", 1.1128477f), param("LINE_V13_LEN", 16.51156f), 551.0f, 1356.0f, 2569.0f},  // ʌ: 2026-11-04 refit (linefit) to 620/1200/2550: the searched shape (open pharynx APH 4.1, AOR 3.8) gave F1 too low, rendered male ~470/1340, next to today's ə (426/1441), heard as ER/UH/ə; now ~600/1250 (narrow pharynx, open mouth). in a word test on 31 ʌ words m+f: ʌ heard 26 -> 39 of 62, words 6 -> 12
-    {14, param("LINE_V14_XC", 0.6480449f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_AC", 3.2838078f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_WC", 1.1485295f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_ALIP", 3.706635f), param("LINE_V14_APH", 0.49499875f), param("LINE_V14_AOR", 8.23541f), param("LINE_V14_LLIP", 0.45894069f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_ALAR", 0.62648436f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_LEN", 16.518868f), 722.0f, 1338.0f, 2461.0f},  // ɑ  // 2026-11-04: narrow pharynx, wide mouth, smaller lips (was ALIP 2.6 APH 1.6 AOR 3.6, F2 ~1310: heard as ʌ); in a word test medial ɑ heard 6 -> 45, words 11 -> 21 of 110
-    {15, param("LINE_V15_XC", 0.19762173f), param("LINE_V15_AC", 0.29459129f), param("LINE_V15_WC", 0.82343963f), param("LINE_V15_ALIP", 0.85566867f), param("LINE_V15_APH", 12.199733f), param("LINE_V15_AOR", 9.440226f), param("LINE_V15_LLIP", 0.81115307f), param("LINE_V15_ALAR", 2.8324602f), param("LINE_V15_LEN", 17.765118f), 327.0f, 838.0f, 1515.0f},  // ɒ: the onset r (reference readings of "read", "right": F2 815-930, F3 1440-1530), not a vowel of English here
-    {16, param("LINE_V16_XC", 0.7417f), param("LINE_V16_AC", 0.70783155f), param("LINE_V16_WC", 2.3691044f), param("LINE_V16_ALIP", 1.4892f), param("LINE_V16_APH", 5.571103f), param("LINE_V16_AOR", 6.7549056f), param("LINE_V16_LLIP", 1.0091727f), param("LINE_V16_ALAR", 2.9089533f), param("LINE_V16_LEN", 16.537737f), 318.0f, 1403.0f, 1725.0f},  // ɜ
+    {14, param("LINE_V14_XC", 0.6480449f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_AC", 3.2838078f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_WC", 1.1485295f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_ALIP", 3.49682555f), param("LINE_V14_APH", 0.49499875f), param("LINE_V14_AOR", 8.23541f), param("LINE_V14_LLIP", 0.45894069f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_ALAR", 0.62648436f) /* cost 0.0360966861522094 n13-vowel14-c */, param("LINE_V14_LEN", 16.518868f), 722.0f, 1338.0f, 2461.0f},  // ɑ  // 2026-11-04: narrow pharynx, wide mouth, smaller lips (was ALIP 2.6 APH 1.6 AOR 3.6, F2 ~1310: heard as ʌ); in a word test medial ɑ heard 6 -> 45, words 11 -> 21 of 110
+    {15, param("LINE_V15_XC", 0.1864356f), param("LINE_V15_AC", 0.29459129f), param("LINE_V15_WC", 0.82343963f), param("LINE_V15_ALIP", 0.85566867f), param("LINE_V15_APH", 12.199733f), param("LINE_V15_AOR", 9.440226f), param("LINE_V15_LLIP", 0.81115307f), param("LINE_V15_ALAR", 2.8324602f), param("LINE_V15_LEN", 16.759545f), 327.0f, 838.0f, 1515.0f},  // ɒ: the onset r (reference readings of "read", "right": F2 815-930, F3 1440-1530), not a vowel of English here
+    {16, param("LINE_V16_XC", 0.7417f), param("LINE_V16_AC", 0.6677656f), param("LINE_V16_WC", 2.3691044f), param("LINE_V16_ALIP", 1.578552f), param("LINE_V16_APH", 5.571103f), param("LINE_V16_AOR", 6.3725524f), param("LINE_V16_LLIP", 1.0091727f), param("LINE_V16_ALAR", 3.08349046f), param("LINE_V16_LEN", 16.537737f), 318.0f, 1403.0f, 1725.0f},  // ɜ
 };
 // (VOWDICT agent36 round AH, lab; VOWW_MIX 0: off) single words keep deployed176's vowel shapes: the knob search's
 // variant B (deployed177) refit the LINE_V<n>_* rows on the Kennedy reading and the dictionary lost words ("did" ->
@@ -414,7 +414,7 @@ const float kLineTAspAg = param("LINE_T_ASP_AG", -1.0f);            // the t's g
 const float kLineTPuffLpr = param("LINE_T_PUFF_LPR", -1.0f);        // the t puff's band (<= 0: LINE_PUFF_LPR)
 const float kLineTPuffFemale = param("LINE_T_PUFF_FEMALE", -1.0f);  // the female t puff (< 0: LINE_PUFF_FEMALE)
 const float kLineTPuffMedial = param("LINE_T_PUFF_MEDIAL", -1.0f);  // a word-medial t's puff (< 0: LINE_PUFF_MEDIAL)
-const float kLineTLiqVot = param("LINE_T_LIQ_VOT", 1.0186856f);           // a t before l r w j: the puff's hold x this
+const float kLineTLiqVot = param("LINE_T_LIQ_VOT", 1.0798067f);           // a t before l r w j: the puff's hold x this
 const float kLineTLiqAsp = param("LINE_T_LIQ_ASP", 0.97828215f);           // ... and its noise x this
 const float kLineFinalTAsp = param("LINE_FINAL_T_ASP", -1.0f);      // a final t's release hiss (< 0: LINE_FINAL_ASP)
 const float kLineFinalTAspMs = param("LINE_FINAL_T_ASP_MS", -1.0f); // ... its length (< 0: LINE_FINAL_ASP_MS)
@@ -458,7 +458,7 @@ const float kLineVHAspMul = param("LINE_VH_ASP", 3.0082676f);
 // A vowel before a coda r: its share of ɜ and where the r-coloured demand starts
 // (share of the vowel); the open vowels ɑ, a (aɪ, aʊ) on their own (< 0: as the others).
 const float kLColourMix = param("LINE_LCOLOR_MIX", 0.0f);  // a vowel before an l bends toward the l's shape at its late key (reference readings: F1 drifts down over 100-150 ms into the l)
-const float kRColourMix = param("LINE_RCOLOR_MIX", 0.7851472f);  // (0.3 also liked in "very different", 2026-11-05, but kept for the coda r of "mortal")
+const float kRColourMix = param("LINE_RCOLOR_MIX", 0.832256f);  // (0.3 also liked in "very different", 2026-11-05, but kept for the coda r of "mortal")
 const float kRColourAt = param("LINE_RCOLOR_AT", 0.64091752f);
 const float kRColourOpenMix = param("LINE_RCOLOR_OPEN_MIX", 0.39569437f);  // (2026-11-04: ɑ+r heard with ɜ 48 -> 31 of 60, with AT 0.85)
 const float kRColourOpenAt = param("LINE_RCOLOR_OPEN_AT", 0.8514967f);
@@ -468,7 +468,7 @@ const float kRColourOpenAt = param("LINE_RCOLOR_OPEN_AT", 0.8514967f);
 const float kPreRVowelW = param("SPLAN_PRE_R_VOWEL_W", 0.0f);
 // ... and the front vowels' own (ɪ ɛ e i æ: "dare", "their", "heirs", "here"; the back and open vowels of "for", "more",
 // "are" keep the colouring that fits them): SPLAN_PRE_R_FRONT_W, LINE_RCOLOR_FRONT_MIX / _AT (-1: as all vowels).
-const float kPreRFrontW = param("SPLAN_PRE_R_FRONT_W", 0.98165554f);  // Jyrki 2026-11-06: "ok, use your fix" ("dare" heard as "don't": ɛ F2 1290 -> 1546 Hz; kennedy words heard 853 -> 854)
+const float kPreRFrontW = param("SPLAN_PRE_R_FRONT_W", 0.9260901f);  // Jyrki 2026-11-06: "ok, use your fix" ("dare" heard as "don't": ɛ F2 1290 -> 1546 Hz; kennedy words heard 853 -> 854)
 const float kRColourFrontMix = param("LINE_RCOLOR_FRONT_MIX", 0.8746885f);
 const float kRColourFrontAt = param("LINE_RCOLOR_FRONT_AT", 0.8549189f);  // the colouring from 85 % of a front vowel (all vowels: 60 %)
 // ... and the r-coloured ɜ (ER) itself: its bunched tongue is a wide bump too, so before a labial ("for which", "for
@@ -502,7 +502,7 @@ const float kLineAfterStopLeadMs = param("LINE_AFTER_STOP_LEAD_MS", 30.003866f) 
 // ~950 by the middle), so oʊ was heard as u or ʌ (2026-11-04). From 10 %:
 // "Go" 517/1251 at 20 %, 434/1037 at 50 %, 386/933 at 80 % (reference readings
 // 528/1340, 451/968, 340-399/850-950); oʊ heard 24 -> 32 of 50.
-const float kLineOwGlideFrom = param("LINE_OW_GLIDE_FROM", 0.09977041f);
+const float kLineOwGlideFrom = param("LINE_OW_GLIDE_FROM", 0.09412303f);
 // The same for eɪ (e + ɪ, the ɪ in i's shape; <0: SPLAN_GLIDE_END). From 80 %
 // "Day", "Make", "Name", "Take", "Say" stayed at ~470/1500 Hz through the whole
 // ɪ (the reference readings rise to 2100-2300), heard as ɛ or "nerd" (2026-11-04). From 10 %:
@@ -554,7 +554,7 @@ const float kLineAwStartE = param("LINE_AW_START_E", 0.0f);
 // LINE_OY_IH_W: the two demands' weights x these.
 const float kLineOyGlideFrom = param("LINE_OY_GLIDE_FROM", -1.0f);
 const float kLineOyHoldTo = param("LINE_OY_HOLD_TO", 0.8009278f);
-const float kLineOyAoW = param("LINE_OY_AO_W", 0.9779548f), kLineOyIhW = param("LINE_OY_IH_W", 0.98642906f);
+const float kLineOyAoW = param("LINE_OY_AO_W", 0.9779548f), kLineOyIhW = param("LINE_OY_IH_W", 0.93059345f);
 // The shapes: the ɔ's lip area / lip length / pharynx area x these, mixed toward o (LINE_OY_START_O) or ɑ
 // (LINE_OY_START_AA); the ɪ mixed toward i (LINE_OY_END_I) or ɛ (LINE_OY_END_E) (0 = none).
 const float kLineOyLipA = param("LINE_OY_LIPA", 1.01182916f), kLineOyLipL = param("LINE_OY_LIPL", 0.9931611f), kLineOyAph = param("LINE_OY_APH", 0.9490235f);
@@ -593,7 +593,7 @@ const float kLineAyPreMs = param("LINE_AY_PRE_MS", 0.0f), kLineAyStopLeadMs = pa
 // strength, which leaves the open a's place free) and the ɪ end's lip area x LINE_AY_END_ALIP (> 1: spread).
 const float kLineAyPlaceFloor = param("LINE_AY_PLACE_FLOOR", 0.0f), kLineAyEndALip = param("LINE_AY_END_ALIP", 1.0576418f);
 // A lazy whole-vowel glide (see its use): the number of points (0: off), the progress exponent, the a's share, weight.
-const float kLineAyRamp = param("LINE_AY_RAMP", 12.129241f), kLineAyRampPow = param("LINE_AY_RAMP_POW", 1.9677887f);
+const float kLineAyRamp = param("LINE_AY_RAMP", 11.44268f), kLineAyRampPow = param("LINE_AY_RAMP_POW", 1.9677887f);
 const float kLineAyRampSplit = param("LINE_AY_RAMP_SPLIT", 0.53961043f), kLineAyRampW = param("LINE_AY_RAMP_W", 0.9841823f);
 const float kLineVotAdductMs = param("LINE_VOT_ADDUCT_MS", 19.98969f);  // ... then adducting into voice over this
 const float kLineExpandFlow = param("LINE_EXPAND_FLOW", 199.12755f);  // cm^3/s drawn by the expanding cavity at full expansion behind a voiced closure
@@ -611,7 +611,7 @@ const float kLineJhAg = param("LINE_JH_AG", 0.3879394f);  // (0.4 for an hour on
 // no hiss); its ʒ ran 45 ms at -7 dB (reference readings 25 ms at -12..-18). Its own
 // expansion flow (cm^3/s; 0: the shared one), closing hiss x this, ʒ noise x this.
 const float kLineJhExpandFlow = param("LINE_JH_EXPAND_FLOW", 770.102f) /* vil-J4, Jyrki 2026-11-05 */;
-const float kLineJhCloseFric = param("LINE_JH_CLOSE_FRIC", 0.31134757f);
+const float kLineJhCloseFric = param("LINE_JH_CLOSE_FRIC", 0.29372412f);
 const float kLineZhFric = param("LINE_ZH_FRIC", 2.6689374f);
 const float kLineJhFric = param("LINE_JH_FRIC", 2.0f);  // the ʤ's frication gain (< 0: LINE_ZH_FRIC; the ʤ's frication is an emitted ʒ) (2026-11-12: inert for the ʤ: after the closure the ʒ's own event is not queued, the release carries its hiss: LINE_JH_REL_FRIC)
 // ʤ lab knobs (JH agent, round H, 2026-11-12; every default reproduces the deployed sound). The dictionary's ʤ errors
@@ -644,7 +644,7 @@ const float kLineJhFricX = param("LINE_JH_FRIC_X", 0.78f), kLineJhSlit = param("
 // snap.py 4-27 dB at the release); LINE_JH_DECAY x the gain from LINE_JH_DECAY_AT of the way through the frication
 // (the references' final ʤ fades from -14 to -25 dB re the word's peak).
 const float kLineJhRampMs = param("LINE_JH_RAMP_MS", 20.018041f), kLineJhRamp0 = param("LINE_JH_RAMP0", 0.26655738f),
-            kLineJhDecay = param("LINE_JH_DECAY", 1.0064433f), kLineJhDecayAt = param("LINE_JH_DECAY_AT", 0.487016842f);
+            kLineJhDecay = param("LINE_JH_DECAY", 1.0064433f), kLineJhDecayAt = param("LINE_JH_DECAY_AT", 0.45944985f);
 // (CH-INIT agent24 round V, lab knobs; defaults off) a word-initial ʧ (LINE_CHI_CTX 0: only after a pause; 1: also after
 // a word boundary inside a phrase). The dictionary test lost the initial ʧ before a stressed vowel (14 / 228) or heard ʃ (20 / 228:
 // "Choose" -> shoes, "Chuck" -> shock, "Cho" -> show). puhuja's ʧ hiss switches on in 5 ms at full level (-13..-16 dB
@@ -690,8 +690,8 @@ const float kChiPress = param("LINE_CHI_PRESS", 0.9896907f);
 const float kChiFricX = param("LINE_CHI_FRIC_X", -1.0f), kChiLip = param("LINE_CHI_LIP", -1.0f), kChiJetD = param("LINE_CHI_JET_D", -1.0f),
             kChiLpr = param("LINE_CHI_LPR", -1.0f), kChiHw = param("LINE_CHI_HW", -1.0f), kChiSlit = param("LINE_CHI_SLIT", 1.003866f);
 // ʒ's own jet thickness / band low-pass / frication fade window (< 0: the ʃ ʒ ʧ ʤ LINE_POST_JET_D, LINE_POST_LPR, LINE_VFRIC_FADE; ʒ lab 2026-11-09)
-const float kLineZhJetD = param("LINE_ZH_JET_D", 0.05343697f), kLineZhLpr = param("LINE_ZH_LPR", 3.9901416f), kLineZhFade = param("LINE_ZH_FADE", -1.0f);
-const float kLineVoicedSoft = param("LINE_VOICED_SOFT", 2.020175f);     // a voiced stop's closure: its sections lose this many times more (soft tissue; 6 -> 2 on 2026-11-04 with the wall radiation, a word test on d words)
+const float kLineZhJetD = param("LINE_ZH_JET_D", 0.05343697f), kLineZhLpr = param("LINE_ZH_LPR", 4.22955f), kLineZhFade = param("LINE_ZH_FADE", -1.0f);
+const float kLineVoicedSoft = param("LINE_VOICED_SOFT", 1.9058254f);     // a voiced stop's closure: its sections lose this many times more (soft tissue; 6 -> 2 on 2026-11-04 with the wall radiation, a word test on d words)
 // The larynx rises a millimetre or two with the tongue in s, k, r and g (owner on his own larynx, 2026-11-23: "in c, s,
 // k, q, x, r and g I see that my larynx raises a bit, a millimeter or two, perhaps most in g"): the tract is this many
 // cm shorter in the consonant (the whole tube, not the pharynx alone), eased over LINE_RAISE_MS. 0: off.
@@ -863,7 +863,7 @@ const float kLineAbductMs = param("LINE_ABDUCT_MS", 34.99549f);
 // The burst noise of b d g at their release, x this (1: today; the line's
 // frication gain while the stop opens, the cascade's burst noise gain).
 const float kLineVStopBurst = param("LINE_VSTOP_BURST", 0.0f);  // 1.0 until 2026-11-06 (Jyrki: the b of "belief" had "too much aspiration"; the vowel after it carried hiss at -18 dB above 5 kHz, the reference -42; chose beliefs-vb0bx0)
-const float kLineXSnapArea = param("LINE_X_SNAP_AREA", 0.9764506f);  // the constriction place jumps to its target while the hump is wider than this (cm^2; 0: glides)
+const float kLineXSnapArea = param("LINE_X_SNAP_AREA", 0.92117981f);  // the constriction place jumps to its target while the hump is wider than this (cm^2; 0: glides)
 // The lips and the tongue are two articulators: when the place target moves
 // from one to the other (x >= 0.94 is the lips: p b m w f v), the place jumps
 // at once (0) or over this time constant (ms) instead of the 20 ms glide; < 0:
@@ -906,8 +906,8 @@ const bool kLineXSnapClosures = param("LINE_X_SNAP_CLOSURES", 1) > 0;
 // sealed at 0.68-0.78 and slid 2.3 cm to the lips while closed, "Bad" d
 // narrowed at the lips (artsynth review B1, 2026-11-11).
 const float kLineStopApproachX = param("LINE_STOP_APPROACH_X", 1.0f);
-const float kLineKRelFric = param("LINE_K_REL_FRIC", 0.30294136f);  // k's release hiss (x LINE_FRIC while the closure opens; 1: as before)
-const float kLinePRelFric = param("LINE_P_REL_FRIC", 1.02f);  // p's
+const float kLineKRelFric = param("LINE_K_REL_FRIC", 0.28579373f);  // k's release hiss (x LINE_FRIC while the closure opens; 1: as before)
+const float kLinePRelFric = param("LINE_P_REL_FRIC", 1.0812f);  // p's
 // t's (2026-11-06, Jyrki: in "torch has" "the t sounds off"): across kennedy puhuja's t bursts peaked -2.7 dB re the
 // vowel (p90 +3.4), the reference's -17.8 (p90 -9.1); the puffs (2.5 kHz+ over the vowel's first 40 ms) -12 vs -23.
 const float kLineTRelFric = param("LINE_T_REL_FRIC", 0.2526206f);  // 2026-11-07, Jyrki: "t like in tiger could be 1 db stronger, both t and its associated aspiration", then +0.7, then "a bit softer at 0.5 db": 0.25 -> 0.265
@@ -1083,7 +1083,7 @@ const float kLineFFric = param("LINE_F_FRIC", 1.0582092f) /* cost 897 composite 
 // its -tion ʃ dark (0.4-1.3 kHz), which Jyrki wanted kept dark. LINE_SH_FRIC: every ʃ's gain (x LINE_FRIC); before a
 // vowel other than ə additionally LINE_SH_VOWEL_FRIC, and the place LINE_SH_VOWEL_X (< 0: LINE_SH_X).
 const float kLineShFric = param("LINE_SH_FRIC", 0.9830239f);
-const float kLineShVowelFric = param("LINE_SH_VOWEL_FRIC", 2.971498f);
+const float kLineShVowelFric = param("LINE_SH_VOWEL_FRIC", 2.8033f);
 // ... for a ʃ that does not start its word (a word-final ʃ linking into the next word's vowel, "abolish all": Jyrki
 // 2026-11-06 "sounds too sharp"): at 6 it ran 7 dB louder than the reference's (level +1.4 vs -3.8 re the vowel, > 5 kHz
 // -8.6 vs -16) while the word-initial ones ("shall") sat at the reference's. < 0: LINE_SH_VOWEL_FRIC.
@@ -1098,7 +1098,7 @@ const float kLineFinalPressMs = param("LINE_FINAL_PRESS_MS", 60.0f);  // (2026-1
 //  // after a final voiceless stop the breath stops over this long from the release (0: at the pause)
 const float kLineFinalClose = param("LINE_FINAL_CLOSE", 1.0f);  // ... and the glottis closes after LINE_FINAL_ASP_MS (0: stays open)
 const float kLineFinalAg = param("LINE_FINAL_AG", 0.30402734f);  // ... the glottis during its release (cm^2)
-const float kLineFinalAspMul = param("LINE_FINAL_ASP", 0.9853205f);  // ... its glottal noise relative to LINE_ASP
+const float kLineFinalAspMul = param("LINE_FINAL_ASP", 1.0444398f);  // ... its glottal noise relative to LINE_ASP
 const float kLineFinalAspMs = param("LINE_FINAL_ASP_MS", 60.0f);  // a final voiceless stop's open-glottis release before the pause closes it
 // A small push from the diaphragm before English v f s ʃ, d g and the
 // aspirated p t k (2026-11-04, Jyrki): the lung pressure rises briefly by
@@ -1196,8 +1196,8 @@ struct CavityKnobs {
   float hypoD = param("LINE_CAV_HYPO_D", 0.0f), frontD = param("LINE_CAV_FRONT_D", 0.0f);
   float hypoDF = param("LINE_CAV_HYPO_D_F", -99.0f), frontDF = param("LINE_CAV_FRONT_D_F", -99.0f);
   float gainF = param("LINE_CAV_GAIN_F", 1.0f);  // the female voice's coupling gains x this
-  float colourF = param("LINE_CAV_COLOUR_F", 1.0141127f);  // ... and her per-phoneme colour offsets (LINE_CAV_<n>_*)
-  float tipX0 = param("LINE_CAV_TIP_X0", 0.7894472f), tipX1 = param("LINE_CAV_TIP_X1", 0.88030503f), tipAc = param("LINE_CAV_TIP_AC", 1.47049f);
+  float colourF = param("LINE_CAV_COLOUR_F", 0.9567101f);  // ... and her per-phoneme colour offsets (LINE_CAV_<n>_*)
+  float tipX0 = param("LINE_CAV_TIP_X0", 0.7894472f), tipX1 = param("LINE_CAV_TIP_X1", 0.83047644f), tipAc = param("LINE_CAV_TIP_AC", 1.47049f);
   float frontMax = param("LINE_CAV_FRONT_MAXL", 2.5f);
   bool on = hypoA != 0 || hypoL != 0 || frontA != 0 || frontL != 0 || vol != 0 || hypoD != 0 || frontD != 0 ||
             (hypoDF > -50 && hypoDF != 0) || (frontDF > -50 && frontDF != 0);
@@ -1371,20 +1371,20 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
       // (explicit param() calls, so tools/apply_params.py can write the values; order XC AC ALIP AOR APH HA HL FA FL)
       struct Row { int p; float v[9]; };
       const Row kRows[] = {
-        {0, {param("LINE_VQ_0_XC", -0.047254538f), param("LINE_VQ_0_AC", 0.59505765f), param("LINE_VQ_0_ALIP", 0.5965737f), param("LINE_VQ_0_AOR", 0.47336203f), param("LINE_VQ_0_APH", -0.5752264f), param("LINE_VQ_0_HA", -0.615404277f), param("LINE_VQ_0_HL", 0.6400723f), param("LINE_VQ_0_FA", 0.5665528f), param("LINE_VQ_0_FL", 0.5850266f)}},  // a
-        {1, {param("LINE_VQ_1_XC", 0.015937217f), param("LINE_VQ_1_AC", 0.531828f), param("LINE_VQ_1_ALIP", 0.0f), param("LINE_VQ_1_AOR", -0.6250272f), param("LINE_VQ_1_APH", 0.21009805f), param("LINE_VQ_1_HA", -0.090206003f), param("LINE_VQ_1_HL", 0.06978841f), param("LINE_VQ_1_FA", -0.38401657f), param("LINE_VQ_1_FL", -0.35839046f)}},  // e
-        {2, {param("LINE_VQ_2_XC", 0.044060074f), param("LINE_VQ_2_AC", 0.35600913f), param("LINE_VQ_2_ALIP", 0.0f), param("LINE_VQ_2_AOR", 0.147959327f), param("LINE_VQ_2_APH", -0.239922797f), param("LINE_VQ_2_HA", -0.60031355f), param("LINE_VQ_2_HL", -0.6396077f), param("LINE_VQ_2_FA", 0.084367823f), param("LINE_VQ_2_FL", -0.47128567f)}},  // i
-        {3, {param("LINE_VQ_3_XC", -0.005335667f), param("LINE_VQ_3_AC", -0.35647106f), param("LINE_VQ_3_ALIP", -0.40123793f), param("LINE_VQ_3_AOR", 0.42550625f), param("LINE_VQ_3_APH", 0.15643855f), param("LINE_VQ_3_HA", 0.5930709f), param("LINE_VQ_3_HL", 0.20295098f), param("LINE_VQ_3_FA", -0.0071897638f), param("LINE_VQ_3_FL", -0.0287558f)}},  // o
-        {4, {param("LINE_VQ_4_XC", -0.0055925845f), param("LINE_VQ_4_AC", 0.2165267f), param("LINE_VQ_4_ALIP", 0.10414689f), param("LINE_VQ_4_AOR", -0.43449364f), param("LINE_VQ_4_APH", -0.0045959772f), param("LINE_VQ_4_HA", -0.03546883f), param("LINE_VQ_4_HL", -0.03714456f), param("LINE_VQ_4_FA", 0.06469567f), param("LINE_VQ_4_FL", 0.029477999f)}},  // u
-        {6, {param("LINE_VQ_6_XC", 0.010020922f), param("LINE_VQ_6_AC", 0.19098692f), param("LINE_VQ_6_ALIP", 0.0f), param("LINE_VQ_6_AOR", -0.194021095f), param("LINE_VQ_6_APH", -0.071213226f), param("LINE_VQ_6_HA", -0.15427601f), param("LINE_VQ_6_HL", -0.07881691f), param("LINE_VQ_6_FA", 0.10731251f), param("LINE_VQ_6_FL", 0.167058818f)}},  // æ
-        {8, {param("LINE_VQ_8_XC", 0.0046135215f), param("LINE_VQ_8_AC", -0.17974739f), param("LINE_VQ_8_ALIP", 0.19047947f), param("LINE_VQ_8_AOR", 0.064691013f), param("LINE_VQ_8_APH", 0.03946825f), param("LINE_VQ_8_HA", 0.10403053f), param("LINE_VQ_8_HL", -0.0029411765f), param("LINE_VQ_8_FA", -0.12940646f), param("LINE_VQ_8_FL", -0.122264154f)}},  // ə
+        {0, {param("LINE_VQ_0_XC", -0.047254538f), param("LINE_VQ_0_AC", 0.56137514f), param("LINE_VQ_0_ALIP", 0.5965737f), param("LINE_VQ_0_AOR", 0.47336203f), param("LINE_VQ_0_APH", -0.54266644f), param("LINE_VQ_0_HA", -0.615404277f), param("LINE_VQ_0_HL", 0.6400723f), param("LINE_VQ_0_FA", 0.5665528f), param("LINE_VQ_0_FL", 0.5850266f)}},  // a
+        {1, {param("LINE_VQ_1_XC", 0.015937217f), param("LINE_VQ_1_AC", 0.56373765f), param("LINE_VQ_1_ALIP", 0.0f), param("LINE_VQ_1_AOR", -0.6250272f), param("LINE_VQ_1_APH", 0.22270393f), param("LINE_VQ_1_HA", -0.090206003f), param("LINE_VQ_1_HL", 0.06978841f), param("LINE_VQ_1_FA", -0.38401657f), param("LINE_VQ_1_FL", -0.33810421f)}},  // e
+        {2, {param("LINE_VQ_2_XC", 0.044060074f), param("LINE_VQ_2_AC", 0.33585767f), param("LINE_VQ_2_ALIP", 0.0f), param("LINE_VQ_2_AOR", 0.147959327f), param("LINE_VQ_2_APH", -0.239922797f), param("LINE_VQ_2_HA", -0.60031355f), param("LINE_VQ_2_HL", -0.6396077f), param("LINE_VQ_2_FA", 0.084367823f), param("LINE_VQ_2_FL", -0.47128567f)}},  // i
+        {3, {param("LINE_VQ_3_XC", -0.005335667f), param("LINE_VQ_3_AC", -0.35647106f), param("LINE_VQ_3_ALIP", -0.40123793f), param("LINE_VQ_3_AOR", 0.45103663f), param("LINE_VQ_3_APH", 0.15643855f), param("LINE_VQ_3_HA", 0.5930709f), param("LINE_VQ_3_HL", 0.20295098f), param("LINE_VQ_3_FA", -0.00678279601f), param("LINE_VQ_3_FL", -0.0287558f)}},  // o
+        {4, {param("LINE_VQ_4_XC", -0.0055925845f), param("LINE_VQ_4_AC", 0.2295183f), param("LINE_VQ_4_ALIP", 0.10414689f), param("LINE_VQ_4_AOR", -0.43449364f), param("LINE_VQ_4_APH", -0.0045959772f), param("LINE_VQ_4_HA", -0.03546883f), param("LINE_VQ_4_HL", -0.03714456f), param("LINE_VQ_4_FA", 0.06469567f), param("LINE_VQ_4_FL", 0.029477999f)}},  // u
+        {6, {param("LINE_VQ_6_XC", 0.010020922f), param("LINE_VQ_6_AC", 0.19098692f), param("LINE_VQ_6_ALIP", 0.0f), param("LINE_VQ_6_AOR", -0.194021095f), param("LINE_VQ_6_APH", -0.071213226f), param("LINE_VQ_6_HA", -0.15427601f), param("LINE_VQ_6_HL", -0.07435558f), param("LINE_VQ_6_FA", 0.10731251f), param("LINE_VQ_6_FL", 0.167058818f)}},  // æ
+        {8, {param("LINE_VQ_8_XC", 0.0046135215f), param("LINE_VQ_8_AC", -0.19053224f), param("LINE_VQ_8_ALIP", 0.19047947f), param("LINE_VQ_8_AOR", 0.064691013f), param("LINE_VQ_8_APH", 0.0372342f), param("LINE_VQ_8_HA", 0.10403053f), param("LINE_VQ_8_HL", -0.0029411765f), param("LINE_VQ_8_FA", -0.12940646f), param("LINE_VQ_8_FL", -0.122264154f)}},  // ə
         {9, {param("LINE_VQ_9_XC", 0.0287728877f), param("LINE_VQ_9_AC", 0.5909611f), param("LINE_VQ_9_ALIP", 0.0f), param("LINE_VQ_9_AOR", 0.49045547f), param("LINE_VQ_9_APH", 0.5962705f), param("LINE_VQ_9_HA", 0.5867193f), param("LINE_VQ_9_HL", 0.36387362f), param("LINE_VQ_9_FA", -0.3005903f), param("LINE_VQ_9_FL", 0.517234f)}},  // ɪ
-        {10, {param("LINE_VQ_10_XC", 0.022346587f), param("LINE_VQ_10_AC", 0.37622395f), param("LINE_VQ_10_ALIP", 0.0f), param("LINE_VQ_10_AOR", 0.333795f), param("LINE_VQ_10_APH", 0.2073715f), param("LINE_VQ_10_HA", -0.072359236f), param("LINE_VQ_10_HL", 0.0427402f), param("LINE_VQ_10_FA", -0.46754903f), param("LINE_VQ_10_FL", -0.4397006f)}},  // ɛ
-        {11, {param("LINE_VQ_11_XC", 0.04180606f), param("LINE_VQ_11_AC", 0.2624553f), param("LINE_VQ_11_ALIP", -0.6178975f), param("LINE_VQ_11_AOR", -0.42429175f), param("LINE_VQ_11_APH", -0.370274323f), param("LINE_VQ_11_HA", -0.582171f), param("LINE_VQ_11_HL", -0.5924444f), param("LINE_VQ_11_FA", -0.147358497f), param("LINE_VQ_11_FL", -0.5689555f)}},  // ʊ
-        {12, {param("LINE_VQ_12_XC", 0.051818891f), param("LINE_VQ_12_AC", 0.3170419f), param("LINE_VQ_12_ALIP", -0.55430408f), param("LINE_VQ_12_AOR", 0.32013722f), param("LINE_VQ_12_APH", -0.028824205f), param("LINE_VQ_12_HA", 0.326039595f), param("LINE_VQ_12_HL", -0.22132457f), param("LINE_VQ_12_FA", 0.048552001f), param("LINE_VQ_12_FL", 0.0731861f)}},  // ɔ
-        {13, {param("LINE_VQ_13_XC", -0.00079240514f), param("LINE_VQ_13_AC", -0.0707598f), param("LINE_VQ_13_ALIP", 0.06765681f), param("LINE_VQ_13_AOR", -0.027715225f), param("LINE_VQ_13_APH", -0.06276772f), param("LINE_VQ_13_HA", 0.21088953f), param("LINE_VQ_13_HL", 0.17127443f), param("LINE_VQ_13_FA", -0.0451662525f), param("LINE_VQ_13_FL", -0.062272423f)}},  // ʌ
+        {10, {param("LINE_VQ_10_XC", 0.022346587f), param("LINE_VQ_10_AC", 0.35492826f), param("LINE_VQ_10_ALIP", 0.0f), param("LINE_VQ_10_AOR", 0.333795f), param("LINE_VQ_10_APH", 0.2073715f), param("LINE_VQ_10_HA", -0.07670079f), param("LINE_VQ_10_HL", 0.0427402f), param("LINE_VQ_10_FA", -0.441084f), param("LINE_VQ_10_FL", -0.4397006f)}},  // ɛ
+        {11, {param("LINE_VQ_11_XC", 0.04180606f), param("LINE_VQ_11_AC", 0.2624553f), param("LINE_VQ_11_ALIP", -0.6178975f), param("LINE_VQ_11_AOR", -0.40027524f), param("LINE_VQ_11_APH", -0.370274323f), param("LINE_VQ_11_HA", -0.582171f), param("LINE_VQ_11_HL", -0.55890981f), param("LINE_VQ_11_FA", -0.147358497f), param("LINE_VQ_11_FL", -0.5689555f)}},  // ʊ
+        {12, {param("LINE_VQ_12_XC", 0.048885746f), param("LINE_VQ_12_AC", 0.29909613f), param("LINE_VQ_12_ALIP", -0.55430408f), param("LINE_VQ_12_AOR", 0.33934545f), param("LINE_VQ_12_APH", -0.028824205f), param("LINE_VQ_12_HA", 0.326039595f), param("LINE_VQ_12_HL", -0.22132457f), param("LINE_VQ_12_FA", 0.048552001f), param("LINE_VQ_12_FL", 0.0731861f)}},  // ɔ
+        {13, {param("LINE_VQ_13_XC", -0.00079240514f), param("LINE_VQ_13_AC", -0.0707598f), param("LINE_VQ_13_ALIP", 0.07171621f), param("LINE_VQ_13_AOR", -0.027715225f), param("LINE_VQ_13_APH", -0.06276772f), param("LINE_VQ_13_HA", 0.19895239f), param("LINE_VQ_13_HL", 0.17127443f), param("LINE_VQ_13_FA", -0.0451662525f), param("LINE_VQ_13_FL", -0.062272423f)}},  // ʌ
         {14, {param("LINE_VQ_14_XC", -0.0004924247f), param("LINE_VQ_14_AC", -0.1646897f), param("LINE_VQ_14_ALIP", 0.021226416f), param("LINE_VQ_14_AOR", -0.11820475f), param("LINE_VQ_14_APH", 0.3512541f), param("LINE_VQ_14_HA", -0.12219574f), param("LINE_VQ_14_HL", 0.20862365f), param("LINE_VQ_14_FA", 0.055473934f), param("LINE_VQ_14_FL", 0.07460582f)}},  // ɑ
-        {16, {param("LINE_VQ_16_XC", -0.008930638f), param("LINE_VQ_16_AC", 0.13385151f), param("LINE_VQ_16_ALIP", 0.38460785f), param("LINE_VQ_16_AOR", -0.10014852f), param("LINE_VQ_16_APH", -0.16196078f), param("LINE_VQ_16_HA", -0.16399895f), param("LINE_VQ_16_HL", -0.017202984f), param("LINE_VQ_16_FA", 0.228220443f), param("LINE_VQ_16_FL", 0.0049019607f)}},  // ɜ
+        {16, {param("LINE_VQ_16_XC", -0.008930638f), param("LINE_VQ_16_AC", 0.13385151f), param("LINE_VQ_16_ALIP", 0.38460785f), param("LINE_VQ_16_AOR", -0.10014852f), param("LINE_VQ_16_APH", -0.16196078f), param("LINE_VQ_16_HA", -0.16399895f), param("LINE_VQ_16_HL", -0.01622923f), param("LINE_VQ_16_FA", 0.228220443f), param("LINE_VQ_16_FL", 0.0049019607f)}},  // ɜ
       };
       for (const Row& r : kRows)
         for (int j = 0; j < 9; ++j) {
@@ -1402,18 +1402,18 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
     TF() {
       struct Row { int p; float v[9]; };
       const Row kRows[] = {
-        {0, {param("LINE_VQF_0_XC", 0.0038235293f), param("LINE_VQF_0_AC", 0.390135453f), param("LINE_VQF_0_ALIP", 0.32887015f), param("LINE_VQF_0_AOR", -0.054145597f), param("LINE_VQF_0_APH", -0.36414f), param("LINE_VQF_0_HA", -0.37541336f), param("LINE_VQF_0_HL", -0.2691381f), param("LINE_VQF_0_FA", 0.113848415f), param("LINE_VQF_0_FL", 0.070482f)}},  // a
-        {1, {param("LINE_VQF_1_XC", 0.007995002f), param("LINE_VQF_1_AC", 0.173858144f), param("LINE_VQF_1_ALIP", -0.10554124f), param("LINE_VQF_1_AOR", -0.2853455f), param("LINE_VQF_1_APH", 0.424f), param("LINE_VQF_1_HA", 0.04818711f), param("LINE_VQF_1_HL", 0.0435567f), param("LINE_VQF_1_FA", -0.06009627f), param("LINE_VQF_1_FL", -0.060041691f)}},  // e
-        {2, {param("LINE_VQF_2_XC", 0.009019508f), param("LINE_VQF_2_AC", 0.18431727f), param("LINE_VQF_2_ALIP", -0.02465219f), param("LINE_VQF_2_AOR", -0.07792944f), param("LINE_VQF_2_APH", -0.23592784f), param("LINE_VQF_2_HA", 0.0012271547f), param("LINE_VQF_2_HL", -0.012565191f), param("LINE_VQF_2_FA", 0.13339208f), param("LINE_VQF_2_FL", -0.136673246f)}},  // i
-        {3, {param("LINE_VQF_3_XC", 0.00306f), param("LINE_VQF_3_AC", 0.13065517f), param("LINE_VQF_3_ALIP", -0.024292137f), param("LINE_VQF_3_AOR", -0.18479273f), param("LINE_VQF_3_APH", 0.13880082f), param("LINE_VQF_3_HA", 0.025602f), param("LINE_VQF_3_HL", -0.009257652f), param("LINE_VQF_3_FA", -0.00919183f), param("LINE_VQF_3_FL", -0.012777442f)}},  // o
-        {4, {param("LINE_VQF_4_XC", 0.00041027405f), param("LINE_VQF_4_AC", 0.080070003f), param("LINE_VQF_4_ALIP", 0.043869721f), param("LINE_VQF_4_AOR", -0.10221836f), param("LINE_VQF_4_APH", 0.033039216f), param("LINE_VQF_4_HA", 0.00983025f), param("LINE_VQF_4_HL", 0.019953681f), param("LINE_VQF_4_FA", 0.027465636f), param("LINE_VQF_4_FL", 0.03212465f)}},  // u
-        {6, {param("LINE_VQF_6_XC", -0.0003854717f), param("LINE_VQF_6_AC", 0.01429528f), param("LINE_VQF_6_ALIP", -0.40004886f), param("LINE_VQF_6_AOR", 0.40843811f), param("LINE_VQF_6_APH", 0.22567868f), param("LINE_VQF_6_HA", 0.192090713f), param("LINE_VQF_6_HL", 0.0050302038f), param("LINE_VQF_6_FA", 0.071769829f), param("LINE_VQF_6_FL", 0.07372191f)}},  // æ
-        {8, {param("LINE_VQF_8_XC", 0.00071399997f), param("LINE_VQF_8_AC", -0.05253f), param("LINE_VQF_8_ALIP", 0.014484f), param("LINE_VQF_8_AOR", 0.058388559f), param("LINE_VQF_8_APH", 0.0353593f), param("LINE_VQF_8_HA", 0.015995553f), param("LINE_VQF_8_HL", -0.00028568965f), param("LINE_VQF_8_FA", -0.015645847f), param("LINE_VQF_8_FL", -0.017429382f)}},  // ə
-        {9, {param("LINE_VQF_9_XC", -0.00316959774f), param("LINE_VQF_9_AC", -0.113529062f), param("LINE_VQF_9_ALIP", -0.3916515f), param("LINE_VQF_9_AOR", 0.069509804f), param("LINE_VQF_9_APH", 0.20156015f), param("LINE_VQF_9_HA", 0.09921569f), param("LINE_VQF_9_HL", 0.07259385f), param("LINE_VQF_9_FA", 0.27334367f), param("LINE_VQF_9_FL", 0.19150943f)}},  // ɪ
-        {10, {param("LINE_VQF_10_XC", 0.00459f), param("LINE_VQF_10_AC", -0.029526131f), param("LINE_VQF_10_ALIP", -0.06717935f), param("LINE_VQF_10_AOR", 0.082452827f), param("LINE_VQF_10_APH", 0.03286891f), param("LINE_VQF_10_HA", 0.0009458277f), param("LINE_VQF_10_HL", -0.011507987f), param("LINE_VQF_10_FA", 0.027290023f), param("LINE_VQF_10_FL", 0.0232094925f)}},  // ɛ
-        {11, {param("LINE_VQF_11_XC", 0.00933773f), param("LINE_VQF_11_AC", 0.24123816f), param("LINE_VQF_11_ALIP", 0.027234f), param("LINE_VQF_11_AOR", 0.34441177f), param("LINE_VQF_11_APH", 0.36995931f), param("LINE_VQF_11_HA", -0.23372549f), param("LINE_VQF_11_HL", 0.1715176f), param("LINE_VQF_11_FA", 0.32721058f), param("LINE_VQF_11_FL", 0.4069531f)}},  // ʊ
-        {12, {param("LINE_VQF_12_XC", 0.011500151f), param("LINE_VQF_12_AC", 0.0066641755f), param("LINE_VQF_12_ALIP", -0.408f), param("LINE_VQF_12_AOR", 0.200650403f), param("LINE_VQF_12_APH", 0.09178055f), param("LINE_VQF_12_HA", 0.106691997f), param("LINE_VQF_12_HL", 0.0140784517f), param("LINE_VQF_12_FA", 0.039012241f), param("LINE_VQF_12_FL", 0.04728686f)}},  // ɔ
-        {13, {param("LINE_VQF_13_XC", -0.0077926015f), param("LINE_VQF_13_AC", 0.037128f), param("LINE_VQF_13_ALIP", 0.05735294f), param("LINE_VQF_13_AOR", 0.0554573744f), param("LINE_VQF_13_APH", 0.009282f), param("LINE_VQF_13_HA", 0.12562361f), param("LINE_VQF_13_HL", 0.051924652f), param("LINE_VQF_13_FA", -0.07637255f), param("LINE_VQF_13_FL", -0.123971015f)}},  // ʌ
+        {0, {param("LINE_VQF_0_XC", 0.0038235293f), param("LINE_VQF_0_AC", 0.390135453f), param("LINE_VQF_0_ALIP", 0.32887015f), param("LINE_VQF_0_AOR", -0.054145597f), param("LINE_VQF_0_APH", -0.3435283f), param("LINE_VQF_0_HA", -0.37541336f), param("LINE_VQF_0_HL", -0.2691381f), param("LINE_VQF_0_FA", 0.113848415f), param("LINE_VQF_0_FL", 0.070482f)}},  // a
+        {1, {param("LINE_VQF_1_XC", 0.007995002f), param("LINE_VQF_1_AC", 0.173858144f), param("LINE_VQF_1_ALIP", -0.099567204f), param("LINE_VQF_1_AOR", -0.2853455f), param("LINE_VQF_1_APH", 0.424f), param("LINE_VQF_1_HA", 0.04818711f), param("LINE_VQF_1_HL", 0.0461701025f), param("LINE_VQF_1_FA", -0.06009627f), param("LINE_VQF_1_FL", -0.060041691f)}},  // e
+        {2, {param("LINE_VQF_2_XC", 0.008508969f), param("LINE_VQF_2_AC", 0.17388422f), param("LINE_VQF_2_ALIP", -0.02613132f), param("LINE_VQF_2_AOR", -0.07351834f), param("LINE_VQF_2_APH", -0.23592784f), param("LINE_VQF_2_HA", 0.0011576931f), param("LINE_VQF_2_HL", -0.012565191f), param("LINE_VQF_2_FA", 0.14139561f), param("LINE_VQF_2_FL", -0.136673246f)}},  // i
+        {3, {param("LINE_VQF_3_XC", 0.0028867925f), param("LINE_VQF_3_AC", 0.13065517f), param("LINE_VQF_3_ALIP", -0.024292137f), param("LINE_VQF_3_AOR", -0.18479273f), param("LINE_VQF_3_APH", 0.13880082f), param("LINE_VQF_3_HA", 0.025602f), param("LINE_VQF_3_HL", -0.009257652f), param("LINE_VQF_3_FA", -0.008671537f), param("LINE_VQF_3_FL", -0.013544088f)}},  // o
+        {4, {param("LINE_VQF_4_XC", 0.00041027405f), param("LINE_VQF_4_AC", 0.084874203f), param("LINE_VQF_4_ALIP", 0.04138653f), param("LINE_VQF_4_AOR", -0.10221836f), param("LINE_VQF_4_APH", 0.033039216f), param("LINE_VQF_4_HA", 0.00983025f), param("LINE_VQF_4_HL", 0.019953681f), param("LINE_VQF_4_FA", 0.027465636f), param("LINE_VQF_4_FL", 0.03212465f)}},  // u
+        {6, {param("LINE_VQF_6_XC", -0.0003854717f), param("LINE_VQF_6_AC", 0.01429528f), param("LINE_VQF_6_ALIP", -0.4240518f), param("LINE_VQF_6_AOR", 0.40843811f), param("LINE_VQF_6_APH", 0.2392194f), param("LINE_VQF_6_HA", 0.192090713f), param("LINE_VQF_6_HL", 0.0050302038f), param("LINE_VQF_6_FA", 0.071769829f), param("LINE_VQF_6_FL", 0.07372191f)}},  // æ
+        {8, {param("LINE_VQF_8_XC", 0.00071399997f), param("LINE_VQF_8_AC", -0.0556818f), param("LINE_VQF_8_ALIP", 0.014484f), param("LINE_VQF_8_AOR", 0.058388559f), param("LINE_VQF_8_APH", 0.0353593f), param("LINE_VQF_8_HA", 0.015995553f), param("LINE_VQF_8_HL", -0.00028568965f), param("LINE_VQF_8_FA", -0.015645847f), param("LINE_VQF_8_FL", -0.017429382f)}},  // ə
+        {9, {param("LINE_VQF_9_XC", -0.0033597736f), param("LINE_VQF_9_AC", -0.107102889f), param("LINE_VQF_9_ALIP", -0.3916515f), param("LINE_VQF_9_AOR", 0.06557529f), param("LINE_VQF_9_APH", 0.1901511f), param("LINE_VQF_9_HA", 0.09921569f), param("LINE_VQF_9_HL", 0.07259385f), param("LINE_VQF_9_FA", 0.27334367f), param("LINE_VQF_9_FL", 0.19150943f)}},  // ɪ
+        {10, {param("LINE_VQF_10_XC", 0.0043301885f), param("LINE_VQF_10_AC", -0.029526131f), param("LINE_VQF_10_ALIP", -0.06337675f), param("LINE_VQF_10_AOR", 0.082452827f), param("LINE_VQF_10_APH", 0.03286891f), param("LINE_VQF_10_HA", 0.0009458277f), param("LINE_VQF_10_HL", -0.011507987f), param("LINE_VQF_10_FA", 0.027290023f), param("LINE_VQF_10_FL", 0.0232094925f)}},  // ɛ
+        {11, {param("LINE_VQF_11_XC", 0.009897993f), param("LINE_VQF_11_AC", 0.24123816f), param("LINE_VQF_11_ALIP", 0.027234f), param("LINE_VQF_11_AOR", 0.34441177f), param("LINE_VQF_11_APH", 0.36995931f), param("LINE_VQF_11_HA", -0.23372549f), param("LINE_VQF_11_HL", 0.16180905f), param("LINE_VQF_11_FA", 0.32721058f), param("LINE_VQF_11_FL", 0.38391801f)}},  // ʊ
+        {12, {param("LINE_VQF_12_XC", 0.011500151f), param("LINE_VQF_12_AC", 0.006286958f), param("LINE_VQF_12_ALIP", -0.43248f), param("LINE_VQF_12_AOR", 0.200650403f), param("LINE_VQF_12_APH", 0.09178055f), param("LINE_VQF_12_HA", 0.10065283f), param("LINE_VQF_12_HL", 0.0140784517f), param("LINE_VQF_12_FA", 0.039012241f), param("LINE_VQF_12_FL", 0.04728686f)}},  // ɔ
+        {13, {param("LINE_VQF_13_XC", -0.0077926015f), param("LINE_VQF_13_AC", 0.037128f), param("LINE_VQF_13_ALIP", 0.0607941169f), param("LINE_VQF_13_AOR", 0.058784817f), param("LINE_VQF_13_APH", 0.009282f), param("LINE_VQF_13_HA", 0.11851284f), param("LINE_VQF_13_HL", 0.051924652f), param("LINE_VQF_13_FA", -0.07637255f), param("LINE_VQF_13_FL", -0.123971015f)}},  // ʌ
         {14, {param("LINE_VQF_14_XC", 0.0f), param("LINE_VQF_14_AC", 0.0f), param("LINE_VQF_14_ALIP", 0.0f), param("LINE_VQF_14_AOR", 0.0f), param("LINE_VQF_14_APH", 0.0f), param("LINE_VQF_14_HA", 0.0f), param("LINE_VQF_14_HL", 0.0f), param("LINE_VQF_14_FA", 0.0f), param("LINE_VQF_14_FL", 0.0f)}},  // ɑ
         {16, {param("LINE_VQF_16_XC", 0.0f), param("LINE_VQF_16_AC", 0.0f), param("LINE_VQF_16_ALIP", 0.0f), param("LINE_VQF_16_AOR", 0.0f), param("LINE_VQF_16_APH", 0.0f), param("LINE_VQF_16_HA", 0.0f), param("LINE_VQF_16_HL", 0.0f), param("LINE_VQF_16_FA", 0.0f), param("LINE_VQF_16_FL", 0.0f)}},  // ɜ
       };
@@ -1797,14 +1797,14 @@ constexpr float kPlanTauMs = 3;
 // re-decided each round). Free channels coast on the neighbours' path.
 const float kShapeW = param("SPLAN_W", 1.2327967f);
 const float kShapeVel = param("SPLAN_VEL", 9.870326f) /* cost 1814 run1-phon_err */;  // (0.3, acc 30, vmax 8: transitions 3x slower; Jyrki 2026-11-03 took the 3x faster ones)
-const float kShapeAcc = param("SPLAN_ACC", 1.255497f) /* cost 1814 run1-phon_err */;
+const float kShapeAcc = param("SPLAN_ACC", 1.3308267f) /* cost 1814 run1-phon_err */;
 const float kShapeMu = param("SPLAN_MU", 10.236991f) /* cost 1814 run1-phon_err */;
 const float kShapeVmax = param("SPLAN_VMAX", 12.28735f) /* cost 1058 sens1-combo-phase1-err */;  // log units (or channel ranges) per second
 const float kShapeTol = param("SPLAN_TOL", 0.09227136f) /* cost 1814 run1-phon_err */;   // dead zone (log units, or shares of the channel range)
 const float kShapeRel = param("SPLAN_REL", 0.0010028987f);  // a faint pull to the phrase mean where nothing is demanded
 const float kShapePauseW = param("SPLAN_PAUSEW", 0.355754152f) /* cost 1814 run1-phon_err */;      // a pause's neutral shape
 const float kShapeBorrowedW = param("SPLAN_BORROWEDW", 1.5798833f) /* cost 1814 run1-phon_err */;  // a consonant in a vowel's shape (f, b, p)
-const float kShapeOpenA = param("SPLAN_OPEN_A", 2.4509804f);      // cm^2: a vowel constriction this wide has a free place
+const float kShapeOpenA = param("SPLAN_OPEN_A", 2.3122456f);      // cm^2: a vowel constriction this wide has a free place
 const float kShapeNarrowA = param("SPLAN_NARROW_A", 0.5141935f);  // cm^2: this narrow, the place counts in full
 const float kShapeOpenXcW = param("SPLAN_OPEN_XCW", 0.0102394331f);  // the place's least weight in an open vowel
 const float kShapeGlideStart = param("SPLAN_GLIDE_START", 0.31042522f);  // a chain's first vowel is held until this share of it
@@ -1864,7 +1864,7 @@ constexpr float kLungRest = 1000;        // before the first breath
 const float kLungRangeInv = 1.0f / (kLungMax - kLungRest);
 constexpr float kCommaBreathBelow = 900; // breathe at a comma below this (1600: three breaths in a row at the commas of "Let every nation know, whether it wishes us well or ill, that we shall pay any price,", 360-435 ms each where the recordings' commas are 170 ms; 1000: breaths fell at phrase splits)
 constexpr float kInhaleRate = 2500;      // cm^3/s while breathing in
-const float kInhaleMinMs = param("kInhaleMinMs", 127.21907f), kInhaleMaxMs = param("kInhaleMaxMs", 411.2476f);
+const float kInhaleMinMs = param("kInhaleMinMs", 127.21907f), kInhaleMaxMs = param("kInhaleMaxMs", 435.92243f);
 const float kCatchInhaleMaxMs = param("kCatchInhaleMaxMs", 324.65809f);  // within a sentence (at a comma or a seam): a quick catch breath
 // The breath's length by its place: a catch breath inside a sentence shorter,
 // between sentences longer, after an empty line (a paragraph) longer still.
@@ -1920,7 +1920,7 @@ const float kCrEndAg = param("CREAK_END_AG", 0.0f), kCrEndDiplo = param("CREAK_E
 const float kCrEndJit = param("CREAK_END_JIT", 0.0f), kCrEndShim = param("CREAK_END_SHIM", 0.0f);
 const float kCrOnMs = param("CREAK_ON_MS", 99.987113f), kCrOnGap = param("CREAK_ON_GAP", 0.0f);
 const float kCrOnAsp = param("CREAK_ON_ASP", 0.0f), kCrOnPs = param("CREAK_ON_PS", 0.390910255f);
-const float kCrOnAg = param("CREAK_ON_AG", 0.0f), kCrFemX = param("CREAK_F_X", 1.0265721f);
+const float kCrOnAg = param("CREAK_ON_AG", 0.0f), kCrFemX = param("CREAK_F_X", 0.96846427f);
 const float kCrMinWords = param("CREAK_MIN_WORDS", 2.1363917f);  // ... and of at least this many words (2: connected speech only)
 const bool kCrOn = kCrEndMs > 0 || kCrOnMs > 0;
 // (a knob since 2026-11-08: Jyrki, "heritage is missing its end, it sounds like 'heriti'": the final ʤ's
@@ -1998,7 +1998,7 @@ constexpr float kDoubledConsonantFactor = 1.4f;
 // air 0.3, bandwidths x0.5/0.55/0.6 and the source tilt -8 dB, 3 kHz cut
 // -10 dB, 1 kHz lift +6 dB land on its spectrum within 1-2 dB, contrast 24.
 // (Pitch and gain are research parameters: tools/word_opt.py --sweep.)
-const Voice kMaleVoice = {param("kMaleF0", 99.350375) /* cost 1814 run1-phon_err */, {param("kMaleFormant", 0.9436274), param("kMaleFormant", 0.9436274), param("kMaleFormant", 0.9436274)}, 1.0f, 1.0f, 1.7f, 1.0f, param("kMaleGain", 4.4127801f) /* cost 0.0322859615827058 n13-speaker-w30 */, -6, 0.3f,
+const Voice kMaleVoice = {param("kMaleF0", 99.350375) /* cost 1814 run1-phon_err */, {param("kMaleFormant", 1.0002451), param("kMaleFormant", 1.0002451), param("kMaleFormant", 1.0002451)}, 1.0f, 1.0f, 1.7f, 1.0f, param("kMaleGain", 4.4127801f) /* cost 0.0322859615827058 n13-speaker-w30 */, -6, 0.3f,
                           {0.5f, 0.55f, 0.6f}, 1.0f, 1.0f, 0.0f, 3500, 4500, 3.0f, 1.0f, 1.0f, -8, -10, 6};
 // Female: F1/F2/F3 from the measured FLEURS female / CSS10 male ratios
 // (F1 x1.27, F2 x1.04, F3 x1.18), moderated toward usual values; tempo and
@@ -2364,7 +2364,7 @@ float lineSlit(Ph ph, float ac) {
   // (LINE_R_X): F2/F3 820-990/1460-1500 bw 160/205, level -11 -> -8 dB re
   // the vowel (reference -7..-8); initial ɹ heard 23 -> 37 of 40, medial
   // 6 -> 11 of 16 (2026-11-04).
-  if (ph == Ph::RR) { static const float rAc = param("LINE_R_AC", 0.5882353f); ac = rAc; }
+  if (ph == Ph::RR) { static const float rAc = param("LINE_R_AC", 0.554939f); ac = rAc; }
   if (ph == Ph::L) { static const float lAc = param("LINE_L_AC", 1.63466638f); ac *= lAc; }  // the lateral opening (x the table's 0.35 cm^2)
   return ac;
 }
@@ -2633,7 +2633,7 @@ void Synth::setVoice(VoicePreset preset) {
     static const float kLowCutHzF = param("OUT_LOWCUT_HZ_F", 95.40346f);
     if (kLowCutHzF > 0) lowCut_.highPass(female_ ? kLowCutHzF : kLowCutHz, fs_);
     // OUT_HP_HZ_F: the female voice's own first-order output high-pass (<= 0: OUT_HP_HZ; round AA VQ2 agent29)
-    static const float kOutHpHzF = param("OUT_HP_HZ_F", 103.223592f);
+    static const float kOutHpHzF = param("OUT_HP_HZ_F", 109.41701f);
     if (kOutHpHzF > 0) outHp_.highPass1(female_ ? kOutHpHzF : param("OUT_HP_HZ", 64.370413f), fs_);
     if (tract_ == Tract::Line) line_.setFemale(female_);
   }
@@ -2887,7 +2887,7 @@ float Synth::lungFloor() const { return kLungRest; }
 float Synth::lungEmpty() const { return kLungEmpty; }
 
 float Synth::drainScale() const {
-  static const float kDrainScale0 = param("SYNTH_DRAIN_SCALE", 0.49019608f);
+  static const float kDrainScale0 = param("SYNTH_DRAIN_SCALE", 0.46244913f);
   return drainScale_ < 0 ? kDrainScale0 : drainScale_;
 }
 
@@ -3291,7 +3291,7 @@ void owStartShape(TractShape* sh) {
 // (LINE_OW_END_UH, 462/1039/2300); lip area / length x LINE_OW_END_LIP / _LIPL; the constriction's place set to
 // LINE_OW_END_XC (<0: the row's; the w's back tongue is 0.25), its area x LINE_OW_END_AC.
 void owEndShape(TractShape* sh) {
-  static const float kAo = param("LINE_OW_END_AO", 0.49335454f), kUh = param("LINE_OW_END_UH", 0.0f),
+  static const float kAo = param("LINE_OW_END_AO", 0.52295581f), kUh = param("LINE_OW_END_UH", 0.0f),
                      kLip = param("LINE_OW_END_LIP", 0.49228714f), kLipL = param("LINE_OW_END_LIPL", 0.49305062f),
                      kXc = param("LINE_OW_END_XC", -1.0f), kAc = param("LINE_OW_END_AC", 0.9948454f);
   static const float kAoCs = param("LINE_OW_END_AO_CS", 0.73767585f), kLipCs = param("LINE_OW_END_LIP_CS", 0.64333489f);
@@ -3511,13 +3511,13 @@ bool coronalPh(Ph p) {
          p == Ph::DH || p == Ph::SH || p == Ph::ZH || p == Ph::CH || p == Ph::JH || p == Ph::RR;
 }
 void ahShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool afterPause) {
-  static const float kAa = param("LINE_AH_MIX_AA", 0.102657215f), kAo = param("LINE_AH_MIX_AO", 0.0f),
+  static const float kAa = param("LINE_AH_MIX_AA", 0.09684643f), kAo = param("LINE_AH_MIX_AO", 0.0f),
                      kSw = param("LINE_AH_MIX_SCHWA", 0.0f), kAe = param("LINE_AH_MIX_AE", 0.0f),
                      kDx = param("LINE_AH_DX", 0.0f), kAc = param("LINE_AH_AC", 1.0180412f), kWc = param("LINE_AH_WC", 1.0141753f),
                      kAph = param("LINE_AH_APH", 0.683297187f), kAor = param("LINE_AH_AOR", 1.2771848f), kLipA = param("LINE_AH_LIPA", 1.0268786f),
                      kLipL = param("LINE_AH_LIPL", 1.0f), kAlar = param("LINE_AH_ALAR", 0.97451087f), kLen = param("LINE_AH_LEN", 0.0f),
                      kCorBack = param("LINE_AH_COR_BACK", 0.0f), kNasBack = param("LINE_AH_NAS_BACK", 0.20621623f),
-                     kFAc = param("LINE_AH_F_AC", 1.028043f), kFAph = param("LINE_AH_F_APH", 0.94421506f);
+                     kFAc = param("LINE_AH_F_AC", 1.0897256f), kFAph = param("LINE_AH_F_APH", 0.94421506f);
   TractShape o;
   const bool nas = next && (*next == Ph::N || *next == Ph::M || *next == Ph::NG);
   const float aa = kAa + (coronalPh(prev) ? kCorBack : 0.0f) + (nas ? kNasBack : 0.0f);
@@ -3568,8 +3568,8 @@ void uhShape(TractShape* sh, Ph prev, const Ph* next, bool female) {
   static const float kU = param("LINE_UH_MIX_U", 0.0f), kSw = param("LINE_UH_MIX_SCHWA", 0.0f), kIh = param("LINE_UH_MIX_IH", 0.0f),
                      kAo = param("LINE_UH_MIX_AO", 0.0f), kDx = param("LINE_UH_DX", 0.0f), kAc = param("LINE_UH_AC", 1.0f),
                      kWc = param("LINE_UH_WC", 0.9896907f), kAph = param("LINE_UH_APH", 0.9858438f), kAor = param("LINE_UH_AOR", 0.82020617f),
-                     kLipA = param("LINE_UH_LIPA", 1.0134278f), kLipL = param("LINE_UH_LIPL", 0.9948454f), kAlar = param("LINE_UH_ALAR", 0.93724289f),
-                     kLen = param("LINE_UH_LEN", 0.0f), kFAc = param("LINE_UH_F_AC", 1.0559021f), kFAph = param("LINE_UH_F_APH", 0.9778654f),
+                     kLipA = param("LINE_UH_LIPA", 0.956064f), kLipL = param("LINE_UH_LIPL", 0.9948454f), kAlar = param("LINE_UH_ALAR", 0.93724289f),
+                     kLen = param("LINE_UH_LEN", 0.0f), kFAc = param("LINE_UH_F_AC", 1.0559021f), kFAph = param("LINE_UH_F_APH", 0.9225145f),
                      kFLipA = param("LINE_UH_F_LIPA", 1.0319432f), kFU = param("LINE_UH_F_MIX_U", 0.0f), kLabU = param("LINE_UH_LAB_MIX_U", 0.0f);
   const bool lab = prev == Ph::P || prev == Ph::B || prev == Ph::F || prev == Ph::VV || prev == Ph::M || prev == Ph::W;
   const float u = kU + (female ? kFU : 0.0f) + (lab ? kLabU : 0.0f);
@@ -3793,7 +3793,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     curStress_ = 0;
   }
   if (in.cls == Cls::Vowel) {  // (FEMV agent34, lab; all 1: off) the scale of her vowel offsets by the syllable's stress
-    static const float kVqfX = param("LINE_VQF_X", 0.9740752f), kVqfUn = param("LINE_VQF_UNSTR_X", 0.98039216f), kVqfStr = param("LINE_VQF_STR_X", 1.026992f);
+    static const float kVqfX = param("LINE_VQF_X", 0.9740752f), kVqfUn = param("LINE_VQF_UNSTR_X", 1.0392157f), kVqfStr = param("LINE_VQF_STR_X", 1.026992f);
     vqfScale = kVqfX * (sylStress_ ? kVqfStr : kVqfUn);
   }
   float lengthMul = !tok.isLong ? 1.0f
@@ -3914,7 +3914,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   if (tract_ == Tract::Line && jhPressed_ && e.press < 0) { e.press = 1.0f; e.pressMs = 20; jhPressed_ = false; }  // (after LINE_JH_PRESS)
   // LINE_V_PRESS (lab 2026-11-09): the lung pressure eases to this share through a v (the voice bar and the hiss both
   // softer, an approximant-like v as the reference's) and comes back on the next sound; 1: unchanged.
-  { static const float kVPress = param("LINE_V_PRESS", 0.8502451f);
+  { static const float kVPress = param("LINE_V_PRESS", 0.802118f);
     if (tract_ == Tract::Line && kVPress < 1.0f) {
       if (tok.ph == Ph::VV) { e.press = kVPress; e.pressMs = 20; }
       else if (lastPh_ == Ph::VV && e.press < 0) { e.press = 1.0f; e.pressMs = 20; }
@@ -4133,7 +4133,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // l's lateral opening by its place (L agent, round E; 1: LINE_L_AC alone): a coda l (no vowel next) x LINE_L_CODA_AC
   // (a wider opening raises its F1 toward the reference's 450), an l after a plosive x LINE_L_STOP_AC.
   if (tract_ == Tract::Line && tok.ph == Ph::L) {
-    static const float kLCodaAc = param("LINE_L_CODA_AC", 0.9298895f), kLStopAc = param("LINE_L_STOP_AC", 1.0492004f);
+    static const float kLCodaAc = param("LINE_L_CODA_AC", 0.9298895f), kLStopAc = param("LINE_L_STOP_AC", 1.1121525f);
     if (!(next && isVowel(*next))) e.ac *= kLCodaAc;
     else if (prevWasPlosive_) e.ac *= kLStopAc;
   }
@@ -4250,7 +4250,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   vAfterFric_ = false;
   if (tract_ == Tract::Line && tok.ph == Ph::VV) {
     static const float kVFricInit = param("LINE_V_FRIC_INIT", 0.6603256f), kVFricMed = param("LINE_V_FRIC_MED", 1.0015441f),
-                       kVFricFinal = param("LINE_V_FRIC_FINAL", 0.4997186f), kVAcInit = param("LINE_V_AC_INIT", 0.99027425f),
+                       kVFricFinal = param("LINE_V_FRIC_FINAL", 0.4997186f), kVAcInit = param("LINE_V_AC_INIT", 0.93422099f),
                        kVAcMed = param("LINE_V_AC_MED", 1.0105027f), kVAcFinal = param("LINE_V_AC_FINAL", 0.9455094f),
                        kVAgInit = param("LINE_V_AG_INIT", -1.0f), kVAgFinal = param("LINE_V_AG_FINAL", -1.0f);
     const bool vFinal = !next || *next == Ph::Stop;
@@ -4332,20 +4332,20 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // ... and a phrase-initial θ x LINE_INIT_TH_FRIC, a θ inside the phrase (not before a pause) x LINE_MED_TH_FRIC (TH agent7,
   // round H; 1: as before).
   if (tract_ == Tract::Line && tok.ph == Ph::TH && e.lineFricMul > 0) {
-    static const float kLineInitThFric = param("LINE_INIT_TH_FRIC", 1.025953f), kLineMedThFric = param("LINE_MED_TH_FRIC", 1.0096216f);
+    static const float kLineInitThFric = param("LINE_INIT_TH_FRIC", 1.025953f), kLineMedThFric = param("LINE_MED_TH_FRIC", 1.0701989f);
     if (prevWasPause_) e.lineFricMul *= kLineInitThFric;
     else if (next && *next != Ph::Stop) e.lineFricMul *= kLineMedThFric;
   }
   // ... and a phrase-final z x this (LINE_FINAL_Z_FRIC, lab 2026-11-11; 1: as before): "his" hissed at -6..-9 dB re the
   // word's peak for 140 ms (its 59 ms and ~80 more into the pause while the breath decays), the reference's final z -17..-20.
   if (tract_ == Tract::Line && tok.ph == Ph::Z && (!next || *next == Ph::Stop) && e.lineFricMul > 0) {
-    static const float kLineFinalZFric = param("LINE_FINAL_Z_FRIC", 0.33999863f);
+    static const float kLineFinalZFric = param("LINE_FINAL_Z_FRIC", 0.32075342f);
     e.lineFricMul *= kLineFinalZFric;
   }
   // (the pause after a z keeps its gain while the slit is still narrow: reset to 1 there, LINE_FINAL_Z_FRIC 0.35 came
   // back +12 dB at the pause's start)
   {
-    static const float kLineFinalZFric = param("LINE_FINAL_Z_FRIC", 0.33999863f);
+    static const float kLineFinalZFric = param("LINE_FINAL_Z_FRIC", 0.32075342f);
     if (tok.ph == Ph::Z) zPauseFric_ = kLineZFric * kLineFinalZFric;
     else if (tok.ph != Ph::Stop) zPauseFric_ = 1.0f;
     if (tract_ == Tract::Line && tok.ph == Ph::Stop && zPauseFric_ != 1.0f) e.lineFricMul = zPauseFric_;
@@ -4391,7 +4391,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // the voice stopped), but the frication source faded above 0.12-0.22 cm^2
   // (set so that r, w, l would not hiss), so voiced it had no hiss: z and v
   // were heard as n, l, d (2026-11-04). Its own, wider fade range.
-  static const float kVFricFade = param("LINE_VFRIC_FADE", 0.9854457f);
+  static const float kVFricFade = param("LINE_VFRIC_FADE", 0.92966575f);
   static const float shFade = param("LINE_SH_FADE", 0.9296005f);  // ʃ: its frication's fade window's areas x this
   static const float kLineZFade = param("LINE_Z_FADE", -1.0f);  // z's own (< 0: LINE_VFRIC_FADE; lab 2026-11-11)
   // LINE_Z_RE_SCALE (lab 2026-11-11; 1: off): the z's jet Reynolds number x this. With a slit wide enough to keep the
@@ -4422,7 +4422,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // (LINE_V_AC 2) the voiced flow pulses 0..230 cm^3/s and Re crosses LINE_RE_CRIT 1400 only at each pulse's peak
   // (noise trace of "over": the drive term > 0 a quarter of the cycle): the v's 2-8 kHz band sat at -42..-50 dB re the
   // word's peak in every position (a male reference voice -14..-30), a hiss-less dip the word test hears as b (419 of 830 substitutions).
-  static const float kLineVReScale = param("LINE_V_RE_SCALE", 2.4667728f);
+  static const float kLineVReScale = param("LINE_V_RE_SCALE", 2.3271442f);
   if (tract_ == Tract::Line && kLineVReScale != 1.0f) {
     if (tok.ph == Ph::VV) e.lineFricReMul = vAfterFric_ ? 1.0f : kLineVReScale;
     else if (lastPh_ == Ph::VV && e.lineFricReMul < 0) e.lineFricReMul = 1.0f;
@@ -4488,7 +4488,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // 25, 0.85 24; but the female n at 0.83 / 0.85 turns l ("Noon" -> lunar, "Node" -> load: female words 546 -> 510 /
   // 475), so male only (0.83, _X_F 0.80): male m 17 -> 10 / 19 -> 5 (two draws), words unchanged. The forward place
   // fills puhuja's 2-2.6 kHz murmur hole (-49 -> -40 dB re the murmur; a male reference voice -20..-23, a reference reading -14..-34).
-  { static const float kLineNiX = param("LINE_NI_X", 0.80952995f), kLineNiXF = param("LINE_NI_X_F", 0.75666213f);
+  { static const float kLineNiX = param("LINE_NI_X", 0.8581017f), kLineNiXF = param("LINE_NI_X_F", 0.75666213f);
     const float niX = female_ && kLineNiXF >= 0 ? kLineNiXF : kLineNiX;
     if (tok.ph == Ph::N && tok.wordStart && niX >= 0) e.lineX = niX;
     // ... before iː / ɪ / j LINE_NI_HI_X instead (< 0: as above; the female's LINE_NI_HI_X_F, < 0: LINE_NI_HI_X).
@@ -4692,15 +4692,15 @@ void Synth::emit(const Token& tok, const Ph* next) {
     {
       static const float kCsF = param("FRIC_CS_FEMALE", 0.0f);
       static const float kFr[5] = {param("FRIC_CS_F_FRIC", 0.9765057f), param("FRIC_CS_V_FRIC", 1.02f), param("FRIC_CS_TH_FRIC", 4.0472918f),
-                                   param("FRIC_CS_DH_FRIC", 0.5f), param("FRIC_CS_Z_FRIC", 2.0489828f)};
-      static const float kAc[5] = {param("FRIC_CS_F_AC", 1.03183f), param("FRIC_CS_V_AC", 1.0122186f), param("FRIC_CS_TH_AC", 1.1205857f),
+                                   param("FRIC_CS_DH_FRIC", 0.5f), param("FRIC_CS_Z_FRIC", 1.9330027f)};
+      static const float kAc[5] = {param("FRIC_CS_F_AC", 0.9734245f), param("FRIC_CS_V_AC", 1.0122186f), param("FRIC_CS_TH_AC", 1.1205857f),
                                    param("FRIC_CS_DH_AC", 1.97f), param("FRIC_CS_Z_AC", 0.973448f)};
       static const float kAg[5] = {param("FRIC_CS_F_AG", -1.0f), param("FRIC_CS_V_AG", -1.0f), param("FRIC_CS_TH_AG", -1.0f),
                                    param("FRIC_CS_DH_AG", 0.08f), param("FRIC_CS_Z_AG", 0.14018059f)};
       static const float kPr[5] = {param("FRIC_CS_F_PRESS", -1.0f), param("FRIC_CS_V_PRESS", -1.0f), param("FRIC_CS_TH_PRESS", -1.0f),
                                    param("FRIC_CS_DH_PRESS", -1.0f), param("FRIC_CS_Z_PRESS", -1.0f)};
       static const float kTheFr = param("FRIC_CS_THE_FRIC", -1.0f), kTheAc = param("FRIC_CS_THE_AC", -1.0f),
-                         kTheAg = param("FRIC_CS_THE_AG", 0.07846752f), kThePr = param("FRIC_CS_THE_PRESS", -1.0f);
+                         kTheAg = param("FRIC_CS_THE_AG", 0.08317557f), kThePr = param("FRIC_CS_THE_PRESS", -1.0f);
       static const float kFJetD = param("FRIC_CS_F_JET_D", -1.0f), kFLpr = param("FRIC_CS_F_LPR", -1.0f);
       // FRIC_CS_<X>_RE (0: off) the jet's Reynolds number x this through X (the hiss threshold: a hiss under a voiced, wider
       // slit), X = DH Z V; FRIC_CS_THE_RE the ð of "the" (< 0: the DH one)
@@ -4806,7 +4806,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // every-ð key above lost the dictionary gate twice (-70 / -37: it also moved "the", "this"); between vowels (lab, 40 ð
     // words x 2 voices x 2 draws, two seeds) FRONT 0.5 / 0.7 took the ð's errors 23 -> 14 / 16 and 30 -> 17 / 15 (heard
     // d / v / r), 0.9 back to 22 / 20; with SHAPE 2 + EN_DH_MED_LEN 1.3 / EN_VM_DH_PREV_VLEN 0.9: 10 / 13, words1000 +1.
-    static const float kVmDhShape = param("LINE_VM_DH_SHAPE", 2.0452577f), kVmDhFront = param("LINE_VM_DH_FRONT", 0.5086856f);
+    static const float kVmDhShape = param("LINE_VM_DH_SHAPE", 2.167973f), kVmDhFront = param("LINE_VM_DH_FRONT", 0.5086856f);
     if (!have && dhMed && kVmDhShape > 0) {
       have = lineShapeOf(*next, &sh);
       TractShape ihDh;
@@ -4859,7 +4859,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // words right +82 / +76 of 600, words1000 1406 (1414); "Kim" F2 1810 -> 946 Hz into the m (reference 1970 -> 1100).
     {
       static const float kMShape = param("LINE_M_SHAPE", 1.0f), kMShapeMix = param("LINE_M_SHAPE_MIX", 0.29174545f),
-                         kMShapeFinalMix = param("LINE_M_SHAPE_FINAL_MIX", 0.69511825f);
+                         kMShapeFinalMix = param("LINE_M_SHAPE_FINAL_MIX", 0.73682534f);
       static const int kMShapeRow = static_cast<int>(param("LINE_M_SHAPE_ROW", 0.0f));
       if (!have && tok.ph == Ph::M && kMShape > 0) {
         const bool vNext = next && isVowel(*next);
@@ -5044,7 +5044,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // length, velar hump area, hump place (< 0: the row's), pharynx x these.
     if (have && tok.ph == Ph::W && (prevWasPlosive_ || lastPh_ == Ph::S)) {
       const bool afterS = !prevWasPlosive_;
-      static const float kWStopLipA = param("LINE_W_STOP_LIPA", 1.0500488f), kWStopLipL = param("LINE_W_STOP_LIPL", 0.9871134f),
+      static const float kWStopLipA = param("LINE_W_STOP_LIPA", 1.11305172f), kWStopLipL = param("LINE_W_STOP_LIPL", 0.9871134f),
                          kWStopAc = param("LINE_W_STOP_AC", 0.308749423f), kWStopXc = param("LINE_W_STOP_XC", -1.0f),
                          kWStopAph = param("LINE_W_STOP_APH", 1.448643f), kWSLipA = param("LINE_W_S_LIPA", -1.0f);
       const float lipA = afterS && kWSLipA >= 0 ? kWSLipA : kWStopLipA;
@@ -5059,7 +5059,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // draws): W_AC 3 kw errors 20.5 -> 9.5 and 17 -> 7.5 (seed 1001) of 116, words right +16 / +14, no hybrid veto
       // ("Quinn" -> twin, "Quarter" -> walter); the kw burst -19.8 -> -17.7 dB (reference -16.8); 5 no better. The tw's
       // deletions (16 of 20) stay.
-      static const float kTwWAc = param("LINE_TW_W_AC", 2.9411765f), kTwWLipA = param("LINE_TW_W_LIPA", 1.0f);
+      static const float kTwWAc = param("LINE_TW_W_AC", 2.7746948f), kTwWLipA = param("LINE_TW_W_LIPA", 1.0f);
       if (prevWasPlosive_ && twInitPrev_) {
         if (kTwWAc != 1.0f) sh.ac *= kTwWAc;
         if (kTwWLipA != 1.0f) sh.aLip *= kTwWLipA;
@@ -5557,7 +5557,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // tract cm added LINE_AA_LEN_CM; whole mixes toward æ (LINE_AA_MIX_AE), ʌ (LINE_AA_MIX_AH), the open front a
       // (LINE_AA_MIX_A); by context toward row LINE_AA_CTX_ROW: before a pause (LINE_AA_FINAL_MIX), before a nasal
       // (LINE_AA_NAS_MIX), before an l (LINE_AA_L_MIX), after a pause (LINE_AA_INIT_MIX); the female's lips x LINE_AA_F_ALIP.
-      static const float kAaALip = param("LINE_AA_ALIP", 0.991728f), kAaLLip = param("LINE_AA_LLIP", 1.0277468f),
+      static const float kAaALip = param("LINE_AA_ALIP", 0.991728f), kAaLLip = param("LINE_AA_LLIP", 0.9695725f),
                          kAaAor = param("LINE_AA_AOR", 1.008982f), kAaAph = param("LINE_AA_APH", 1.0140141f),
                          kAaAc = param("LINE_AA_AC", 1.00017354f), kAaXc = param("LINE_AA_XC", -1.0f),
                          kAaLenCm = param("LINE_AA_LEN_CM", 0.0f), kAaFALip = param("LINE_AA_F_ALIP", 1.02f);
@@ -5752,7 +5752,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // middle (male 2092 vs 2426, female 2386 vs 2749; after b p m f v 2015 vs 2557) with F2 central; the place moved
       // forward raises F3. LINE_UW_XC_F: the female's place (-1: LINE_UW_XC); LINE_UW_LAB_XC: the place after a labial
       // (b p m f v w; -1: as elsewhere); LINE_UW_AOR_F: the female's mouth cavity x (on top of LINE_UW_AOR).
-      static const float kUwXcF = param("LINE_UW_XC_F", 0.40747424f), kUwLabXc = param("LINE_UW_LAB_XC", -1.0f),
+      static const float kUwXcF = param("LINE_UW_XC_F", 0.4319227f), kUwLabXc = param("LINE_UW_LAB_XC", -1.0f),
                          kUwAorF = param("LINE_UW_AOR_F", 0.8371345f);
       const bool lab = lastPh_ == Ph::B || lastPh_ == Ph::P || lastPh_ == Ph::M || lastPh_ == Ph::F || lastPh_ == Ph::V || lastPh_ == Ph::W;
       const float xcCtx = lab && kUwLabXc >= 0 ? kUwLabXc : female_ && kUwXcF >= 0 ? kUwXcF : -1.0f;
@@ -5887,7 +5887,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // 1183 -> 1305 Hz, female 760 -> 593 / 1548 -> 1755; into t s ʧ: F2 to 1500-1700), puhuja's stays at
         // 567 / 1193, 691 / 1491: a held back vowel, heard as ɑ ("nut" -> not, "shut" -> shot, "slut" -> slot).
         static const float kAhOffSw = param("LINE_AH_OFF_SCHWA", 0.25995477f), kAhCorOff = param("LINE_AH_COR_OFF", 0.0f),
-                           kAhLateAph = param("LINE_AH_LATE_APH", 1.0375014f), kAhLateAc = param("LINE_AH_LATE_AC", 1.027432f);
+                           kAhLateAph = param("LINE_AH_LATE_APH", 1.0375014f), kAhLateAc = param("LINE_AH_LATE_AC", 1.0890778f);
         if (tok.ph == Ph::AH) {
           TractShape o2;
           // (AH agent24 round V, lab; < 0: LINE_AH_OFF_SCHWA) before a nasal the late key's ə share is LINE_AH_NAS_OFF_SCHWA
@@ -5920,7 +5920,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // r-colour test below; uwLate adds their demand.
         static const float kUwLateLipA = param("LINE_UW_LATE_LIPA", 1.0053505f), kUwLateAor = param("LINE_UW_LATE_AOR", 1.470684f),
                            kUwEndLipA = param("LINE_UW_END_LIPA", 1.04271117f), kUwEndAor = param("LINE_UW_END_AOR", 1.0133506f),
-                           kUwLateAc = param("LINE_UW_LATE_AC", 0.705574424f), kUwEndAc = param("LINE_UW_END_AC", 0.94633837f),
+                           kUwLateAc = param("LINE_UW_LATE_AC", 0.66563625f), kUwEndAc = param("LINE_UW_END_AC", 0.94633837f),
                            kUwEndXc = param("LINE_UW_END_XC", -1.0f);
         const bool uwEnd = tok.ph == Ph::U && (!next || *next == Ph::Stop);
         TractShape lateNoUw = late;  // (refreshed after the ɛ's late mix below: only the uː's own changes are kept out)
@@ -6269,7 +6269,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
             if (prevWasPause_ && tok.ph == Ph::EH && kEhPausePreMs > 0) preMs = kEhPausePreMs;
             // A held iː's demand window and weight (IY agent 2026-11-11 lab knobs; -1 / -1 / 1: 0.3-0.7, as before): in
             // connected speech (kennedy) its F2 sat at 1730 Hz against the reference's 2010 (isolated "Dee" 2055 vs ~2300).
-            static const float kIyFrom = param("LINE_IY_FROM", -1.0f), kIyTo = param("LINE_IY_TO", -1.0f), kIyW = param("LINE_IY_W", 2.8617052f),
+            static const float kIyFrom = param("LINE_IY_FROM", -1.0f), kIyTo = param("LINE_IY_TO", -1.0f), kIyW = param("LINE_IY_W", 3.0334076f),
                                kIyPlaceW = param("LINE_IY_PLACE_W", 0.9313677f);  // the tongue place's least weight (its 2 cm^2 opening counts as half open)
             const bool iy = tok.ph == Ph::I;
             // (round-H ʊ agent, lab; -1 / -1 / 1 / 0: as before) the same for a standalone ʊ: LINE_UH_FROM, _TO, _W, _PLACE_W.
@@ -6457,7 +6457,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // (TRANS agent28 round Z, lab; 0 / 1 / 0 / 1: as before) every vowel's demand window (not ER, not a lead window):
             // shifted by TRANS_V_SHIFT of the vowel, scaled by TRANS_V_SCALE around its middle, started TRANS_V_LEAD_MS
             // before the vowel (anticipation through the consonant before it), weight x TRANS_V_W.
-            static const float kTVShift = param("TRANS_V_SHIFT", 0.0f), kTVScale = param("TRANS_V_SCALE", 1.0048025f),
+            static const float kTVShift = param("TRANS_V_SHIFT", 0.0f), kTVScale = param("TRANS_V_SCALE", 0.9479269f),
                                kTVLeadMs = param("TRANS_V_LEAD_MS", 0.0f), kTVW = param("TRANS_V_W", 0.99871134f);
             // (TRANS3 agent30, lab; < 0: TRANS_V_SCALE) TRANS_V_SCALE_CS: the scale in connected speech (word 2+ of a phrase)
             static const float kTVScaleCs = param("TRANS_V_SCALE_CS", -1.0f);
@@ -6562,7 +6562,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
               static const float kRedMixP = param("RED_MIXP", 0.0f), kRedMixN = param("RED_MIXN", 0.0f),
                                  kRedW = param("RED_W", 1.0433143f), kRedTW = param("RED_TW", 1.02448456f), kRedLW = param("RED_LW", 1.1541957f),
                                  kRedJW = param("RED_JW", 0.98165554f), kRedFrom = param("RED_FROM", -1.0f), kRedTo = param("RED_TO", -1.0f),
-                                 kRedVowX = param("RED_VOWX", 0.99503455f), kRedLabX = param("RED_LABX", 1.1071811f);
+                                 kRedVowX = param("RED_VOWX", 0.9387118f), kRedLabX = param("RED_LABX", 1.1071811f);
               // context classes: 0 coronal (t d s z n θ ð: ɪ's shape), 1 palatal (ʃ ʒ ʧ ʤ j: i's), 2 labial (p b m f v: o's),
               // 3 velar (k g ŋ: i's: a reference reading's ɪ before ŋ / k sits 1.5-2.4 st higher in F2), 4 w, 5 ɹ, 6 l (their own line shapes), 7 a
               // vowel (its own). The mix toward the previous / next sound: RED_<V>_<P|N>_<CLS> (V: S ə, I ɪ ʊ i u; CLS COR PAL
@@ -6627,7 +6627,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // Human vowels move toward the next consonant (a reference reading: last fifth 25-31 cents off the middle before a fricative,
             // puhuja 15).
             {
-              static const float kAntMixM = param("TRANS_ANT_MIX", 0.47352168f), kAntFromM = param("TRANS_ANT_FROM", 0.7167603f),
+              static const float kAntMixM = param("TRANS_ANT_MIX", 0.47352168f), kAntFromM = param("TRANS_ANT_FROM", 0.67618894f),
                                  kAntW = param("TRANS_ANT_W", 0.98039216f), kAntFricX = param("TRANS_ANT_FRIC_X", 1.01605672f);
               // (FEM agent32 round AD, lab; < 0: as the male's) TRANS_ANT_MIX_F / TRANS_ANT_FROM_F: the female's anticipation.
               static const float kAntMixF = param("TRANS_ANT_MIX_F", 0.682737f), kAntFromF = param("TRANS_ANT_FROM_F", -1.0f);
@@ -6650,9 +6650,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
                 TractShape o;
                 if (loc2 != Ph::Count && lineShapeOf(loc2, &o)) {
                   // (TRANS2 agent29: x TRANS_ANT_OTHER_X before a non-fricative; 0: fricatives only)
-                  static const float kAntOtherX = param("TRANS_ANT_OTHER_X", 0.976602f);
+                  static const float kAntOtherX = param("TRANS_ANT_OTHER_X", 0.92132264f);
                   // (TRANS3 agent30, lab; 1: as before) x TRANS_ANT_NAS_X before a nasal, x TRANS_ANT_STOP_X before a plosive
-                  static const float kAntNasX = param("TRANS_ANT_NAS_X", 0.9433962f), kAntStopX = param("TRANS_ANT_STOP_X", 1.0214279f);
+                  static const float kAntNasX = param("TRANS_ANT_NAS_X", 0.9433962f), kAntStopX = param("TRANS_ANT_STOP_X", 1.0827135f);
                   const float clsX = info(n).cls == Cls::Nasal ? kAntNasX : info(n).cls == Cls::Plosive ? kAntStopX : 1.0f;
                   const float mix = std::min(1.0f, kAntMix * clsX * (fric ? kAntFricX : kAntOtherX));
                   if (mix > 0)
@@ -6715,7 +6715,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
             static const float kAhW2 = param("LINE_AH_W", 3.0674639f);
             // (AO-L agent21 round S, lab; 1: as before) the ɔ's held demand before an l / ɹ x LINE_AO_LIQ_W (does the planner
             // reach the ɔ before the liquid pulls it away?).
-            static const float kAoLiqW = param("LINE_AO_LIQ_W", 0.98039216f);
+            static const float kAoLiqW = param("LINE_AO_LIQ_W", 0.92489826f);
             const bool aoLiq = tok.ph == Ph::AO && next && (*next == Ph::L || *next == Ph::RR);
             const float wv = (tok.ph == Ph::AH && kAhW2 != 1.0f ? ws * kAhW2 : ws) * (ihsKey ? kIhsW : 1.0f) * (ihoKey ? kIhoW : 1.0f) * (aoLiq ? kAoLiqW : 1.0f);
             // (R-POSTVOCALIC agent14 round M, lab; -1 / 1 / 0: as before) a vowel before an ɹ (front vowels; all with
@@ -7134,7 +7134,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   }
   // NASAL agent32 (round AD, lab; 1: off): a nasal's own port x NAS_PORT_CS in connected speech.
   {
-    static const float kNasPortCs = param("NAS_PORT_CS", 1.326f);
+    static const float kNasPortCs = param("NAS_PORT_CS", 1.40555995f);
     if (tract_ == Tract::Line && csSpeech && in.cls == Cls::Nasal && kNasPortCs != 1.0f) e.an *= kNasPortCs;
     // ... and its oral closure left open by NAS_AC_CS cm^2 (< 0: shut, as before): a lenited, more vowel-like murmur
     // (NAS_AC_CS_F: the female's, < 0: the same)
@@ -7165,12 +7165,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // (Krakow 1993: the port opens late). Defaults 1 / 0: as before.
     static const float kAnN = param("LINE_ANTICIP_N_SCALE", 1.0051546f), kAnNLate = param("LINE_ANTICIP_N_LATE", 0.0f);
     // (TRANS3 agent30, lab; < 0: LINE_ANTICIP_N_LATE) TRANS_ANTICIP_N_LATE_CS: the late share in connected speech (CS bit 32)
-    static const float kAnNLateCs = param("TRANS_ANTICIP_N_LATE_CS", 0.51f);
+    static const float kAnNLateCs = param("TRANS_ANTICIP_N_LATE_CS", 0.48113207f);
     const float anNLate = kAnNLateCs >= 0 && csSpeech && csOk(32) ? kAnNLateCs : kAnNLate;
     // The ɛ before any nasal (round F EH agent 2026-11-11 lab knobs; -1 / 0: as above): its port x LINE_EH_ANTICIP_SCALE
     // (< 0: as every vowel), shut until LINE_EH_NASAL_LATE of the vowel and opened over the rest. A ɛ nasalized
     // over its whole 139 ms is the American [ɛə̃n] of "and": ɛ before a nasal was heard as æ 352 times ("send" -> sand).
-    static const float kEhAnScale = param("LINE_EH_ANTICIP_SCALE", 1.3453383f), kEhAnLate = param("LINE_EH_NASAL_LATE", 0.86508657f);
+    static const float kEhAnScale = param("LINE_EH_ANTICIP_SCALE", 1.4260586f), kEhAnLate = param("LINE_EH_NASAL_LATE", 0.86508657f);
     // The stressed standalone ɪ before n / m likewise (IH-STRESSED agent14 round M lab knobs; -1 / 0: as every vowel):
     // its port x LINE_IHS_ANTICIP_SCALE, shut until LINE_IHS_NASAL_LATE of the vowel ("Lin" -> plan, "Min" -> men:
     // the nasalised ɪ is heard open).
@@ -7773,7 +7773,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         addKeyframe(hp, t0 + kHVowelAt * dur);
         for (int k = 0; k < 3; ++k) p[kF1 + k] = hp[kF1 + k];
         // LINE_HJ_AC / LINE_HJ_LEVEL (HH agent 2026-11-10: h before j is 51 % wrong in the dictionary, 18 of 37 deleted).
-        static const float kLineHjAc = param("LINE_HJ_AC", 0.16698884f) /* HJ agent16 hjC (cascade: kPalatalHAc) */, kLineHjLevel = param("LINE_HJ_LEVEL", kPalatalHLevel);
+        static const float kLineHjAc = param("LINE_HJ_AC", 0.15753664f) /* HJ agent16 hjC (cascade: kPalatalHAc) */, kLineHjLevel = param("LINE_HJ_LEVEL", kPalatalHLevel);
         e.ac = tract_ == Tract::Line ? kLineHjAc : kPalatalHAc;
         // (2026-11-14, Jyrki: "human sounds a bit like fjuman") the h has no place of its own (linePlaceOf: -1), so this
         // narrow ac sat wherever the previous consonant left the constriction: after "of" at the lips (x 0.95), a
@@ -8379,7 +8379,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // 2750 -> 2050 over its last 50 ms (reference 1150 -> 1880, F3 2420).
   {
     static const float kNgPreW = param("LINE_NG_PRE_SHAPE", 0.98039216f), kNgPreMs = param("LINE_NG_PRE_MS", 59.96907f),
-                       kNgPreAc = param("LINE_NG_PRE_AC", 0.5811165f), kNgPreX = param("LINE_NG_PRE_X", 0.6807243f);
+                       kNgPreAc = param("LINE_NG_PRE_AC", 0.5482231f), kNgPreX = param("LINE_NG_PRE_X", 0.6807243f);
     TractShape v;
     // (AH agent24 round V, lab; 0: off) LINE_AH_NGPRE_SHAPED 1: after a ʌ the pinch is laid over the ʌ's own shape
     // (ahShape), not its raw row (as LINE_AH_NPRE_SHAPED for the n).
@@ -9360,7 +9360,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // The closure place: LINE_TV_X (t; LINE_T_X 0.87), LINE_KV_X_ER (k before ɜ; share of the line).
   const bool tvInit = tract_ == Tract::Line && tok.ph == Ph::T && tok.wordStart && next && isVowel(*next);
   const bool kvEr = kvInit && *next == Ph::ER;
-  static const float kTvX = param("LINE_TV_X", -1.0f), kKvXEr = param("LINE_KV_X_ER", 0.5764444f);
+  static const float kTvX = param("LINE_TV_X", -1.0f), kKvXEr = param("LINE_KV_X_ER", 0.61103105f);
   const float vlX = vlK ? kVlKX : vlG ? kVlGX : -1.0f;
   // (FINAL-T agent18 round P, lab; < 0: as before) a word-final t's closure place LINE_T_FINAL_X (share of the line;
   // LINE_T_X 0.87): its release resonated at 3-3.5 kHz (centroid 3.7 kHz male, 4.7 female); the reference's at 3.5-5 kHz
@@ -10274,7 +10274,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (tract_ == Tract::Line && tAspHp > 0) rel.lineAspHp = tok.ph == Ph::T ? tAspHp : 0.0f;
   }
   if (ldSeal) {  // (LINE_LD_SEAL_FADE: the burst's own hiss, and a next fricative's fade as emit() sets it: "holds")
-    static const float vFade = param("LINE_VFRIC_FADE", 0.9854457f), shFade = param("LINE_SH_FADE", 0.9296005f);
+    static const float vFade = param("LINE_VFRIC_FADE", 0.92966575f), shFade = param("LINE_SH_FADE", 0.9296005f);
     const Ph n = next ? *next : Ph::Stop;
     rel.lineFricFade = n == Ph::Z || n == Ph::ZH || n == Ph::VV || n == Ph::DH ? vFade : n == Ph::SH ? shFade : 1.0f;
   }
@@ -10313,7 +10313,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // (pl bl kl gl -> ɹ: 251 of the 385 l errors after a plosive). x LINE_L_STOP_AC.
   static const float kLRelOwn = param("LINE_L_REL_OWN", 1.0f);
   if (tract_ == Tract::Line && kLRelOwn > 0 && next && *next == Ph::L) {
-    static const float kLRelStopAc = param("LINE_L_STOP_AC", 1.0492004f);
+    static const float kLRelStopAc = param("LINE_L_STOP_AC", 1.1121525f);
     rel.ac = lineSlit(Ph::L, rel.ac) * kLRelStopAc;
     static const float kLRelX = param("LINE_L_REL_X", 0.844239975f);  // the released l's place (< 0: the l's own; a little back lowers F3)
     rel.lineX = kLRelX >= 0 ? kLRelX : linePlaceOf(Ph::L);
@@ -10690,7 +10690,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // english.cc EN_ER_MED): its puff's hold x LINE_ERM_VOT, the adduction into voice over LINE_ERM_ADDUCT_MS. "Peru":
       // the hold and adduction (35 + 20 ms) voiced only the last 15 ms of the 63 ms ɜ (-19..-24 dB re the word's peak);
       // the reference's ə is the word's peak 10 ms after the burst.
-      static const float kErmVot = param("LINE_ERM_VOT", 0.48385137f), kErmAdductMs = param("LINE_ERM_ADDUCT_MS", -1.0f);
+      static const float kErmVot = param("LINE_ERM_VOT", 0.5128825f), kErmAdductMs = param("LINE_ERM_ADDUCT_MS", -1.0f);
       if (tok.shape.ermStop && kErmVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kErmVot;
       const float adductMsE = tok.shape.ermStop && kErmAdductMs >= 0 ? kErmAdductMs : adductMs;
       adductLine.agMs = adductMsE;
@@ -11058,7 +11058,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // (FEM agent32 round AD, lab; < 0: off) LINE_D_REL_RE_CS_F / LINE_B_REL_RE_CS_F: the female's d / b release jet as if this x
   // faster for LINE_G_REL_RE_MS in connected speech (her d's release stays under the critical Reynolds number: the
   // frication gain LINE_D_BURST_CS moves nothing; a female voice's d bursts peak 16 dB over the vowels' 2-8 kHz, hers 0).
-  static const float kDRelReCsF = param("LINE_D_REL_RE_CS_F", 2.0321135f), kBRelReCsF = param("LINE_B_REL_RE_CS_F", -1.0f);
+  static const float kDRelReCsF = param("LINE_D_REL_RE_CS_F", 2.1540403f), kBRelReCsF = param("LINE_B_REL_RE_CS_F", -1.0f);
   const bool dbReF = tract_ == Tract::Line && female_ && csSpeech_ && !unreleased && !(next && info(*next).cls == Cls::Fricative) &&
                      ((tok.ph == Ph::D && kDRelReCsF >= 0) || (tok.ph == Ph::B && kBRelReCsF >= 0));
   if (dbReF) rel.lineFricReMul = tok.ph == Ph::D ? kDRelReCsF : kBRelReCsF;
@@ -11080,7 +11080,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   if (vstopBurst && csSpeech_ && kVstopLprCs >= 0) rel.lineFricLpr = kVstopLprCs;
   // ... before l ɹ w j (LINE_VSTOP_BURST_LIQ) or a nasal (LINE_VSTOP_BURST_NAS); < 0: as above (BDG agent 2026-11-11:
   // the reference's g / b release into l ɹ lifts 2-7 kHz by 27-56 dB, puhuja's none: "glad", "bring").
-  static const float kVstopBurstLiq = param("LINE_VSTOP_BURST_LIQ", 1.0264928f), kVstopBurstNas = param("LINE_VSTOP_BURST_NAS", -1.0f);
+  static const float kVstopBurstLiq = param("LINE_VSTOP_BURST_LIQ", 1.0880824f), kVstopBurstNas = param("LINE_VSTOP_BURST_NAS", -1.0f);
   const bool vNextLiq = next && (*next == Ph::L || *next == Ph::RR || *next == Ph::W || *next == Ph::J);
   const bool vNextNas = next && (*next == Ph::M || *next == Ph::N || *next == Ph::NG);
   if (vstopBurst && vNextLiq && kVstopBurstLiq >= 0) rel.lineFricMul = kVstopBurstLiq;
@@ -11101,7 +11101,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // ... and a b d g released into a z (LINE_BDG_Z_REL) LINE_BDG_Z_FRIC (< 0: the z's own gain carries on): at 1 "Bags"
   // gets a 1-3 kHz burst 4-6 dB under the frame total at -14 dB re the peak (the reference's: -4 dB at -13.5).
   // Lab knobs that did not help (round O, kept off): LINE_BDG_PRE_*, _FIN_FRIC, _VV_FRIC, _FIN_AG, _CL_AG, _REL_SCALE.
-  static const float kBdgZFric = param("LINE_BDG_Z_FRIC", 0.50404346f);
+  static const float kBdgZFric = param("LINE_BDG_Z_FRIC", 0.5342861f);
   if (bdgZRel && kBdgZFric >= 0) rel.lineFricMul = kBdgZFric;
   // ... and a final one's release breath (LINE_BDG_FIN_AG: the glottis opens to this at the release, cm^2, over 5 ms;
   // LINE_BDG_FIN_ASP: its glottal noise x this for LINE_FINAL_ASP_MS): the reference's final b ("Web") is a breathy noise
@@ -11154,7 +11154,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const float kRelFricNf = vlK && kVlKRelFric >= 0 ? kVlKRelFric : kvInit && kKvRelFric >= 0 ? kKvRelFric : tok.wordStart && kKInitRelFric >= 0 ? kKInitRelFric : kLineKRelFric;
   // (POST-L-STOP agent22 round T, lab; 1: as before) the release hiss of a t / k after a coda liquid (pl2Ctx) x
   // LINE_PL2_REL_FRIC_T / _K (the t after ɹ: burst -15.7 dB re the word peak, a male reference voice -20; the k -25, the reference -21).
-  static const float kPl2RelFricT = param("LINE_PL2_REL_FRIC_T", 0.9869802f), kPl2RelFricK = param("LINE_PL2_REL_FRIC_K", 1.0f);
+  static const float kPl2RelFricT = param("LINE_PL2_REL_FRIC_T", 0.9311134f), kPl2RelFricK = param("LINE_PL2_REL_FRIC_K", 1.0f);
   const float pl2RelMul = !pl2Ctx ? 1.0f : tok.ph == Ph::T ? kPl2RelFricT : tok.ph == Ph::K ? kPl2RelFricK : 1.0f;
   const float relFric = pl2RelMul * (tok.ph == Ph::K ? ((!next || nextIsPause) && kLineKFinalRelFric >= 0 ? kLineKFinalRelFric : kRelFricNf)
                         : tok.ph == Ph::P ? (plInit && kPlRelFric >= 0 ? kPlRelFric : pvInit && kPvRelFric >= 0 ? kPvRelFric : kLinePRelFric) : tok.ph == Ph::T ? ((!next || nextIsPause) && kLineTFinalRelFric >= 0 ? kLineTFinalRelFric : tvInit && kTvRelFric >= 0 ? kTvRelFric : kLineTRelFric) : 1.0f);
@@ -11390,7 +11390,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // the final t released straight from the closure, its noise peaking at 2.3-3.7 kHz with 4.5-7 kHz 10-31 dB under it
   // (a k's or p's spectrum: "Not" -> knob, "Hot" -> hop, "Knots" -> knox); the reference's peaks at 5.0-5.4 kHz.
   static const float kTFinalSlitMs = param("LINE_T_FINAL_SLIT_MS", 45.0058f), kTFinalSlitA = param("LINE_T_FINAL_SLIT_A", -1.0f),
-                     kTFinalJetD = param("LINE_T_FINAL_JET_D", 0.04984312f), kTFinalSlitX = param("LINE_T_FINAL_SLIT_X", -1.0f),
+                     kTFinalJetD = param("LINE_T_FINAL_JET_D", 0.052833708f), kTFinalSlitX = param("LINE_T_FINAL_SLIT_X", -1.0f),
                      kTSlitSMs = param("LINE_T_SLIT_S_MS", 0.0f);
   const bool tFinalSlit = tract_ == Tract::Line && kTFinalSlitMs > 0 && tok.ph == Ph::T && !unreleased && nextIsPause;
   const bool tSlitS = tract_ == Tract::Line && kTSlitSMs > 0 && tok.ph == Ph::T && !unreleased && next && *next == Ph::S;
@@ -11435,7 +11435,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // (STOP agent31 round AC, lab; < 0: LINE_T_BURST_A) LINE_T_BURST_A_CS: the t's slit area in connected speech (word 2+)
     static const float kTBurstACs = param("LINE_T_BURST_A_CS", 0.061278863f);
     // (LINE_T_BURST_A_CS_F, < 0: LINE_T_BURST_A_CS) the female's
-    static const float kTBurstACsF = param("LINE_T_BURST_A_CS_F", 0.035976032f);
+    static const float kTBurstACsF = param("LINE_T_BURST_A_CS_F", 0.033939653f);
     const float tBurstACs = female_ && kTBurstACsF >= 0 ? kTBurstACsF : kTBurstACs;
     slit.ac = tFinalSlit && kTFinalSlitA >= 0 ? kTFinalSlitA : csSpeech_ && tBurstACs >= 0 ? tBurstACs : kLineTBurstA;
     // (BLEND agent28 round Z, lab; < 0: 3 ms) the voiceless stops' burst slit opens over LINE_PTK_SLIT_AC_MS (t: x
@@ -11772,7 +11772,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   }
   // (INITIAL-D agent18 round P, lab; 0: off) the same alveolar pinch after a word-initial d before a vowel: weight
   // LINE_DI_PINCH_W, length LINE_DI_PINCH_MS, hump area LINE_DI_PINCH_AC (cm^2), place LINE_DI_PINCH_X (< 0: the d's).
-  static const float kDiPinchW = param("LINE_DI_PINCH_W", 0.5047025f), kDiPinchMs = param("LINE_DI_PINCH_MS", 25.0f),
+  static const float kDiPinchW = param("LINE_DI_PINCH_W", 0.47613447f), kDiPinchMs = param("LINE_DI_PINCH_MS", 25.0f),
                      kDiPinchAc = param("LINE_DI_PINCH_AC", 0.74276481f), kDiPinchX = param("LINE_DI_PINCH_X", -1.0f);
   // (TD-MED agent27 round Y, lab; 0: off) ... and after a d between a vowel and an unstressed vowel: LINE_DM_PINCH_W
   // (the length, area and place as LINE_DI_PINCH_*).
@@ -12719,7 +12719,7 @@ float Synth::tick() {
       static const float kBreath = param("GAP_BREATH", 0.0f), kBrS = param("GAP_BREATH_S", -10.0f), kBrP = param("GAP_BREATH_P", 5.0f), kBrE = param("GAP_BREATH_E", 30.0f);
       static const float kOutDb = param("GAP_OUT_DB", 0.0f), kOutS = param("GAP_OUT_S", 0.0f), kOutP = param("GAP_OUT_P", 12.0f), kOutE = param("GAP_OUT_E", 30.0f);
       static const float kPsDb = param("GAP_PS_DB", -4.0037136f), kPsS = param("GAP_PS_S", -37.346818f), kPsP = param("GAP_PS_P", 0.0f), kPsE = param("GAP_PS_E", 10.30661f);
-      static const float kFx = param("GAP_F_X", 0.9717083f), kFemX = param("GAP_FEMALE_X", 1.02f);
+      static const float kFx = param("GAP_F_X", 0.9717083f), kFemX = param("GAP_FEMALE_X", 0.9622642f);
       static const float kEnd = std::max({kFricE, kAspE, kBrE, kOutE, kPsE, param("GAP_RE_E", 40.328406f)});
       const float rel = static_cast<float>((t_ - gapAt_) * 1000.0 / fs_);
       if (rel > kEnd) gapT0_ = -1;

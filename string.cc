@@ -34,7 +34,7 @@ const float kTaper = param("STRING_TAPER", 0.5098174f) /* cost 1814 run1-phon_er
 // Natural frequency (Hz) of the fold's lowest mode at tension 1: the wall
 // spring and the string's first mode together. The driver's pitch controller
 // takes up the rest, as for the other fold models.
-const float kNaturalF0 = param("STRING_F0", 103.62745f) /* cost 1058 sens1-combo-phase1-err */;
+const float kNaturalF0 = param("STRING_F0", 109.845095f) /* cost 1058 sens1-combo-phase1-err */;
 // The wall spring's share of each lane's restoring stiffness at the lowest
 // mode; the string tension carries the rest (1 - share), uniform along the
 // cord as a string's tension is. (First sweep, 2026-10-31: at 0.3 with shear
