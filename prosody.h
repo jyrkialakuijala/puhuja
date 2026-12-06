@@ -1,6 +1,6 @@
-// Kokoro mode (Jyrki 2026-11-06): an external pitch and rhythm profile guiding
+// Reference prosody (Jyrki 2026-11-06): an external pitch and rhythm profile guiding
 // the synthesis, for comparison. The synthesizer sees only ProsodyGuide through
-// Synth::setProsodyGuide(); everything else lives here (ref/opt/prosody/KOKORO_MODE.md).
+// Synth::setProsodyGuide(); everything else lives here (the method: benchmarking.md).
 //
 // A profile is a JSON file (version 1), produced by tools/prosody_from_ref.py
 // (the labels layer) and tools/prosody_extract.py (words, tracks):
@@ -67,7 +67,7 @@ class ProsodyGuide {
   // base) and level (dB re its voiced median) at a render time; false where
   // the reference is unvoiced or the time is outside any registered word.
   bool f0At(double renderT, float* st);
-  // perWord: the word's level (the words layer; Kokoro's reduction is per word and smooth), else the 5 ms track.
+  // perWord: the word's level (the words layer; the reference's reduction is per word and smooth), else the 5 ms track.
   bool levelAt(double renderT, float* db, bool perWord);
   // The reference's gap after an input word (ms; false: no reference word), and before its first word.
   bool pauseAfterMs(int inputWord, float* ms) const;

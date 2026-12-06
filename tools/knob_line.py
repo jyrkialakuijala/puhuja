@@ -7,7 +7,7 @@ Jyrki 2026-11-16: "one strategy could be to go first linearly towards the gradie
 dimensions and going in that direction as long as optimum improves, and again reducing 50 % of the dimensions in
 future steps".
 
-Gradient g_k (Whisper word errors per seed, both voices summed, per +10 % of knob k) from <out>.screen.tsv:
+Gradient g_k (recognition word errors per seed, both voices summed, per +10 % of knob k) from <out>.screen.tsv:
 the gain on the better side of x0.9 / x1.1 per seed and 10 % step (0 if both
 sides are worse: the knob is at its optimum); for knobs in <out>.confirm.tsv the 8-seed least-squares slope over its steps
 replaces it. Left out: knobs whose screen renders were byte-identical to the base in both directions (dead), and
@@ -146,7 +146,7 @@ def main():
     else:
         g = {k: v for k, v in gradient(gsrc, S, lam, not (a.no_female_bass or a.no_bass), not a.no_bass).items() if k in P}
     if not a.with_timing:
-        # Timing knobs stay out: slower speech pleases Whisper (run1: half the male gain; run5: kVowelLength50 alone
+        # Timing knobs stay out: slower speech pleases the recognizer (run1: half the male gain; run5: kVowelLength50 alone
         # +4.7 % length), and one of them in the gradient would trip the 1 % length check at every step. The
         # vocal-tract lengths (LINE_V<n>_LEN, LINE_LARYNX_LEN) are timbre, not timing.
         tre = re.compile(r'LEN|DUR|TEMPO|PAUSE|_MS|RATE|SPEED|HOLD|TIMING|Length')
@@ -205,7 +205,7 @@ def main():
         bg = sum(res[(v, s)][2]['bangs'] for v in 'mf' for s in seeds)
         sound_ok = d('m', 'level') > -0.3 and d('f', 'level') > -0.3 and (a.no_bass or d('m', 'bass') < 0.3) and (a.no_bass or a.no_female_bass or d('f', 'bass') < 0.3) \
             and pk < 1.3 and bg < 1.5 * bbg + 5
-        # the duration cheat (run5 2026-11-18: kVowelLength50 read the text 4.7 % slower and won the male's Whisper gain)
+        # the duration cheat (run5 2026-11-18: kVowelLength50 read the text 4.7 % slower and won the male's recognition gain)
         slow = np.mean([res[(v, s)][2]['n'] / R.base[(v, s)][2]['n'] for v in 'mf' for s in seeds])
         if slow > 1.01:
             print('  length x%.3f: rejected' % slow, flush=True)
@@ -213,7 +213,7 @@ def main():
         better = obj(m, fe, sim['m'], sim['f']) < obj(best['m'], best['f'], best['sm'], best['sf']) and m < best['m'] + 20 \
             and fe < best['f'] + 20 and sound_ok
         if S is not None:
-            # both objectives: Whisper not worse than the base by more than its noise (8 seeds x 2 voices, sd ~14),
+            # both objectives: recognition not worse than the base by more than its noise (8 seeds x 2 voices, sd ~14),
             # similarity not worse than the base in either voice (seed sd ~0.08)
             better = better and m + fe <= bm + bf + 10 and sim['m'] <= bsim['m'] + 0.1 and sim['f'] <= bsim['f'] + 0.1
         verdict = 'better' if better else ('sound' if not sound_ok else 'worse')

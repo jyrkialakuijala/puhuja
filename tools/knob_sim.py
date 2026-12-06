@@ -1,18 +1,18 @@
-"""Similarity of puhuja's Kennedy reading to 11labs (gold) and Kokoro, word by word, for the knob searches.
+"""Similarity of puhuja's Kennedy reading to reference readings, word by word, for the knob searches
+(the references, weights and their use: benchmarking.md).
 
   tools/venv/bin/python -I tools/knob_sim.py eval   --bin BIN [--params FILE] [--seeds 0]       -> one JSON line
   tools/venv/bin/python -I tools/knob_sim.py screen --bin BIN --screen run6.screen.tsv --out ref/opt/ksearch/run7
                                                     [--procs 8] [--shard k/n]
 
-Jyrki 2026-11-18: "run search on parameters to improve whisper scores and general behaviour, similarity of kennedy to
-11labs and kokoro". Whisper is judged by knob_search.py / knob_line.py (stt/venv); Zimtohrli lives in tools/venv, so
-this is a separate process that knob_line.py --sim calls per point.
+Recognition is judged by knob_search.py / knob_line.py (stt/venv); Zimtohrli lives in tools/venv, so this is a
+separate process that knob_line.py --sim calls per point.
 
 Per voice, every word of kennedy.txt is cut from puhuja's render (puhuja -words) and from the references (their
 .words.tsv, matched by spelling), each cut level-normalized to -20 dB and padded to 200 ms (zimt_words.cut), and
     d_word = 0.6 * mean(distance to the 11labs readings of that sex)          gold: 11labs1 + 11labs3 (m), 11labs2 (f)
            + 0.4 * weighted best-3 of the distances to six Kokoro voices      (zimt_words.weighted)
-The score is 1000 * mean d_word (lower = closer). 11labs gets the larger weight ([[elevenlabs-gold]]). Zimtohrli
+The score is 1000 * mean d_word (lower = closer). Zimtohrli
 aligns in time, so stretching can buy similarity: the searches keep their 1 % length check.
 
 screen: for every candidate of a knob_search screen whose renders were not byte-identical to its base (the dead ones

@@ -33,7 +33,7 @@ const float kFoldRestOpen = param("kFoldRestOpen", 5.1333594f);  // (1.5 with ST
 // (male 117.8 -> 97.6 Hz, female 168.6 -> 136.3; review voice.md B4,
 // 2026-11-11). The controller below then engaged only in strong vowels
 // (physVib > kPitchLearnVib) and pushed those up to 1.24x, so the melody
-// was partly the folds' (Kokoro mode: 20 % of cycles corrected, per-vowel
+// was partly the folds' (with a reference prosody profile: 20 % of cycles corrected, per-vowel
 // error sd 0.81 st, realised-vs-commanded slope 0.88). With 126 the vowels
 // sit at 1.00 / 0.98 of the command (sd 0.27 st, slope 0.98) and the
 // controller stays at 1. To keep today's average pitch with that, lower
@@ -59,13 +59,13 @@ constexpr float kPressedPitchComp = 0.0f;  // tension eased when pressed shut (o
 constexpr float kMicro2Gain = 3.0f;
 constexpr float kTensionJitter = 0.4f, kRestJitter = 0.12f, kPressureShimmer = 1.6f;
 // Per-cycle gaussian deviations (off: they cost HNR). Knobs since round Z (VQ agent28, 2026-11-15): puhuja's
-// frame-to-frame f0 jitter 0.19 % (m) / 0.27 % (f) against 11labs 0.38 %, Kokoro 0.30-0.57 %.
+// frame-to-frame f0 jitter 0.19 % (m) / 0.27 % (f) against 0.30-0.57 % in the reference readings.
 const float kCycleJitter = param("LARYNX_CYCLE_JITTER", 0.00636f), kCycleShimmer = param("LARYNX_CYCLE_SHIMMER", 0.028042146f);
 // The slow micro-variation x this (1: as before).
 const float kMicroX = param("LARYNX_MICRO_X", 1.0f);
 // Round Z (VQ agent28): a first-order high shelf on the folds' flow as the line tract receives it (dB above
 // LARYNX_SRC_SHELF_HZ; 0: none). A sharper effective closure (the mucosal wave's abrupt cut-off): puhuja's voiced
-// 4-8 kHz is 12-18 dB under 11labs / Kokoro, tilt -12.3 dB/oct vs -9.4; only the voice, not the jets' noise.
+// 4-8 kHz is 12-18 dB under the reference readings, tilt -12.3 dB/oct vs -9.4; only the voice, not the jets' noise.
 const float kSrcShelfDb = param("LARYNX_SRC_SHELF_DB", 7.4614304f), kSrcShelfHz = param("LARYNX_SRC_SHELF_HZ", 1875.0f);
 // ... a second shelf after it (a negative one above the first makes a broad mid lift), and the female voice's own
 // values (_F_; < -900 dB or <= 0 Hz: the male's). Cycle jitter for the female voice: LARYNX_CYCLE_JITTER_F (< 0: the male's).
@@ -74,8 +74,8 @@ const float kSrcShelfFDb = param("LARYNX_SRC_SHELF_F_DB", 0.0f), kSrcShelfFHz = 
 const float kSrcShelf2FDb = param("LARYNX_SRC_SHELF2_F_DB", 0.0f), kSrcShelf2FHz = param("LARYNX_SRC_SHELF2_F_HZ", 0.0f);
 const float kCycleJitterF = param("LARYNX_CYCLE_JITTER_F", 0.0f), kCycleShimmerF = param("LARYNX_CYCLE_SHIMMER_F", 0.0f);
 // Round AA (VQ2 agent29): a peaking filter (RBJ, LARYNX_SRC_DIP_DB at LARYNX_SRC_DIP_HZ, Q LARYNX_SRC_DIP_Q) after the
-// shelves, x shelfScale like them: the 1875 Hz shelf lifts 3-4 kHz 6-8 dB over both 11labs and Kokoro onyx (they dip
-// there). 0 dB: none. _F_DB: the female's (< -900: the male's).
+// shelves, x shelfScale like them: the 1875 Hz shelf lifts 3-4 kHz 6-8 dB over the reference
+// readings (they dip there). 0 dB: none. _F_DB: the female's (< -900: the male's).
 const float kSrcDipDb = param("LARYNX_SRC_DIP_DB", 0.0f), kSrcDipHz = param("LARYNX_SRC_DIP_HZ", 3600.0f);
 const float kSrcDipQ = param("LARYNX_SRC_DIP_Q", 1.0f), kSrcDipFDb = param("LARYNX_SRC_DIP_F_DB", -999.0f);
 // Round AE (VQCS agent33, lab; 0: off): connected-speech source quality, x LarynxControl::cs (0 in single words, see

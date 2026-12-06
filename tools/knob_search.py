@@ -1,4 +1,5 @@
-"""One knob at a time, +-10 % / +-5 %, judged by Whisper on the Kennedy reading and by sound checks.
+"""One knob at a time, +-10 % / +-5 %, judged by speech recognition on the Kennedy reading and by sound checks
+(the tests: benchmarking.md).
 
   stt/venv/bin/python -I tools/knob_search.py screen [--out ref/opt/ksearch/run1] [--bin BIN] [--seeds 0,11]
   stt/venv/bin/python -I tools/knob_search.py base   [--out ...] --seeds 21,22,...   (noise of the base)
@@ -11,11 +12,11 @@ and looking at whisper and other scores".
 The knob pool is every knob the Kennedy text reads (PUHUJA_PARAM_LOG, params.h) whose default is not 0, -1 or a
 sentinel (|v| >= 900). A candidate is one knob times 0.9 / 1.1 (screen) or 0.9 / 0.95 / 1.05 / 1.1 (confirm). Each
 candidate renders kennedy.txt in both voices with PUHUJA_SEED per seed, cuts it into its sentences (puhuja -words),
-and Whisper (medium.en, one model kept loaded) transcribes each sentence; the score is word errors per voice, the
+and the recognizer (one model kept loaded) transcribes each sentence; the score is word errors per voice, the
 same as the round agents' clip test (kwt/clips.py). A render that is byte-identical to the base's for that voice
 and seed gets the base's errors without transcribing (a dead knob costs only its renders).
 
-Sound checks on the whole render, against the base with the same seed (the 2026-11-15 regression, VQCS: Whisper
+Sound checks on the whole render, against the base with the same seed (the 2026-11-15 regression, VQCS: recognition
 got better while the sound got worse - 'strange bass sounds', 'an AM radio that is not tuned right'):
 level (active-frame RMS, dB), peak, bangs (5 ms frames 15 dB over their 105 ms median and over -30 dB), bass
 (20-110 Hz energy relative to all, dB). Rows go to <out>.tsv; restarts skip finished candidates.

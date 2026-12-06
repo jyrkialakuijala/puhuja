@@ -195,7 +195,7 @@ bool ProsodyProfile::load(const std::string& path, std::string* err) {
       words.push_back(w);
     }
   }
-  // Punctuation-only tokens (Kokoro's timestamps carry "." and "," as words of their own): their span and gap go to
+  // Punctuation-only tokens (the reference's timestamps carry "." and "," as words of their own): their span and gap go to
   // the word before them, so a sentence's end keeps its pause.
   {
     std::vector<Word> kept;

@@ -1,14 +1,14 @@
 # The knob search: finding better defaults one knob at a time
 
-How puhuja's ~3900 knobs are searched with Whisper as the judge, what went wrong the first time, and how to run it.
+How puhuja's ~3900 knobs are searched with a speech recognizer as the judge (the tests: benchmarking.md), what went wrong the first time, and how to run it.
 Written 2026-11-17 after search run1 and its repair. The step-by-step record (every run, number and decision) is
 ref/opt/ksearch/LOG.md; the owner's words are in INPUT.md.
 
 ## Why
 
 On 2026-11-15 sixteen autonomous "aesthetic" deploys made the voice worse ("strange bass sounds", "like an AM radio
-that is not tuned right"); one of them (VQCS: breath and shimmer in connected speech) was the culprit, and Whisper had
-*improved* on it. On 2026-11-16 Jyrki asked for a different approach: "a search on trying to find better parameters
+that is not tuned right"); one of them (VQCS: breath and shimmer in connected speech) was the culprit, and the recognition
+score had *improved* on it. On 2026-11-16 Jyrki asked for a different approach: "a search on trying to find better parameters
 by +- 10 % or +- 5 % search on values and looking at whisper and other scores", then for combining the findings by
 "go[ing] first linearly towards the gradient then dropping 75 % of the dimensions and going in that direction as
 long as optimum improves, and again reducing 50 % of the dimensions in future steps".
@@ -33,8 +33,8 @@ command line (`paramVoiceFemale()`), because many knobs are read at static initi
 
 For each voice and each seed (`PUHUJA_SEED`):
 
-1. **Kennedy Whisper:** kennedy.txt rendered with `-words`, cut into its 41 sentences, each sentence heard by
-   Whisper medium.en (one model kept loaded), word errors summed. One seed: male ~58, female ~52 errors, sd ~3.5.
+1. **Kennedy recognition:** kennedy.txt rendered with `-words`, cut into its 41 sentences, each sentence heard by
+   the recognizer (one model kept loaded), word errors summed. One seed: male ~58, female ~52 errors, sd ~3.5.
 2. **Guard words** (`--words ref/survey/guard-ksB.txt`, since 2026-11-17): the 466 dictionary words the first search
    lost, rendered one per line as the gate does and heard in one batched pass; their wrong words are added to the
    voice's errors and kept apart in `m_werr` / `f_werr`. Jyrki: "make a list of those 723 words that got worse ...
@@ -42,7 +42,7 @@ For each voice and each seed (`PUHUJA_SEED`):
 3. **Sound checks** against the base on the same seed: level (active-frame RMS), peak, bangs (5 ms frames 15 dB over
    their 105 ms median), bass (20-110 Hz share). Level and bass are steady to +-0.02 dB across seeds, so they flag
    any change of the voice itself; peaks and bangs move with the seed and only flag large changes. These exist
-   because the VQCS regression improved Whisper while the sound got worse.
+   because the VQCS regression improved the recognition score while the sound got worse.
 
 A render byte-identical to the base's costs no transcription (its knob is dead in that text).
 
@@ -106,18 +106,18 @@ switches for the female only (`NAME@f` in tuned_defaults.h, deployed181).
 
 **Other lessons:**
 
-- Speaking slower pleases Whisper (the duration cheat): keep timing knobs apart and measure the reading's length.
+- Speaking slower pleases the recognizer (the duration cheat): keep timing knobs apart and measure the reading's length.
 - Knob names lie: a "timing" regex (LEN, _MS, ...) also caught vocal-tract lengths (LINE_V4_LEN, LINE_LARYNX_LEN).
   With those at the full step the female's Kennedy errors rose 892 -> 939 (variant B2).
 - PITCH_NATURAL_F0 transposes the voice (the pitch controller never learns): B moved it 126 -> 118 (~1 st up). The
   male's Kennedy likes it; restoring the female's cost the gate 48 words. Pitch level stays the owner's call.
 - The standard Kennedy seeds favoured the old base by luck (placebo re-scores ~1000 vs the base's 957); compare
   with re-scores of a change too small to hear, not with the base's one draw.
-- 11labs `.words.tsv` timestamps are 0.1-0.3 s off per word; word spans for prosody come from `.align.tsv`.
+- The reference readings' `.words.tsv` timestamps are 0.1-0.3 s off per word; word spans for prosody come from `.align.tsv`.
 
 ## Where it stands (2026-11-17, deployed182 = ef4805c)
 
-| | dictionary gate | Kennedy Whisper, 16 fresh seeds (m / f) |
+| | dictionary gate | Kennedy recognition errors, 16 fresh seeds (m / f) |
 |---|---|---|
 | before the search (deployed175/176) | 47424 | 971 / 892 |
 | variant B (deployed177) | 46701 | 767 / 814 |

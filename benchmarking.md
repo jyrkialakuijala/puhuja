@@ -1,0 +1,108 @@
+# Benchmarking puhuja
+
+The owner, 2026-12-06: "we only use 11labs as a very mild reference through 4 samples of kennedy.txt being read
+through them -- 11labs demo and kokoro should only be discussed in 'benchmarking.md' where the approach to compare is
+outlined" and "kokoro and 11labs references should not be scattered all over the place, the same for whisper".
+
+So this file is the one place that names the comparison tools and reference voices. Elsewhere, comments say "the
+reference readings", "the word test" or "the dictionary test". Values there were set by the owner's ear, by physics,
+or by fitting to reference readings, and the comments explain them in those terms.
+
+## 1. Intelligibility: Whisper word tests
+
+A speech recognizer listens to puhuja's renders: faster-whisper `medium.en` on the GPU (stt/venv, `--device`,
+about 0.06 s per clip; runs share the GPU through `GPU_SLOTS=4 tools/gpu_slot.sh`). The recognizer gets no prompt
+and no context. A word counts as right when the transcript is that word or a homophone (the same
+`puhuja -g2p` pronunciation).
+
+- **Dictionary test** (`tools/dict_rank.py`): ref/survey/words15k.txt, 14646 words in frequency order. Each word
+  is rendered as its own line, `Word.`, in both voices. The list is shuffled with a seed (randomized order), and the
+  words are concatenated into patches of 17 and 23 words, with 0.35 s of silence between words. Each patch is one
+  clip. So every word is judged twice per voice (4 draws in all), and a total counts the words heard right.
+- **Word-pairs test**: ref/survey/pairsA.txt, 5857 two-word items, judged the same way in patches of 9 and 12
+  items. A pair counts only when both of its words are heard right. The pairs test joins (coarticulation across a
+  word boundary) that isolated words do not.
+- **Randomized order**: the same audio in a different order or patch gets a different verdict for 7-8 % of words.
+  This is why every word is judged in two patch sizes and why checks are repeated with a new, unseeded word order.
+- **Responsive words and pairs**: the items whose result follows the settings, chosen from past runs
+  (ref/opt/gate/wordstats-dict-flips.tsv: 0.05 < mean right < 0.95, flip rate under 0.10 overall and under 0.30 over
+  the last 40 runs). Words that are always right, never right, or flip at random add only noise. The knob searches
+  score the 2490 responsive dictionary words and 724 responsive pairs.
+- **Noise**: a single full run (dictionary + pairs) is noisy by about +-90 words; the average of two runs in
+  different word orders by about +-65. About a quarter of the dictionary test's "errors" are homophones or spelling
+  variants. A paired comparison of two binaries (`tools/gate_paired.py`, won / lost words) has sd = sqrt(won + lost).
+- **Context errors** (`tools/context_errors.py`, tables in ref/whisper/ctx/): dictionary errors per 17-bit phoneme
+  context. Excess errors (errors minus n x the reference voices' error rate on the same words) rank which phoneme
+  and context to work on next.
+- **Older tests**, kept for reference:
+  - The phoneme survey (`tools/whisper_phonemes.py`): isolated words from both voices and from four reference
+    voices. Target and heard pronunciations are aligned by edit distance, which gives per-phoneme error rates and
+    confusions. Excess = puhuja's error rate minus the references' (even the references get short isolated words
+    wrong often).
+  - The Kennedy sentence test (`tools/knob_search.py`): kennedy.txt cut into its 41 sentences, word errors per
+    voice (one seed: male about 58, female about 52, sd about 3.5), plus guard words (ref/survey/guard-ksB.txt).
+  - The round-trip WER of the Kennedy reading (`tools/roundtrip.py`).
+
+Pitfalls: slower speech pleases the recognizer (the duration cheat), so searches reject a candidate that changes
+the reading's length by more than 1 % and keep timing knobs apart. Integer and threshold knobs flip a switch under a
+small step and are left out of the search pool. The recognizer can improve while the sound gets worse (the
+2026-11-15 regression): the owner's ear decides, and the word tests are a guard.
+
+## 2. Similarity: Zimtohrli distance of the Kennedy reading
+
+`tools/knob_sim.py` (with `tools/zimt_words.py`) measures how close puhuja's reading of kennedy.txt is to
+reference readings of the same text, word by word:
+
+- Every word of kennedy.txt is cut from puhuja's render (`-words` spans) and from each reference (its .words.tsv,
+  words matched by spelling). Each cut has 10 ms of context and is level-normalised to -20 dB. It is padded with
+  silence to at least 200 ms, because Zimtohrli corrupts memory on signals under about 75 ms. Zimtohrli (48 kHz) is
+  the distance, and it aligns in time.
+- Per word and voice:
+  `d_word = W_GOLD x mean(distance to the 11labs readings of that sex) + (1 - W_GOLD) x weighted best-3 of the
+  distances to six Kokoro voices`, with W_GOLD = 0.6. The best-3 takes the three smallest distances with linear
+  weights 1 .. 0.01. A word counts only when both sides have it.
+- 11labs (GOLD): male ref/kennedy/11labs1.wav and 11labs3.wav, female 11labs2.wav.
+- Kokoro (KOKO): male am_adam, am_onyx, am_michael, am_eric, am_liam, bm_george; female af_heart, af_bella,
+  af_nicole, af_sarah, af_aoede, bf_emma (ref/kokoro/kennedy-<voice>.wav with .words.tsv).
+- Score = 1000 x mean d_word per voice, lower is closer. The search uses the male + female sum.
+
+Zimtohrli measures closeness to the references' typical sound, not intelligibility: it once got worse while the word
+test improved, and it can reward wobble. So it is a small term in the search score, not a target.
+
+## 3. The reference readings
+
+- **11labs**: the owner's "4 samples of kennedy.txt". Three full readings, ref/kennedy/11labs1.wav (174 s),
+  11labs2.wav (185 s) and 11labs3.wav (184 s), plus ref/kennedy/ryan-ai.wav (42 s, the 11labs demo, the first
+  sentences of kennedy.txt). They are a very mild reference. Only 11labs1-3 enter knob_sim.py's score. Their
+  phoneme alignments (`.align.tsv`) give word and phone spans; their `.words.tsv` timestamps are 0.1-0.3 s off per
+  word.
+- **Google**: ref/kennedy/goog.wav (186 s), a separate full reading, used in early level and spectrum comparisons.
+- **Kokoro**: 28 voices reading kennedy.txt (ref/kokoro/kennedy-<voice>.wav), and Kokoro renders of the survey word
+  lists (ref/survey/w1k, w15k; new words with `tools/kokoro_voices.py`). These are the coverage reference, because
+  Kokoro reads every dictionary word. Other uses:
+  - per-phoneme formants against ten voices (`tools/formant_db.py`);
+  - word and phone lengths by DTW against five or ten voices per sex (words1k / k1k);
+  - nonsense VCVs (aXa, iXi, uXu) for a context-free view;
+  - the reference error rates of the phoneme survey and the context tables;
+  - word and syllable distances (`zimt_words.py --syllables`) and the simplex word optimizer (`tools/word_opt.py`).
+- **Reference prosody profile** (`-prosody FILE`, prosody.h / prosody.cc, `-prosody-mode` for its layers rhythm,
+  pitch and level): a JSON profile made from a reference reading (`tools/prosody_from_ref.py` for the labels layer,
+  `tools/prosody_extract.py` for words and 5 ms tracks). It imposes that reading's phone lengths, pauses, pitch and
+  level on puhuja's tokens. It is a comparison tool, for questions like "is it the voice or the tune?", and not
+  the normal path. `tools/ref_align.py` lays puhuja's labels onto a reference by MFCC DTW, the weakest step of the
+  chain.
+
+All of these references are synthesizers too: the spread between voices is the tolerance, not any single voice.
+
+## 4. How the knob searches use them
+
+The forced-choice knob search (tools/knob_force.py) visits one knob at a time and renders both x STEP and / STEP
+(1.02 in pass 1, 1.06 in pass 2) on the same new seed (PUHUJA_SEED restarts at every word, so an untouched word is
+bit-identical on both sides). It then scores
+
+    score = responsive dictionary words right + responsive pairs right - 100 x (m + f Kennedy Zimtohrli distance)
+
+The pairs entered the score at knob 153 of pass 2. The current value is measured too: if both sides score 75 or more
+under it, the knob stays, and otherwise the better side becomes the value. A side whose Kennedy length is more than
+1 % off loses. A leash keeps each knob within +-15 % of its start. Every 100 knobs the position is checked against
+the start on the full dictionary and pairs, two runs, each in a new word order.

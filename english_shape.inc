@@ -3,8 +3,8 @@
 static const float kEnglishTempo = 0.884f;
 // Per phoneme (Ph order): symbol, F1 F2 F3 targets (0 = shared table),
 // duration and level multipliers for the English reader.
-// Hand-set (2026-10-30, a conservative step toward Kokoro am_onyx and the
-// ElevenLabs readings; tools/tune_english.py keeps them via FIXED_*):
+// Hand-set (2026-10-30, a conservative step toward the reference
+// readings; tools/tune_english.py keeps them via FIXED_*):
 // lengths a e o ɛ 0.85; F1 of a æ ɑ ɛ ʊ ɔ ɜ ɪ ə a quarter of the way down
 // to the readings'; levels s ð h m n ŋ j ʤ up 2-3 dB.
 static const struct {

@@ -7,7 +7,7 @@ searches) and add another 5 % of random directions, and optimize those with line
 
 Eligible: knobs in the pool of BIN (knob_search.pool: no integer / threshold / per-voice knobs), not timing knobs (the
 knob_line.py regex), not byte-identical to the base both ways in every screen that has them (dead).
-Score of a knob in one screen: the better side of x0.9 / x1.1 of (m + f Whisper errors per seed) + lam * (m + f
+Score of a knob in one screen: the better side of x0.9 / x1.1 of (m + f recognition errors per seed) + lam * (m + f
 similarity change) where that screen has a similarity row, 0 if both sides are worse; a knob's score is the mean over
 the screens that have it (a knob seen in one screen only keeps that one, noisier, value). The top share by score (most
 negative first) and a random share of the rest go to <out>.only, each with 0.9 and 1.1.
