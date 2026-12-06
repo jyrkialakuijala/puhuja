@@ -418,6 +418,20 @@ class VocalTractLine {
   float uBr_ = 0, brG_ = 0, brOri_ = 0;
   void nasalAreas(float portA, float cavA, float nostA, float endX, float endA, bool glide);
   void nasalSinuses(float vx1, float vx2, float qx, bool init);
+  // LINE_NTREE (owner 2026-12-06: "the nose could have a chain of resonators with various Q and frequency, at least 4th
+  // order, probably better if it would be a binary tree of resonators where the Q would always double ..." and "let's
+  // try different noses"): a binary tree of Helmholtz resonators, LINE_NTREE levels (0: none; 4 by default), hung off each nasal passage
+  // at LINE_NTREE_AT cm. Node i (breadth first: its children 2i+1, 2i+2) has a neck from its parent's volume (the
+  // root's: the line's section) into its own volume. The leaves spread over LINE_NTREE_OCT octaves around
+  // LINE_NTREE_F; every node sits at the middle of its leaves' range (log frequency). Level l: Q = LINE_NTREE_Q x
+  // LINE_NTREE_QR^l, volume = LINE_NTREE_V x LINE_NTREE_VR^l. Each node's own resonance (its neck and volume alone)
+  // is its frequency; coupled, the tree's poles and zeros move from them. Last, so the members before keep their place.
+  struct NTree { int n = 0, k = -1; TransmissionLine* line = nullptr; std::vector<float> u, p, dtOverM, invDen, cInv; };
+  NTree ntree_[2];  // one per passage (split), else ntree_[0] alone
+  int nTree_ = 0;
+  void ntreeInit();
+  void ntreeFlows();
+  void ntreePressures();
 };
 
 }  // namespace puhuja

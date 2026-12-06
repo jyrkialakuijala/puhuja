@@ -455,6 +455,7 @@ void VocalTractLine::init(float fs, float nasalScale) {
   // sphenoid ones near 1-1.5 kHz; without them the line's n carried 1-2 kHz
   // only 17 dB under its low band, the readers' 27-45, and "known" was "whole").
   nasalSinuses(1.0f, 1.0f, 1.0f, true);
+  ntreeInit();
   velumK_ = static_cast<int>(0.55f * oral_.sections());
 #if defined(__SSE__)
   _mm_setcsr(_mm_getcsr() | 0x8040);  // flush denormals to zero: silence decays into them and the loops crawl
@@ -1118,16 +1119,20 @@ float VocalTractLine::substep(float u0) {
   if (nasSplit_) {  // (LINE_NASAL_SPLIT) the junction's flow from the pressures before the substep, as the velum's
     uBr_ = (uBr_ + brG_ * (nasal_.pressureAt(nasKb_) - nasR_.pressureAt(0))) / (1.0f + brOri_ * std::fabs(uBr_));
     nasal_.sinusFlows();
+    if (nTree_) ntreeFlows();
     nasal_.substep(uNasal_);
     nasal_.sink(nasKb_, uBr_);
     nasal_.sinusPressures();
     nasR_.sinusFlows();
     nasR_.substep(uBr_);
     nasR_.sinusPressures();
+    if (nTree_) ntreePressures();
   } else {
     nasal_.sinusFlows();
+    if (nTree_) ntreeFlows();
     nasal_.substep(uNasal_);
     nasal_.sinusPressures();
+    if (nTree_) ntreePressures();
   }
   pSub_ = sub_.substepSubglottal(lungPressure_, u0);
   // The microphone: the radiated pressure is the derivative of the total
@@ -1246,6 +1251,75 @@ void VocalTractLine::nasalSinuses(float vx1, float vx2, float qx, bool init) {
     }
   }
   if (v2 > 0) put(nasal_, iL, 7.0f, vx2 * v2, a2, l2);
+}
+
+// (LINE_NTREE, line.h) The trees' necks and volumes, as the sinuses' (TransmissionLine::addSinus): neck inertance
+// m = rho l / a, volume stiffness rho c^2 / V; with the neck's area from the node's frequency (w^2 = c^2 a / (V l)),
+// m = rho c^2 / (w^2 V): the neck's length drops out. The resistance from its Q. LINE_NTREE_JIT: each node's frequency
+// moved by up to this many octaves (rng.h, a fixed seed per side: the same nose every run, the two sides unlike), the
+// regular grid made uneven. Split (LINE_NASAL_SPLIT): a tree on each passage, at the same place; else one.
+void VocalTractLine::ntreeInit() {
+  // The owner's pick by ear (2026-12-06, "let's go for new2"): per side 4 levels, 8 small cells (the ethmoid labyrinth
+  // and the frontal recess, draining into the middle meatus at 7 cm): the root 2 cm^3, x0.6 a level (the cells about
+  // 0.4 cm^3, 11 cm^3 a side), 1400 Hz +- 0.75 octave (cells with 1-3 mm openings), +-0.15 octave uneven, Q 2 at the
+  // root, doubling a level (the owner's "the Q would always double"; 16 in the cells).
+  static const int kLevels = std::min(7, static_cast<int>(param("LINE_NTREE", 4.0f) + 0.5f));
+  static const float kF = param("LINE_NTREE_F", 1400.0f), kOct = param("LINE_NTREE_OCT", 1.5f);
+  static const float kQ = param("LINE_NTREE_Q", 2.0f), kQr = param("LINE_NTREE_QR", 2.0f);
+  static const float kV = param("LINE_NTREE_V", 2.0f), kVr = param("LINE_NTREE_VR", 0.6f);
+  static const float kAt = param("LINE_NTREE_AT", 7.0f), kJit = param("LINE_NTREE_JIT", 0.15f);
+  nTree_ = 0;
+  const int n = kLevels > 0 ? (1 << kLevels) - 1 : 0;
+  if (!n) return;
+  nTree_ = nasSplit_ ? 2 : 1;
+  const float rho = TransmissionLine::kRho, c = TransmissionLine::kC;
+  for (int side = 0; side < nTree_; ++side) {
+    NTree& t = ntree_[side];
+    t.n = n;
+    t.line = side ? &nasR_ : &nasal_;
+    t.u.assign(n, 0.0f); t.p.assign(n, 0.0f); t.dtOverM.resize(n); t.invDen.resize(n); t.cInv.resize(n);
+    const float k = side ? (kAt * nasalScale_ - (nasKb_ + 1) * nasal_.dx()) * nasal_.invDx() : kAt * nasalScale_ * nasal_.invDx();
+    t.k = std::max(0, std::min(t.line->sections() - 1, static_cast<int>(k)));
+    Rng rng(0x6e74726565ull + side);
+    for (int i = 0; i < n; ++i) {
+      int l = 0;
+      while ((2 << l) <= i + 1) ++l;
+      const int j = i + 1 - (1 << l);
+      const float x = (j + 0.5f) / static_cast<float>(1 << l) - 0.5f;
+      const float f = kF / nasalScale_ * std::exp2(kOct * x + kJit * rng.uniform());
+      const float w = 2.0f * kPiL * f, v = kV * std::pow(kVr, static_cast<float>(l)), q = kQ * std::pow(kQr, static_cast<float>(l));
+      t.cInv[i] = rho * c * c / v;
+      t.dtOverM[i] = dt_ * w * w * v / (rho * c * c);  // dt / m
+      t.invDen[i] = 1.0f / (1.0f + dt_ * w / q);  // r / m = w / q
+    }
+  }
+}
+
+// Before the lines' substeps: the neck flows from the old pressures (as TransmissionLine::sinusFlows).
+void VocalTractLine::ntreeFlows() {
+  for (int s = 0; s < nTree_; ++s) {
+    NTree& t = ntree_[s];
+    for (int i = 0; i < t.n; ++i) {
+      const float pp = i == 0 ? t.line->pressureAt(t.k) : t.p[(i - 1) >> 1];
+      t.u[i] = (t.u[i] + t.dtOverM[i] * (pp - t.p[i])) * t.invDen[i];
+    }
+  }
+}
+
+// After them: each volume takes its neck's flow less its children's; the root's flow is drawn from the line's section.
+void VocalTractLine::ntreePressures() {
+  for (int s = 0; s < nTree_; ++s) {
+    NTree& t = ntree_[s];
+    bool bad = false;
+    for (int i = 0; i < t.n; ++i) {
+      const int c1 = 2 * i + 1;
+      const float out = c1 < t.n ? t.u[c1] + t.u[c1 + 1] : 0.0f;
+      t.p[i] += dt_ * t.cInv[i] * (t.u[i] - out);
+      bad |= !(std::fabs(t.p[i]) < 1e7f && std::fabs(t.u[i]) < 1e6f);
+    }
+    if (bad) { std::fill(t.u.begin(), t.u.end(), 0.0f); std::fill(t.p.begin(), t.p.end(), 0.0f); }  // never let it blow up into the output
+    t.line->sink(t.k, t.u[0]);
+  }
 }
 
 void VocalTractLine::setSinusScale(float vx1, float vx2, float qx) {  // (NASAL2 agent33; the init's sinus layout)
