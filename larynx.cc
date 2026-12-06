@@ -38,7 +38,7 @@ const float kFoldRestOpen = param("kFoldRestOpen", 5.1333594f);  // (1.5 with ST
 // sit at 1.00 / 0.98 of the command (sd 0.27 st, slope 0.98) and the
 // controller stays at 1. To keep today's average pitch with that, lower
 // kMaleF0 / kFemaleF0 by 0.83 / 0.81 (ref/opt/lab/BUG-PITCH/keep.params).
-const float kFoldNaturalF0 = param("PITCH_NATURAL_F0", 124.28105f);
+const float kFoldNaturalF0 = param("PITCH_NATURAL_F0", 131.73791f);
 const float kPitchControl = param("PITCH_CONTROL", 0.3074444f);     // per cycle: share of pitch error corrected
 const float kPitchLearnVib = param("kPitchLearnVib", 96.12729f);     // flow fluctuation (cm^3/s) needed to learn (100 before 2026-11-02)
 const float kPitchCorrMin = param("kPitchCorrMin", 0.5f), kPitchCorrMax = param("kPitchCorrMax", 2.0f);  // (0.7-1.4 pinned the string folds half an octave low, 2026-11-02)  // the tension correction's range
@@ -60,13 +60,13 @@ constexpr float kMicro2Gain = 3.0f;
 constexpr float kTensionJitter = 0.4f, kRestJitter = 0.12f, kPressureShimmer = 1.6f;
 // Per-cycle gaussian deviations (off: they cost HNR). Knobs since round Z (VQ agent28, 2026-11-15): puhuja's
 // frame-to-frame f0 jitter 0.19 % (m) / 0.27 % (f) against 11labs 0.38 %, Kokoro 0.30-0.57 %.
-const float kCycleJitter = param("LARYNX_CYCLE_JITTER", 0.00636f), kCycleShimmer = param("LARYNX_CYCLE_SHIMMER", 0.029724675f);
+const float kCycleJitter = param("LARYNX_CYCLE_JITTER", 0.00636f), kCycleShimmer = param("LARYNX_CYCLE_SHIMMER", 0.028042146f);
 // The slow micro-variation x this (1: as before).
 const float kMicroX = param("LARYNX_MICRO_X", 1.0f);
 // Round Z (VQ agent28): a first-order high shelf on the folds' flow as the line tract receives it (dB above
 // LARYNX_SRC_SHELF_HZ; 0: none). A sharper effective closure (the mucosal wave's abrupt cut-off): puhuja's voiced
 // 4-8 kHz is 12-18 dB under 11labs / Kokoro, tilt -12.3 dB/oct vs -9.4; only the voice, not the jets' noise.
-const float kSrcShelfDb = param("LARYNX_SRC_SHELF_DB", 7.9091164f), kSrcShelfHz = param("LARYNX_SRC_SHELF_HZ", 1875.0f);
+const float kSrcShelfDb = param("LARYNX_SRC_SHELF_DB", 7.4614304f), kSrcShelfHz = param("LARYNX_SRC_SHELF_HZ", 1875.0f);
 // ... a second shelf after it (a negative one above the first makes a broad mid lift), and the female voice's own
 // values (_F_; < -900 dB or <= 0 Hz: the male's). Cycle jitter for the female voice: LARYNX_CYCLE_JITTER_F (< 0: the male's).
 const float kSrcShelf2Db = param("LARYNX_SRC_SHELF2_DB", 0.0f), kSrcShelf2Hz = param("LARYNX_SRC_SHELF2_HZ", 4000.0f);

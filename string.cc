@@ -61,7 +61,7 @@ const float kZetaClosed = param("STRING_ZCLOSED", 0.08366668f) /* cost 5.3123456
 const float kBulge = param("STRING_BULGE", 1.0f);  // 0 until 2026-11-29 (owner: "for man and woman: new2")
 const float kBulgeHz = param("STRING_BULGE_HZ", 1200.0f);  // the male voice; the female 2400 (tuned_defaults.h): above the sung or spoken pitch
 const float kBulgeZeta = param("STRING_BULGE_ZETA", 0.2f);
-const float kCollision = param("STRING_COLLISION", 2.79108f);  // collision stiffness / the lane's total stiffness (a knob since 2026-11-07: the closing phase)
+const float kCollision = param("STRING_COLLISION", 2.9585448f);  // collision stiffness / the lane's total stiffness (a knob since 2026-11-07: the closing phase)
 // The share of the air pressure on the surface that drives it.
 // The oral pressure's slow part on the folds' superior surface (2026-11-11,
 // review voice.md B1): the layers took the absolute tract pressure P1 as an

@@ -24,7 +24,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_AG_FRIC", 0.307847618f},
     {"LINE_CAV_0_FL", -0.0586553483f},
     {"LINE_CAV_10_FA", 0.476095696f},
-    {"LINE_CAV_10_FL", 0.670671125f},
+    {"LINE_CAV_10_FL", 0.710911393f},  // force2 (2026-12-06)
     {"LINE_CAV_11_FA", -0.17031247f},
     {"LINE_CAV_11_FL", -0.549784358f},  // force2 (2026-12-05)
     {"LINE_CAV_11_HA", 0.21893191f},
@@ -43,12 +43,12 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_1_FL", 0.180880255f},  // force2 (2026-12-05)
     {"LINE_CAV_1_HA", -0.0633774604f},
     {"LINE_CAV_2_FL", 1.09123459f},
-    {"LINE_CAV_2_HL", -0.289246353f},
+    {"LINE_CAV_2_HL", -0.272873916f},  // force2 (2026-12-06)
     {"LINE_CAV_3_FA", -0.16632682f},
     {"LINE_CAV_3_FL", -0.626863905f},  // force2 (2026-12-05)
     {"LINE_CAV_3_HA", -0.626484612f},
     {"LINE_CAV_3_HL", -0.117291327f},  // force2 (2026-12-05)
-    {"LINE_CAV_4_FA", -0.60531899f},
+    {"LINE_CAV_4_FA", -0.571055626f},  // force2 (2026-12-06)
     {"LINE_CAV_4_HA", -0.308056523f},
     {"LINE_CAV_6_FA", -0.252634019f},
     {"LINE_CAV_6_FL", -0.443016495f},
@@ -60,14 +60,14 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_9_FA", 0.120453734f},
     {"LINE_CAV_9_FL", 0.446755162f},
     {"LINE_CAV_9_HA", 0.67933342f},  // force2 (2026-12-05)
-    {"LINE_ROOM_TONE", 0.0376572153f},
+    {"LINE_ROOM_TONE", 0.0399166492f},  // force2 (2026-12-06)
     {"LIQ_J_APH", 0.984962078f},
     {"LIQ_J_LIPL", 0.97281179f},
     {"LIQ_LC_APH", 0.999849834f},
     {"LIQ_LC_LIPA", 0.968219369f},
     {"LIQ_LC_LIPL", 1.02671281f},
     {"LIQ_L_APH", 0.979128773f},
-    {"LIQ_L_LIPA", 1.01159794f},
+    {"LIQ_L_LIPA", 0.954337726f},  // force2 (2026-12-06)
     {"LIQ_L_LIPL", 0.930189093f},
     {"LIQ_RC_APH", 0.621155101f},
     {"LIQ_RC_LIPA", 0.944742613f},  // force2 (2026-12-05)
@@ -90,8 +90,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"RED_S_N_VEL", 0.0951722629f},
     {"RED_S_P_COR", 0.303239688f},
     {"RED_S_P_R", 0.099260569f},
-    {"RED_S_P_V", 0.493677536f},
-    {"RED_S_P_W", 0.603092808f},
+    {"RED_S_P_V", 0.523298179f},  // force2 (2026-12-06)
+    {"RED_S_P_W", 0.639278357f},  // force2 (2026-12-06)
     {"STRING_BULGE_HZ@f", 2400.0f},  // owner 2026-11-29: "for man and woman: new2" (male 1200, string.cc)
     {"DUR_CS_FUNC@f", 1.0f},  // VOWDICT agent36 #2: female only, the pre-search value
     {"DUR_CS_H@f", 1.0f},  // VOWDICT agent36 #2: female only, the pre-search value
@@ -117,7 +117,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"RED_S_N_LAB", 0.0955288463f},  // run122
     {"LIQ_R_LIPA", 1.01170629f},  // run65
     {"RED_I_N_L", 0.948294179f},  // run60
-    {"LINE_CAV_13_HL", 0.499041781f},  // run14
+    {"LINE_CAV_13_HL", 0.528984304f},  // force2 (2026-12-06)
     {"LINE_CAV_12_HL", -0.290569195f},  // run8
     {"LINE_CAV_14_HA", -0.0256536273f},  // run8
     {"LINE_CAV_1_HL", 0.363266771f},  // run8
