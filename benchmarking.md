@@ -109,3 +109,24 @@ The pairs entered the score at knob 153 of pass 2. The current value is measured
 under it, the knob stays, and otherwise the better side becomes the value. A side whose Kennedy length is more than
 1 % off loses. A leash keeps each knob within +-15 % of its start. Every 100 knobs the position is checked against
 the start on the full dictionary and pairs, two runs, each in a new word order.
+
+## 5. Other languages (`-lang`)
+
+The readers of langreader.cc (Italian first; French and German to follow) have their own dictionary test,
+`tools/dict_rank_lang.py --lang it`: the 2000 most frequent words of dict/freq/it_50k.txt plus 500 drawn (seed 1)
+from the ranks 10000-50000, one word per line, shuffled, both voices, patches of 17 and 23 words with 0.35 s gaps,
+judged by the multilingual faster-whisper `medium` with `language="it"` (4 draws per word). A word is right when it
+is heard as written or as a word with the same `puhuja -lang it -g2p` output; a "lenient" line also accepts a word
+that differs only in stress or in open / close e o (Italian è / e). Renders run at most 4 processes (`--procs`),
+Whisper through `GPU_SLOTS=4 tools/gpu_slot.sh`. `--words FILE` judges a list of one's own (a sound's words).
+
+Pronunciation accuracy without listening: `tools/lang_build.py it` holds out 5 % of the dictionary words outside
+the 20000 most frequent (seed 1) and prints the letter rules' accuracy on them.
+
+Italian, 2026-12-07: the trilled r (its taps closing the line's constriction) took the frequent words from 57 % to
+63 %, and the aspirated p t k (IT_ASPIRATE 1, not Italian phonetics: the recognizer prefers it) with ʎ's j-glide
+release to 66.5 %; with the final tables (lang_build.py --gain 1) 65.4 % of the frequent words (lenient 66.3 %) and
+41.0 % of the rarer ones. A run is noisy by about +-100 words of 8000 draws: changing the pronunciation of 100 rare
+words changes every later word's waveform in its shard (the folds carry over). Pitfalls: Whisper writes the accented forms (sì, perché) and the unaccented ones (si, perche)
+as it likes, hence the lenient line; whole patches of one hard sound (only ʎ words) make it hallucinate subtitles
+credits, so a sound's list test only compares variants with each other.

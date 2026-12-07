@@ -2737,7 +2737,7 @@ void Synth::pushCodepoint(uint32_t cp) {
     pushShaped(p, s);
   };
   // The hard palate (the tongue front against it): between ʃ's place and the glide j's tongue body.
-  constexpr float kPalatalX = 0.70f;
+  static const float kPalatalX = param("LINE_PALATAL_X", 0.70f);
   // The soft palate just behind k's place, and the uvula further back.
   constexpr float kVelarX = 0.62f, kUvularX = 0.54f;
   if (ipaStrict_) {
@@ -2757,8 +2757,8 @@ void Synth::pushCodepoint(uint32_t cp) {
   switch (cp) {
     // ɲ: a nasal closed by the tongue front against the hard palate, the tongue body in j's (i's) shape.
     case 0x272: shaped(Ph::N, kPalatalX, Ph::J); return;
-    // ʎ: a lateral with the tongue front on the hard palate, the body in j's (i's) shape.
-    case 0x28e: shaped(Ph::L, kPalatalX, Ph::J); return;
+    // ʎ: a lateral with the tongue blade on the front of the hard palate, the body in j's (i's) shape.
+    case 0x28e: { static const float kX = param("LINE_PALATAL_L_X", 0.78f); shaped(Ph::L, kX, Ph::J); return; }
     // χ: as x, further back at the uvula.
     case 0x3c7: shaped(Ph::SH, kUvularX, Ph::O, 1.0f, 0.55f); return;
     // ʁ: the back of the tongue raised toward the uvula, voiced, a weak friction (French and German r): a voiced
@@ -12398,10 +12398,18 @@ float Synth::tick() {
              : acRaw <= -kAcSoft ? 0.0f
                                  : (acRaw + kAcSoft) * (acRaw + kAcSoft) / (4 * kAcSoft);
   // A trilled r on the line (Shape::trill): the tongue tip, held loosely against the ridge, is blown open and springs
-  // back at the trill's rate; each contact (the cosine's crest, squared: brief) narrows the opening toward shut.
-  if (lineTrill_ > 0 && tract_ == Tract::Line) {
-    const float c = 0.5f * (1.0f + std::cos(2.0f * kPi * trillPhase_));
-    ac *= 1.0f - lineTrill_ * trillAmp_ * c * c;
+  // back at the trill's rate (kTrillHz); it touches the ridge for about a third of each cycle, shutting the opening,
+  // with soft edges. The first contact comes a quarter cycle into the r.
+  if (tract_ == Tract::Line && (lineTrill_ > 0 || lineTrillAmp_ > 1e-4f)) {
+    static const float kTrillK = 1.0f - std::exp(-1000.0f / (5.0f * fs_));  // 5 ms onset and release
+    static const float kPhase0 = param("LINE_TRILL_PHASE0", 0.25f), kShut0 = param("LINE_TRILL_SHUT", 0.35f);
+    if (lineTrillAmp_ <= 1e-4f) lineTrillPhase_ = kPhase0;
+    lineTrillAmp_ += (lineTrill_ - lineTrillAmp_) * kTrillK;
+    lineTrillPhase_ += kTrillHz / fs_;
+    if (lineTrillPhase_ >= 1.0f) lineTrillPhase_ -= 1.0f;
+    const float c = 0.5f * (1.0f + std::cos(2.0f * kPi * lineTrillPhase_));
+    const float shut = std::clamp((c - kShut0) / 0.3f, 0.0f, 1.0f);
+    ac *= 1.0f - lineTrillAmp_ * shut;
   }
   const float ag = std::max(ag_.tick(), 0.0f);
   {

@@ -418,7 +418,7 @@ def program_g2p(lang, words, raw):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("lang", choices=sorted(LANGS))
-    ap.add_argument("--gain", type=int, default=2)
+    ap.add_argument("--gain", type=int, default=1)
     ap.add_argument("--top", type=int, default=0, help="exceptions only for the N most frequent words (0: all in the list)")
     ap.add_argument("--holdout", type=float, default=0.05, help="share of the rarer dictionary words held out")
     ap.add_argument("--min-token", type=int, default=5, help="tokens seen fewer times: their words are dropped")

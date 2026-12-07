@@ -160,7 +160,8 @@ void itSetup(Synth& s) {
   s.setSpellingRules(false);  // the lexicon's phonemes come ready-made
   s.setIpaStrict(true);
   s.setDarkL(false);          // a clear l
-  s.setAspiration(false);     // unaspirated p t k
+  static const float kAsp = param("IT_ASPIRATE", 1.0f);  // 1: p t k released with a breath puff (0: unaspirated, as Italian is)
+  s.setAspiration(kAsp > 0);  // unaspirated p t k
   static const float kFric = param("LANG_FRIC_GAIN", 4.5f);  // the frication level the English reader uses
   s.setFricationGain(kFric);
 }
@@ -465,6 +466,10 @@ std::string LangReader::wordIpa(const std::string& word, bool stressed, bool* st
   for (size_t i = 0; i < toks.size(); ++i) {
     if (stressed && static_cast<int>(i) == onset && nv >= 1) s += mark;
     s += toks[i];
+    // ʎ released into a vowel other than i through a j glide: the tongue front leaves the palate gradually
+    // (IT_GLI_GLIDE 0: the lateral alone).
+    static const float kGliGlide = param("IT_GLI_GLIDE", 1.0f);
+    if (kGliGlide > 0 && toks[i] == "ʎ" && i + 1 < toks.size() && vowel[i + 1] && toks[i + 1] != "i") s += "j";
     if (lengthen && static_cast<int>(i) == sv) s += "ː";
   }
   return s;
@@ -773,11 +778,12 @@ void LangReader::process(std::string_view text, bool final) {
 
 void LangReader::push(std::string_view text) {
   buffer_.append(text);
-  // Read up to the last whitespace after a phrase mark or a line end; the rest may still grow.
+  // Read up to the last whitespace after a sentence mark or a line end (whole sentences, as the English reader:
+  // the synth plans a sentence's phrases together, so a text fed in pieces renders the same); the rest may grow.
   size_t cut = std::string::npos;
   for (size_t i = buffer_.size(); i-- > 0;) {
     const char c = buffer_[i];
-    if (c == '\n' || ((c == ' ' || c == '\t') && i > 0 && strchr(",;:.!?", buffer_[i - 1]))) {
+    if (c == '\n' || ((c == ' ' || c == '\t') && i > 0 && strchr(".!?", buffer_[i - 1]))) {
       cut = i + 1;
       break;
     }

@@ -213,7 +213,7 @@ def main():
     # Homophones: the heard word pronounced as the target by the reader.
     vocab = set(words)
     for h in heard.values():
-        vocab |= {x for x in h if x and " " not in x}
+        vocab |= {x for x in h if x and " " not in x and len(x) < 60}
     pron = g2p(args.bin, args.lang, sorted(vocab))
 
     def right(target, h):
