@@ -173,7 +173,8 @@ def main():
     freq = [l.split()[0] for l in open(os.path.join(DICT, "freq", f"{args.lang}_50k.txt"), encoding="utf-8") if l.split()]
     ok_word = re.compile(r"^[^\W\d_]+(?:'[^\W\d_]+)?$")
     ranked = [(i + 1, unicodedata.normalize("NFC", w.lower())) for i, w in enumerate(freq)]
-    ranked = [(r, w) for r, w in ranked if ok_word.match(w)]
+    # (ª º: not letters to the reader; in the lists only in mis-decoded words such as tãªte)
+    ranked = [(r, w) for r, w in ranked if ok_word.match(w) and not set(w) & set("ªº")]
     seen, uniq = set(), []
     for r, w in ranked:
         if w not in seen:

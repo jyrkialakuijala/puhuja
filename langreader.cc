@@ -30,6 +30,7 @@ struct LangTables {
 
 namespace {
 #include "it_data.inc"
+#include "fr_data.inc"
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -53,6 +54,23 @@ struct Language {
   const char* const* unstressed;  // function words said without stress (articles, prepositions, clitics)
   bool longStressed;    // a stressed vowel in an open non-final syllable is long (Italian)
   void (*setup)(Synth& synth);
+  // French (the defaults: none of it).
+  const char* elidedIpa = nullptr;  // the elided vowel as the clitic's IPA ends in it ("ə"; nullptr: elidedVowel)
+  const char* const* clitics = nullptr;  // the clitics that elide (l' qu'); other words with ' are words of their own
+  // Liaison: word -> the consonant said before a vowel-initial next word, as that word's onset; a leading '-' drops
+  // the word's own last sound first (six: sis -> siz), '~' takes the nasality off its last vowel (bon: bɔ̃ -> bɔn).
+  const char* const (*liaison)[2] = nullptr;
+  size_t liaisonCount = 0;
+  const char* const* noLiaison = nullptr;  // vowel-initial words that take no liaison (h aspiré: héros, huit, onze)
+  const char* const (*compounds)[2] = nullptr;  // hyphenated words said as one, their IPA (est-ce -> ɛs)
+  size_t compoundCount = 0;
+  const char* const (*symbols)[2] = nullptr;  // symbol (UTF-8) -> words (% -> pour cent)
+  size_t symbolCount = 0;
+  const char* const* whWords = nullptr;  // question words: a question starting with one falls
+  void (*ordinal)(unsigned long long n, const std::string& suffix, std::vector<std::string>& out) = nullptr;  // 1er 2e
+  bool groupSpace = false;  // 1 000 000: digit groups apart by spaces
+  bool schwaDrop = false;   // a mute e after a single consonant is dropped in connected speech (French)
+  bool finalStress = false;  // phrase-final melody: a rise on each accentual phrase's last syllable (French)
 };
 
 namespace {
@@ -166,11 +184,176 @@ void itSetup(Synth& s) {
   s.setFricationGain(kFric);
 }
 
+// -------------------------------- French
+
+// A word starting with '/' is IPA as it stands (the number words whose sound depends on the next one: vingt-deux
+// vɛ̃t, dix-sept dis, six cents si).
+const char* const kFrUnits[20] = {"zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf",
+                                  "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "", "", ""};
+const char* const kFrTens[7] = {"", "", "vingt", "trente", "quarante", "cinquante", "soixante"};
+
+// 1-99 (soixante et onze, quatre-vingt-dix-sept), each part a word.
+void frBelow100(unsigned n, std::vector<std::string>& out) {
+  auto teen = [&](unsigned r) {  // 0-19
+    if (r < 17) { out.push_back(kFrUnits[r]); return; }
+    out.push_back(r == 17 ? "/dis" : "/diz");  // dix-sept dissɛt, dix-huit dizɥit, dix-neuf diznœf
+    out.push_back(kFrUnits[r - 10]);
+  };
+  if (n < 20) { teen(n); return; }
+  if (n < 70) {
+    const unsigned u = n % 10;
+    out.push_back(n / 10 == 2 && u > 1 ? "/vɛ̃t" : kFrTens[n / 10]);  // vingt-deux: the t said
+    if (u == 1) out.push_back("et");
+    if (u) out.push_back(kFrUnits[u]);
+    return;
+  }
+  if (n < 80) {
+    out.push_back("soixante");
+    if (n == 71) out.push_back("et");
+    teen(n - 60);
+    return;
+  }
+  out.push_back("/katʁə");  // quatre-vingts: katʁəvɛ̃
+  out.push_back(n == 80 ? "vingts" : "vingt");
+  if (n > 80) teen(n - 80);
+}
+
+void frBelow1000(unsigned n, std::vector<std::string>& out) {
+  const unsigned h = n / 100, r = n % 100;
+  if (h) {
+    if (h > 1) frBelow100(h, out);
+    out.push_back(h > 1 && !r ? "cents" : (r == 1 || r == 11) ? "/sɑ̃" : "cent");  // cent un: no liaison
+  }
+  if (r) frBelow100(r, out);
+}
+
+// Six, huit and dix before a consonant lose their last sound (six cents, huit mille, dix mille).
+void frBeforeConsonant(std::vector<std::string>& out, size_t from) {
+  for (size_t i = from; i + 1 < out.size(); ++i) {
+    const std::string& nx = out[i + 1];
+    const bool cons = !nx.empty() && nx[0] != '/' && !strchr("aeiouyéh", nx[0]);
+    if (!cons) continue;
+    if (out[i] == "six") out[i] = "/si";
+    else if (out[i] == "huit") out[i] = "/ɥi";
+    else if (out[i] == "dix") out[i] = "/di";
+  }
+}
+
+void frSpell(unsigned long long n, std::vector<std::string>& out) {
+  const size_t from = out.size();
+  if (n == 0) { out.push_back("zéro"); return; }
+  static const unsigned long long kBillion = 1000000000ull;
+  if (n >= kBillion) {
+    const unsigned long long b = n / kBillion;
+    frSpell(b, out);
+    out.push_back(b == 1 ? "milliard" : "milliards");
+    n %= kBillion;
+  }
+  if (n >= 1000000) {
+    const unsigned long long m = n / 1000000;
+    frSpell(m, out);
+    out.push_back(m == 1 ? "million" : "millions");
+    n %= 1000000;
+  }
+  if (n >= 1000) {
+    const unsigned k = static_cast<unsigned>(n / 1000);
+    if (k > 1) {
+      frBelow1000(k, out);
+      if (out.back() == "cents" || out.back() == "vingts") out.back().pop_back();  // deux cent mille
+    }
+    out.push_back("mille");
+    n %= 1000;
+  }
+  if (n) frBelow1000(static_cast<unsigned>(n), out);
+  frBeforeConsonant(out, from);
+}
+
+// 1er premier, 1re première, 2nd second, 2e deuxième, 21e vingt et unième, 80e quatre-vingtième.
+void frOrdinal(unsigned long long n, const std::string& suffix, std::vector<std::string>& out) {
+  const bool plural = suffix.size() > 1 && suffix.back() == 's';
+  const std::string s = plural ? suffix.substr(0, suffix.size() - 1) : suffix;
+  if (n == 1 && (s == "er" || s == "re" || s == "ère" || s == "ere")) {
+    out.push_back(s == "er" ? "premier" : "première");
+  } else if (n == 2 && (s == "nd" || s == "nde")) {
+    out.push_back(s == "nd" ? "second" : "seconde");
+  } else {
+    frSpell(n, out);
+    std::string& w = out.back();
+    if (w == "cinq") w = "cinqu";
+    else if (w == "neuf") w = "neuv";
+    else if (w == "vingts" || w == "cents") w.pop_back();
+    else if (!w.empty() && w.back() == 'e') w.pop_back();
+    w += "ième";
+  }
+  if (plural) out.back() += "s";
+}
+
+const char* const kFrAbbrev[][2] = {
+    // A key starting with '=' is read with or without its period (Mme Dupont, Mme. Dupont).
+    {"m", "monsieur"}, {"=mme", "madame"}, {"=mmes", "mesdames"}, {"=mlle", "mademoiselle"}, {"=mr", "monsieur"},
+    {"=dr", "docteur"}, {"pr", "professeur"}, {"=st", "saint"}, {"=ste", "sainte"}, {"etc", "et cetera"},
+    {"av", "avenue"}, {"bd", "boulevard"}, {"env", "environ"}, {"cf", "confer"}, {"ex", "exemple"},
+    {"tél", "téléphone"}, {"vol", "volume"}, {"chap", "chapitre"}, {"no", "numéro"},
+    {"km", "kilomètres"}, {"kg", "kilos"}, {"cm", "centimètres"}, {"mm", "millimètres"}, {"min", "minutes"},
+    {"h", "heures"}, {"janv", "janvier"}, {"févr", "février"}, {"avr", "avril"}, {"juil", "juillet"},
+    {"oct", "octobre"}, {"nov", "novembre"}, {"déc", "décembre"}};
+const char* const kFrLetterNames[26] = {"a", "bé", "cé", "dé", "e", "effe", "gé", "ache", "i", "ji", "ka", "elle",
+                                        "emme", "enne", "o", "pé", "ku", "erre", "esse", "té", "u", "vé",
+                                        "double vé", "ixe", "i grec", "zède"};
+// Function words: said without an accent of their own, in the accentual phrase of the word after them.
+const char* const kFrUnstressed[] = {
+    "le", "la", "les", "un", "une", "des", "de", "du", "au", "aux", "à", "en", "et", "ou", "mais", "je", "tu", "il",
+    "elle", "on", "nous", "vous", "ils", "elles", "me", "te", "se", "ne", "ce", "cette", "ces", "cet", "mon", "ton",
+    "son", "ma", "ta", "sa", "mes", "tes", "ses", "notre", "votre", "nos", "vos", "leur", "leurs", "que", "qui",
+    "dans", "par", "pour", "sur", "sous", "avec", "chez", "sans", "y", "est", "sont", "ai", "as", "a", "ont", "suis",
+    "es", "très", "plus", "pas", "si", "quand", "comme", "dont", "lui", "quel", "quelle", "quels", "quelles", "tout",
+    "tous", "toute", "toutes", nullptr};
+const char* const kFrClitics[] = {"l", "d", "j", "qu", "n", "s", "c", "m", "t", "jusqu", "lorsqu", "puisqu",
+                                  "quelqu", "presqu", nullptr};
+const char* const kFrLiaison[][2] = {
+    {"les", "z"}, {"des", "z"}, {"ces", "z"}, {"mes", "z"}, {"tes", "z"}, {"ses", "z"}, {"nos", "z"}, {"vos", "z"},
+    {"leurs", "z"}, {"aux", "z"}, {"quelques", "z"}, {"plusieurs", "z"}, {"certains", "z"}, {"certaines", "z"},
+    {"quels", "z"}, {"quelles", "z"}, {"toutes", "z"}, {"deux", "z"}, {"trois", "z"}, {"six", "-z"}, {"dix", "-z"},
+    {"vingts", "z"}, {"cents", "z"}, {"nous", "z"}, {"vous", "z"}, {"ils", "z"}, {"elles", "z"}, {"dans", "z"},
+    {"chez", "z"}, {"sans", "z"}, {"sous", "z"}, {"très", "z"}, {"plus", "z"}, {"moins", "z"}, {"bien", "n"},
+    {"rien", "n"}, {"petits", "z"}, {"grands", "z"}, {"bons", "z"}, {"beaux", "z"}, {"nouveaux", "z"},
+    {"anciens", "z"}, {"autres", "z"}, {"mauvais", "z"}, {"gros", "z"}, {"est", "t"}, {"sont", "t"}, {"ont", "t"},
+    {"tout", "t"}, {"quand", "t"}, {"dont", "t"}, {"petit", "t"}, {"grand", "t"}, {"vingt", "t"}, {"cent", "t"},
+    {"peut", "t"}, {"était", "t"}, {"font", "t"}, {"vont", "t"}, {"un", "n"}, {"aucun", "n"}, {"mon", "n"},
+    {"ton", "n"}, {"son", "n"}, {"en", "n"}, {"on", "n"}, {"bon", "~n"}, {"certain", "~n"}, {"ancien", "~n"},
+    {"moyen", "~n"}, {"plein", "~n"}, {"premier", "ʁ"}, {"dernier", "ʁ"}, {"trop", "p"}, {"beaucoup", "p"}};
+const char* const kFrNoLiaison[] = {"huit", "huitième", "onze", "onzième", "oui", "héros", "haut", "haute", "hauts",
+                                    "hautes", "hasard", "honte", "hors", "hache", "hall", "hibou", "hiboux",
+                                    "haricot", "haricots", "handicap", "hangar", "hausse", "hâte", "haine", "hamac",
+                                    "hockey", "homard", "hurler", "hérisson", "hollande", "hongrie", "yaourt", nullptr};
+const char* const kFrCompounds[][2] = {{"est-ce", "ɛs"}, {"qu'est-ce", "kɛs"}, {"peut-être", "pøˈtɛtʁ"},
+                                       {"c'est-à-dire", "sɛtaˈdiʁ"}, {"aujourd'hui", "oʒuʁˈdɥi"},
+                                       {"quelqu'un", "kɛlˈkœ̃"}, {"au-dessus", "odəˈsy"}, {"au-delà", "odəˈla"}};
+const char* const kFrSymbols[][2] = {{"%", "pour cent"}, {"€", "euros"}, {"$", "dollars"}, {"&", "et"},
+                                     {"+", "plus"}, {"°", "degrés"}, {"=", "égale"}};
+const char* const kFrWh[] = {"qui", "que", "quoi", "où", "quand", "comment", "pourquoi", "combien", "quel",
+                             "quelle", "quels", "quelles", "lequel", "laquelle", "qu'est-ce", nullptr};
+
+void frSetup(Synth& s) {
+  s.setSpellingRules(false);  // the lexicon's phonemes come ready-made
+  s.setIpaStrict(true);
+  s.setDarkL(false);          // a clear l
+  static const float kAsp = param("FR_ASPIRATE", 0.0f);  // 0: p t k released without a breath puff, as French
+  s.setAspiration(kAsp > 0);
+  static const float kFric = param("LANG_FRIC_GAIN", 4.5f);  // the frication level the English reader uses
+  s.setFricationGain(kFric);
+}
+
 const Language kLanguages[] = {
     {"it", &kItTables, itSpell, "virgola", ',', '.', kItAbbrev, sizeof(kItAbbrev) / sizeof(kItAbbrev[0]),
      kItLetterNames, "e", true, kItRsTriggers, kItUnstressed, true, itSetup},
+    {"fr", &kFrTables, frSpell, "virgule", ',', '.', kFrAbbrev, sizeof(kFrAbbrev) / sizeof(kFrAbbrev[0]),
+     kFrLetterNames, "e", false, nullptr, kFrUnstressed, false, frSetup, "ə", kFrClitics, kFrLiaison,
+     sizeof(kFrLiaison) / sizeof(kFrLiaison[0]), kFrNoLiaison, kFrCompounds,
+     sizeof(kFrCompounds) / sizeof(kFrCompounds[0]), kFrSymbols, sizeof(kFrSymbols) / sizeof(kFrSymbols[0]), kFrWh,
+     frOrdinal, true, true, true},
 };
-const char* const kPlanned[] = {"fr", "de"};
+const char* const kPlanned[] = {"de"};
 
 // ---------------------------------------------------------------------------
 // Pronunciation
@@ -256,7 +439,10 @@ void fixStress(const LangTables& t, const Decoded& d, std::vector<uint8_t>& ph) 
     for (size_t i : prim)
       if (i != keep && d.stressed[ph[i] - 0x80] >= 0) ph[i] = static_cast<uint8_t>(0x80 + d.stressed[ph[i] - 0x80]);
   } else if (prim.empty() && vow.size() >= 2) {
-    const size_t pick = initial ? vow.front() : final ? vow.back() : vow[vow.size() - 2];
+    size_t last = vow.back();  // final: the last full vowel (a French word's final ə takes no stress)
+    for (size_t k = vow.size(); k-- > 0;)
+      if (strcmp(t.tokens[ph[vow[k]] - 0x80], "ə")) { last = vow[k]; break; }
+    const size_t pick = initial ? vow.front() : final ? last : vow[vow.size() - 2];
     if (d.stressed[ph[pick] - 0x80] >= 0) ph[pick] = static_cast<uint8_t>(0x80 + d.stressed[ph[pick] - 0x80]);
   }
 }
@@ -439,6 +625,7 @@ std::string LangReader::wordIpa(const std::string& word, bool stressed, bool* st
   for (size_t i = 0; i < toks.size(); ++i)
     if (vowel[i]) ++nv, lastV = static_cast<int>(i);
   if (stressFinal) *stressFinal = nv >= 2 && sv >= 0 && sv == lastV && sv == static_cast<int>(toks.size()) - 1;
+  if (lang_.finalStress && stressed && sv < 0 && nv == 1) sv = lastV;  // a content word of one syllable: its accent
   // Nasal place assimilation inside the word: n before k g is ŋ.
   for (size_t i = 0; i + 1 < toks.size(); ++i)
     if (toks[i] == "n" && (toks[i + 1] == "k" || toks[i + 1] == "ɡ")) toks[i] = "ŋ";
@@ -475,25 +662,74 @@ std::string LangReader::wordIpa(const std::string& word, bool stressed, bool* st
   return s;
 }
 
+namespace {
+bool inList(const char* const* list, const std::string& w) {
+  for (const char* const* u = list; u && *u; ++u)
+    if (w == *u) return true;
+  return false;
+}
+}  // namespace
+
 void LangReader::addWord(const std::string& raw, int source) {
   if (raw.empty()) return;
-  // Elision (l'anno, dell'acqua, c'è): the clitic is said with its host.
-  size_t ap = std::string::npos;
-  for (size_t i = 0; i + 1 < raw.size(); ++i)
-    if (raw[i] == '\'') { ap = i; break; }
+  std::string key = asciiLower(raw);  // the word as the liaison and question-word tables know it
   std::string ipa;
   bool stressFinal = false;
-  std::string first = raw;
-  if (ap != std::string::npos && ap > 0) {
+  bool done = false;
+  // Hyphenated words (French): one said as a whole (est-ce ɛs), else each part; the inversion's t (a-t-il, dit-il)
+  // is a liaison into the pronoun.
+  if (lang_.compounds && key.find('-') != std::string::npos) {
+    for (size_t c = 0; c < lang_.compoundCount && !done; ++c)
+      if (key == lang_.compounds[c][0]) ipa = lang_.compounds[c][1], done = true;
+    if (!done) {
+      std::vector<std::string> parts;
+      for (size_t at = 0; at <= raw.size();) {
+        size_t e = raw.find('-', at);
+        if (e == std::string::npos) e = raw.size();
+        if (e > at) parts.push_back(raw.substr(at, e - at));
+        at = e + 1;
+      }
+      std::string prev;
+      for (size_t p = 0; p < parts.size(); ++p) {
+        std::string part = parts[p];
+        const std::string lp = asciiLower(part), next = p + 1 < parts.size() ? asciiLower(parts[p + 1]) : "";
+        if (lp == "t") { liaison_ = "t"; prev.clear(); continue; }
+        const bool pron = lp == "il" || lp == "elle" || lp == "on" || lp == "ils" || lp == "elles";
+        if (pron && !prev.empty() && (prev.back() == 't' || prev.back() == 'd')) liaison_ = "t";
+        // Number words: vingt-deux vɛ̃t (not in quatre-vingt-deux), quatre-vingts katʁə, dix-sept dis, dix-huit diz.
+        if (lp == "vingt" && !next.empty() && prev != "quatre") part = "/vɛ̃t";
+        else if (lp == "quatre" && next.compare(0, 5, "vingt") == 0) part = "/katʁə";
+        else if (lp == "dix" && next == "sept") part = "/dis";
+        else if (lp == "dix" && (next == "huit" || next == "neuf")) part = "/diz";
+        unaccented_ = p + 1 < parts.size();  // the accent on the last part (vient-il, quatre-vingt-dix)
+        addWord(part, source);
+        unaccented_ = false;
+        prev = lp;
+      }
+      return;
+    }
+  }
+  // IPA as it stands (a number word whose sound depends on the next one).
+  if (!done && raw[0] == '/') ipa = raw.substr(1), done = true;
+  // Elision (l'anno, dell'acqua, c'è; French l'ami, qu'il): the clitic is said with its host. Where the language
+  // lists its clitics, a word with another apostrophe is a word of its own (aujourd'hui).
+  size_t ap = std::string::npos;
+  for (size_t i = 0; i + 1 < raw.size() && !done; ++i)
+    if (raw[i] == '\'') { ap = i; break; }
+  if (ap != std::string::npos && lang_.clitics && !inList(lang_.clitics, key.substr(0, ap))) ap = std::string::npos;
+  if (done) {
+  } else if (ap != std::string::npos && ap > 0) {
     std::string clitic = raw.substr(0, ap), host = raw.substr(ap + 1);
     std::string c = wordIpa(clitic + (lang_.elidedVowel ? lang_.elidedVowel : ""), false);
     if (lang_.elidedVowel) {  // less the vowel: the last character(s) of its IPA, a vowel and any length mark
-      std::string v = lang_.elidedVowel;
+      std::string v = lang_.elidedIpa ? lang_.elidedIpa : lang_.elidedVowel;
       if (c.size() >= v.size() && c.compare(c.size() - v.size(), v.size(), v) == 0) c.erase(c.size() - v.size());
     }
-    ipa = c + wordIpa(host, true, &stressFinal);
+    key = asciiLower(host);
+    // (French: a function word for host, qu'il, c'est, is unaccented too)
+    ipa = c + wordIpa(host, !(lang_.clitics && inList(lang_.unstressed, key)), &stressFinal);
   } else {
-    bool stress = true;
+    bool stress = !unaccented_;
     const std::string lw = asciiLower(raw);
     for (const char* const* u = lang_.unstressed; u && *u && stress; ++u)
       if (lw == *u) stress = false;
@@ -519,6 +755,34 @@ void LangReader::addWord(const std::string& raw, int source) {
     for (const char* const* t = lang_.rsTriggers; t && *t && !trig; ++t)
       if (lw == *t) trig = true;
     doubleNext_ = trig;
+  }
+  // Liaison: the last word's latent consonant becomes this word's onset when this word starts with a vowel.
+  if (lang_.liaison) {
+    if (phrase_.empty() && lang_.whWords) whPhrase_ = inList(lang_.whWords, key);
+    size_t v0 = ipa.compare(0, strlen("ˈ"), "ˈ") == 0 ? strlen("ˈ") : 0;
+    size_t v1 = v0;
+    std::string firstSound;
+    if (v0 < ipa.size()) appendUtf8(firstSound, decodeUtf8(ipa, v1));
+    static const float kLiaison = param("FR_LIAISON", 1.0f);
+    if (kLiaison > 0 && !liaison_.empty() && !phrase_.empty() && isVowelText(firstSound.c_str()) &&
+        !inList(lang_.noLiaison, key)) {
+      std::string c = liaison_;
+      std::string& prev = phrase_.back().ipa;
+      if (c[0] == '-' && !prev.empty()) {  // the last sound (its base letter and any marks) goes
+        size_t k = prev.size();
+        while (k > 0 && ((static_cast<unsigned char>(prev[k - 1]) & 0xc0) == 0x80)) --k;
+        prev.erase(k > 0 ? k - 1 : 0);
+        c.erase(0, 1);
+      } else if (c[0] == '~') {  // the vowel loses its nasality (bon ami: bɔn)
+        const size_t t = prev.rfind("̃");
+        if (t != std::string::npos) prev.erase(t, strlen("̃"));
+        c.erase(0, 1);
+      }
+      ipa.insert(v0, c);
+    }
+    liaison_.clear();
+    for (size_t l = 0; l < lang_.liaisonCount; ++l)
+      if (key == lang_.liaison[l][0]) liaison_ = lang_.liaison[l][1];
   }
   phrase_.push_back({ipa, source});
 }
@@ -557,23 +821,120 @@ void LangReader::addNumber(const std::string& text, int source) {
       spellDigits(frac);
     }
   }
-  for (const std::string& w : words) {
+  for (size_t wi = 0; wi < words.size(); ++wi) {
+    // (French: a number is one accentual phrase, its last word accented)
+    unaccented_ = lang_.finalStress && wi + 1 < words.size();
     size_t sp;
-    std::string rest = w;
+    std::string rest = words[wi];
     while ((sp = rest.find(' ')) != std::string::npos) {
       addWord(rest.substr(0, sp), source);
       rest = rest.substr(sp + 1);
     }
     addWord(rest, source);
   }
+  unaccented_ = false;
 }
 
 // The phrase's melody (semitones from the base pitch), one value per vowel: a declining baseline, a rise on the
 // stressed vowel of each stressed word, and at the last stressed vowel (the nucleus) the phrase's ending: a fall
 // to low for a statement, a rise for a question, a small fall to above the baseline before a comma. The vowels after
 // the nucleus stay at the ending's level.
+// French connected speech, over a phrase's words: a mute e (ə) after a single consonant that follows a vowel is
+// dropped before a consonant or a vowel (la petite: lapətit -> laptit; je ne sais pas: ʒən sɛ pa), the phrase's
+// first word keeping its own; the phrase's last full vowel is long (the phrase-final lengthening).
+void LangReader::frenchPhrase() {
+  static const float kDrop = param("FR_SCHWA_DROP", 1.0f), kLong = param("FR_FINAL_LONG", 1.0f);
+  // The phrase as sounds: a base letter with its marks (◌̃ ː, a tie bar with the next letter); ˈ apart.
+  struct U { size_t item; std::string text; int kind; };  // kind 0 consonant, 1 vowel, 2 stress mark
+  std::vector<U> u;
+  for (size_t i = 0; i < phrase_.size(); ++i) {
+    const std::string& t = phrase_[i].ipa;
+    for (size_t k = 0; k < t.size();) {
+      const size_t at = k;
+      const uint32_t cp = decodeUtf8(t, k);
+      const std::string one(t, at, k - at);
+      const bool attach = (cp >= 0x300 && cp <= 0x36f) || cp == 0x2d0;
+      if (attach && !u.empty() && u.back().item == i && u.back().kind != 2) {
+        u.back().text += one;
+        if (cp == 0x361 && k < t.size()) {  // the tied letter
+          const size_t b = k;
+          decodeUtf8(t, k);
+          u.back().text.append(t, b, k - b);
+        }
+        continue;
+      }
+      u.push_back({i, one, cp == 0x2c8 ? 2 : isVowelText(one.c_str()) ? 1 : 0});
+    }
+  }
+  std::vector<bool> gone(u.size(), false);
+  if (kDrop > 0) {
+    for (size_t s = 0; s < u.size(); ++s) {
+      if (u[s].text != "ə" || u[s].item == 0) continue;
+      int cons = 0;
+      bool vowelBefore = false;
+      for (size_t b = s; b-- > 0;) {
+        if (gone[b] || u[b].kind == 2) continue;
+        if (u[b].kind == 1) { vowelBefore = true; break; }
+        ++cons;
+      }
+      size_t a = s + 1;
+      while (a < u.size() && (gone[a] || u[a].kind == 2)) ++a;
+      if (cons == 1 && vowelBefore && a < u.size()) gone[s] = true;
+    }
+  }
+  // The phrase's last full vowel: long, and accented even in a function word (je ne sais pas; pas alone).
+  static const float kLastAccent = param("FR_LAST_ACCENT", 1.0f);
+  for (size_t s = u.size(); s-- > 0;) {
+    if (gone[s] || u[s].kind != 1 || u[s].text == "ə") continue;
+    if (kLong > 0 && u[s].text.find("ː") == std::string::npos) u[s].text += "ː";
+    bool marked = false;
+    for (const U& x : u)
+      if (x.item == u[s].item && x.kind == 2) marked = true;
+    if (kLastAccent > 0 && !marked) {  // the mark before the vowel's onset consonant (in its word)
+      const size_t at = s > 0 && u[s - 1].item == u[s].item && u[s - 1].kind == 0 && !gone[s - 1] ? s - 1 : s;
+      u.insert(u.begin() + at, U{u[s].item, "ˈ", 2});
+      gone.insert(gone.begin() + at, false);
+    }
+    break;
+  }
+  // The r (FR_R): 3 ʁ̞, the uvular fricative lowered (a wide slit: voiced, weak noise); 0 the plain ʁ (a strong
+  // hiss); 1 the tapped r; 2 ɣ, a velar fricative.
+  static const int kR = static_cast<int>(param("FR_R", 3.0f));
+  // The nasal vowels' mouth (FR_NASAL_Q 1): Parisian ɑ̃ is rounded toward ɒ, ɔ̃ close to o, ɛ̃ open toward æ.
+  static const float kNasalQ = param("FR_NASAL_Q", 0.0f);
+  for (U& x : u) {
+    if (x.text == "ʁ" && kR == 1) x.text = "ɾ";
+    else if (x.text == "ʁ" && kR == 3) x.text = "ʁ̞";
+    else if (x.text == "ʁ" && kR == 2) x.text = "ɣ";
+    // The close vowels said closer and fronter than the shared shapes, which sit low for French (FR_VOWELS, bits;
+    // default 3): 1 y fronted (y̟, F2 1.6 -> 2 kHz), 2 e in ɪ's tongue shape (F1 490 -> 410 Hz, F2 1.7 -> 1.9 kHz),
+    // 4 e raised (e̝), 8 o raised (o̝), 16 ø raised (ø̝).
+    static const int kVow = static_cast<int>(param("FR_VOWELS", 3.0f));
+    if (x.kind == 1 && x.text.find("̃") == std::string::npos) {
+      const std::string b = x.text.substr(0, x.text[0] & 0x80 ? 2 : 1), rest = x.text.substr(b.size());
+      if ((kVow & 1) && b == "y") x.text = "y̟" + rest;
+      else if ((kVow & 2) && b == "e") x.text = "ɪ" + rest;
+      else if ((kVow & 4) && b == "e") x.text = "e̝" + rest;
+      else if ((kVow & 8) && b == "o") x.text = "o̝" + rest;
+      else if ((kVow & 16) && b == "ø") x.text = "ø̝" + rest;
+    }
+    if (kNasalQ > 0 && x.kind == 1 && x.text.find("̃") != std::string::npos) {
+      static const char* const kQ[][2] = {{"ɑ", "ɒ"}, {"ɔ", "o"}, {"ɛ", "æ"}};
+      for (const auto& q : kQ)
+        if (!x.text.compare(0, strlen(q[0]), q[0])) { x.text.replace(0, strlen(q[0]), q[1]); break; }
+    }
+  }
+  for (Item& it : phrase_) it.ipa.clear();
+  for (size_t s = 0; s < u.size(); ++s)
+    if (!gone[s]) phrase_[u[s].item].ipa += u[s].text;
+}
+
 void LangReader::endPhrase(char mark) {
   if (phrase_.empty()) return;
+  if (lang_.schwaDrop) frenchPhrase();
+  const bool wh = whPhrase_;
+  whPhrase_ = false;
+  liaison_.clear();
   if (capture_) {
     for (size_t i = 0; i < phrase_.size(); ++i) *capture_ += (i ? " " : "") + phrase_[i].ipa;
     *capture_ += std::string(" ") + (mark == '?' || mark == '!' ? mark : mark == ',' ? ',' : '.') + "\n";
@@ -613,6 +974,10 @@ void LangReader::endPhrase(char mark) {
   const float n = static_cast<float>(vowels.size());
   const float declTotal = std::max(kDecl * n, kDeclMax);
   const bool question = mark == '?', comma = mark == ',';
+  // French: the phrase's last full vowel (not a mute e) carries the ending.
+  int frNucleus = static_cast<int>(vowels.size()) - 1;
+  while (frNucleus > 0 && !phrase_[vowels[frNucleus].item].ipa.compare(vowels[frNucleus].byte, strlen("ə"), "ə"))
+    --frNucleus;
   const float ending = question ? kQuestionHigh : comma ? kContinuation : kFinalLow;
   size_t vi = 0;
   bool firstAccent = true;
@@ -628,7 +993,29 @@ void LangReader::endPhrase(char mark) {
         const float x = n > 1 ? static_cast<float>(vi) / (n - 1) : 0.0f;
         const float base = declTotal * x;
         const int v = static_cast<int>(vi);
-        if (v == nucleus) {
+        static const float kFrMelody = param("FR_MELODY", 1.0f);  // 0: the generic melody
+        if (lang_.finalStress && kFrMelody > 0) {
+          // French: each accentual phrase (a content word and the function words before it) rises to its last
+          // syllable; the phrase's last full syllable carries its ending: a fall in a statement or a question that
+          // starts with a question word, a rise before a comma (continuation), a higher rise in a yes/no question.
+          static const float kAp = param("FR_AP_RISE_ST", 3.0f), kNucStart = param("FR_NUC_ST", 1.0f);
+          static const float kFrLow = param("FR_FINAL_LOW_ST", -3.0f), kFrCont = param("FR_CONT_ST", 4.0f);
+          static const float kFrQ = param("FR_QUESTION_ST", 7.0f), kWhFirst = param("FR_WH_FIRST_ST", 2.5f);
+          const bool rise = (question && !wh) || comma;
+          if (v == frNucleus) {
+            synth_->setPitch(base + kNucStart);
+            synth_->setPitchEnd(rise ? base + (question ? kFrQ : kFrCont) : kFrLow);
+          } else if (v > frNucleus) {
+            synth_->setPitch(rise ? base + (question ? kFrQ : kFrCont) : kFrLow);
+          } else if (vowels[vi].stressed) {
+            const float top = base + kAp + (firstAccent && wh ? kWhFirst : 0.0f);
+            synth_->setPitch(base + 0.4f * (top - base));
+            synth_->setPitchEnd(top);
+            firstAccent = false;
+          } else {
+            synth_->setPitch(base);
+          }
+        } else if (v == nucleus) {
           synth_->setPitch(base + (question ? 0.0f : kAccent * 0.7f));
           synth_->setPitchEnd(v + 1 == static_cast<int>(vowels.size()) || !question ? ending : base + 2.0f);
         } else if (v > nucleus) {
@@ -675,6 +1062,11 @@ void LangReader::process(std::string_view text, bool final) {
           k = m;
           size_t q = m;
           if (q >= n || !isLetterCp(decodeUtf8(text, q))) break;  // a final apostrophe (po')
+        } else if (c == '-' && lang_.compounds && !word.empty()) {  // French: hyphenated words (est-ce, a-t-il)
+          size_t q = m;
+          if (q >= n || !isLetterCp(decodeUtf8(text, q))) break;
+          word += '-';
+          k = m;
         } else {
           break;
         }
@@ -685,9 +1077,11 @@ void LangReader::process(std::string_view text, bool final) {
       bool done = false;
       const bool period = k < n && text[k] == '.';
       for (size_t a = 0; a < lang_.abbrevCount && !done; ++a) {
-        if (lw != lang_.abbrev[a][0]) continue;
+        const char* abbr = lang_.abbrev[a][0];
+        const bool bare = abbr[0] == '=';  // read with or without its period (Mme)
+        if (lw != abbr + (bare ? 1 : 0)) continue;
         const bool unit = lw == "km" || lw == "kg" || lw == "cm" || lw == "mm" || lw == "min" || lw == "h";
-        if (!period && !unit) continue;
+        if (!period && !unit && !bare) continue;
         if (period && lw.size() == 1 && word[0] >= 'a' && word[0] <= 'z' && lw != "n") continue;
         std::string rest = lang_.abbrev[a][1];
         size_t sp;
@@ -728,8 +1122,43 @@ void LangReader::process(std::string_view text, bool final) {
       while (k < n && ((text[k] >= '0' && text[k] <= '9') ||
                        ((text[k] == '.' || text[k] == ',') && k + 1 < n && text[k + 1] >= '0' && text[k + 1] <= '9')))
         ++k;
+      // Digit groups apart by a space (French 1 000 000; also a no-break or narrow no-break space): a group of three
+      // digits after a space joins the number.
+      while (lang_.groupSpace && k < n) {
+        size_t m = k;
+        const uint32_t sp = decodeUtf8(text, m);
+        if (sp != ' ' && sp != 0xa0 && sp != 0x202f) break;
+        size_t e = m;
+        while (e < n && text[e] >= '0' && text[e] <= '9') ++e;
+        if (e - m != 3) break;
+        k = e;
+        while (k < n && ((text[k] >= '0' && text[k] <= '9') ||
+                         (text[k] == ',' && k + 1 < n && text[k + 1] >= '0' && text[k + 1] <= '9')))
+          ++k;
+      }
       const int source = ++sourceWord_;
       const std::string num(text.substr(i, k - i));
+      // French ordinals (1er, 1re, 2e, 3ème, 2nd, XXe excepted): the letters right after the digits.
+      if (lang_.ordinal && num.size() <= 9 && num.find_first_not_of("0123456789") == std::string::npos) {
+        size_t m = k;
+        std::string suf;
+        while (m < n) {
+          size_t q = m;
+          const uint32_t c = decodeUtf8(text, q);
+          if (!isLetterCp(c)) break;
+          appendUtf8(suf, lowerCp(c));
+          m = q;
+        }
+        static const char* const kSuffixes[] = {"er", "re", "ère", "ere", "e", "ème", "eme", "è", "nd", "nde", "ers",
+                                                "res", "ères", "es", "èmes", "emes", "nds", "ndes", nullptr};
+        if (!suf.empty() && inList(kSuffixes, suf)) {
+          std::vector<std::string> ws;
+          lang_.ordinal(std::stoull(num), suf, ws);
+          for (const std::string& w : ws) addWord(w, source);
+          i = m;
+          continue;
+        }
+      }
       // Ordinals (1º 2ª): Italian primo, seconda ...
       size_t m = k;
       const uint32_t after = k < n ? decodeUtf8(text, m) : 0;
@@ -758,6 +1187,24 @@ void LangReader::process(std::string_view text, bool final) {
       continue;
     }
     i = j;
+    if (lang_.symbols) {  // the language's words for symbols (% € &)
+      std::string sym;
+      appendUtf8(sym, cp);
+      bool said = false;
+      for (size_t y = 0; y < lang_.symbolCount && !said; ++y) {
+        if (sym != lang_.symbols[y][0]) continue;
+        const int source = ++sourceWord_;
+        std::string rest = lang_.symbols[y][1];
+        size_t sp;
+        while ((sp = rest.find(' ')) != std::string::npos) {
+          addWord(rest.substr(0, sp), source);
+          rest = rest.substr(sp + 1);
+        }
+        addWord(rest, source);
+        said = true;
+      }
+      if (said) continue;
+    }
     switch (cp) {
       case ',': case ';': case ':': case '(': case ')': case 0x2013: case 0x2014: endPhrase(','); break;
       case '.': case '!': case '?': case 0x2026: endPhrase(cp == 0x2026 ? '.' : static_cast<char>(cp)); break;

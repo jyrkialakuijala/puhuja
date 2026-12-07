@@ -2785,6 +2785,28 @@ void Synth::pushCodepoint(uint32_t cp) {
       return;
     // Syllabic mark (n̩ l̩ m̩): the consonant is the syllable's nucleus, as long as a vowel.
     case 0x329: lengthen(); return;
+    // Lowered mark (ʁ̞, the French r): the fricative before it more open, its slit LINE_LOWERED_AC times as wide:
+    // the voice goes on through it and its noise is weak.
+    case 0x31e:
+      if (hasPending_ && info(pending_.ph).cls == Cls::Fricative) {
+        static const float kLoweredAc = param("LINE_LOWERED_AC", 3.0f);
+        pending_.shape.acScale = kLoweredAc;
+      }
+      return;
+    // Raised (e̝ o̝ ø̝) and advanced (y̟) vowels: the vowel's tongue shape part of the way (LINE_RAISED_MIX,
+    // LINE_ADVANCED_MIX) toward the closer / fronter vowel of its row: e ɛ toward i, o toward u, ø toward y, y toward i.
+    case 0x31d: case 0x31f:
+      if (hasPending_ && isVowel(pending_.ph) && !pending_.shape.shapeAs) {
+        static const float kRaised = param("LINE_RAISED_MIX", 0.4f), kAdvanced = param("LINE_ADVANCED_MIX", 0.4f);
+        const Ph p = pending_.ph;
+        const Ph to = cp == 0x31f ? (p == Ph::Y ? Ph::I : p == Ph::U ? Ph::Y : Ph::Count)
+                                  : (p == Ph::E || p == Ph::EH ? Ph::I : p == Ph::O ? Ph::U : p == Ph::OE ? Ph::Y : Ph::Count);
+        if (to != Ph::Count) {
+          pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(to));
+          pending_.shape.shapeMix = cp == 0x31f ? kAdvanced : kRaised;
+        }
+      }
+      return;
     default: break;
   }
   switch (cp) {
@@ -4192,6 +4214,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // s passes at most 175 cm^3/s at 7 cmH2O where a spoken s runs 300-500, and
   // its hiss sat 18 dB under the vowels (reference 5-7), 2026-11-02.
   if (tract_ == Tract::Line) e.ac = lineSlit(tok.ph, e.ac);
+  // A lowered fricative (ʁ̞): its slit wider (Shape::acScale), keeping more of the voice and less of the hiss.
+  if (tract_ == Tract::Line && tok.shape.acScale != 1.0f && info(tok.ph).cls == Cls::Fricative) e.ac *= tok.shape.acScale;
   // (F-INIT agent26 round X, lab; 1 / < 0: as before) a word-initial f before a vowel: its slit x LINE_FI_AC (its gain,
   // jet, band, ramp and glottis below, where those are set; the vowel's opening LINE_FI_OFF_MS). The initial f was heard
   // s / θ / deleted (dict15k-29: f->s 95, del 84, θ 42; the female voice twice the male's s): its hiss sat 5-8 dB over
@@ -4688,6 +4712,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
       static const float kSNoiseLpF = param("LINE_S_NOISE_LP_FEMALE", 0.0f);  // (the female's: x this, 0: off)
       const float sLp = female_ ? kSNoiseLp * kSNoiseLpF : kSNoiseLp, shLp = female_ ? kShNoiseLp * kSNoiseLpF : kShNoiseLp;
       if (sLp > 0 || shLp > 0) e.lineNoiseLp = tok.ph == Ph::S && sLp > 0 ? sLp : tok.ph == Ph::SH && !inAffricate_ && shLp > 0 ? shLp : 0.0f; }
+    // A lowered fricative at the soft palate or the uvula (ʁ̞: Shape::place behind the hard palate) is no sibilant:
+    // no groove, no rounded lips, the jet as thick as its wide slit (a low, dull noise band) and the shared band
+    // (LINE_BACK_FRIC 0: ʃ ʒ's groove, lips and jet). (x χ ɣ and the plain ʁ keep ʃ ʒ's.)
+    static const float kBackFric = param("LINE_BACK_FRIC", 1.0f);
+    if (kBackFric > 0 && post && tok.shape.acScale != 1.0f && tok.shape.place >= 0 && tok.shape.place < 0.66f) {
+      e.lineHw = 1.0f, e.lineLip = 0.0f, e.lineJetD = 0.0f, e.lineFricLpr = 0.0f, e.lineNoiseLp = 0.0f;
+      e.lineJetMix = 1.0f, e.lineSlitScale = 1.0f, e.lineJetSmoothMs = -1.0f, e.lineJetFcMin = e.lineJetFcMax = 0.0f;
+    }
     { static const float kFiJetD = param("LINE_FI_JET_D", -1.0f), kFiLpr = param("LINE_FI_LPR", 4.0780098f), kFiHw = param("LINE_FI_HW", -1.0f);
       static const float kFiJetDF = param("LINE_FI_JET_D_F", -1.0f);  // (F-INIT: the jet, band and lip-teeth contact; < 0: as before)
       if (fiTok && kFiJetD >= 0) e.lineJetD = kFiJetD;
@@ -7246,9 +7278,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
       e.ac = kNasAcCs * (tok.ph == Ph::M ? kNasAcMx : tok.ph == Ph::NG ? kNasAcNgx : 1.0f);
   }
   // A nasal vowel (Shape::nasal; French ɑ̃ ɛ̃ ɔ̃ œ̃): the velum lowers as the vowel begins and stays down through it,
-  // the port 0.7 of a nasal consonant's (the mouth stays open, so the nose is a side branch, not the only way out).
+  // the port LINE_NASAL_VOWEL_PORT x a nasal consonant's (1: as wide; at 0.7 the French ones were heard as oral
+  // vowels: sans as ça, main as met).
   if (tract_ == Tract::Line && isVowel(tok.ph) && tok.shape.nasal > 0) {
-    e.an = kAnNasal * 0.7f * tok.shape.nasal;
+    static const float kNasalVowelPort = param("LINE_NASAL_VOWEL_PORT", 1.0f);
+    e.an = kAnNasal * kNasalVowelPort * tok.shape.nasal;
     e.anMs = 30.0f;
   }
   // English nasalizes a vowel before a nasal through most of it: the velum

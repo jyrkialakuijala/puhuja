@@ -130,3 +130,15 @@ release to 66.5 %; with the final tables (lang_build.py --gain 1) 65.4 % of the 
 words changes every later word's waveform in its shard (the folds carry over). Pitfalls: Whisper writes the accented forms (sì, perché) and the unaccented ones (si, perche)
 as it likes, hence the lenient line; whole patches of one hard sound (only ʎ words) make it hallucinate subtitles
 credits, so a sound's list test only compares variants with each other.
+
+French (`--lang fr`, `language="fr"`), 2026-12-07: `lang_build.py fr` holds out 89.7 % exact (stress place 96.0 %). The
+first reader took 16.2 % of the frequent words and 9.8 % of the rarer ones: about half the patches came back empty
+(the recognizer's "..."), and ʁ, a plain ʒ-like slit at the uvula, hissed louder than the vowels and was heard as ʃ s.
+Variants were compared on the 576 most frequent words (`--words`, both voices, 2304 draws; noise about +-2.5 %): the
+lowered ʁ̞ (a 3x wider slit, voiced, its noise low) 22 -> 36 %, e in ɪ's shape and a fronted y (FR_VOWELS 3) 35 ->
+39 %; the final fall -3 st instead of -6 and the phrase-final long vowel helped a little; aspirated p t k (FR_ASPIRATE
+1) made no difference beyond the noise, so French keeps them unaspirated; a tapped r, ɣ and rounder nasal vowels
+(FR_NASAL_Q) were worse. Final tables and defaults: 42.6 % of the frequent words (male 46.2, female 38.9; lenient
+43.8 %) and 27.4 % of the rarer ones. The weakest sounds then: ø (peu, peux heard as peau, beau), ɥ (lui as oui),
+y, and the nasal vowels (bon as bois, temps as to). Single words in French are hard for the recognizer: sentences
+are heard far better than the word list suggests.

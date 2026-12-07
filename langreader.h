@@ -1,4 +1,4 @@
-// Text reader for the languages besides English and Finnish (Italian; French and German to follow): words ->
+// Text reader for the languages besides English and Finnish (Italian, French; German to follow): words ->
 // IPA with stress -> Synth::pushText.
 //
 // Pronunciation, as for English (english.h): letter-to-sound rules learned from the Wiktionary lexicon give a
@@ -62,6 +62,10 @@ class LangReader {
   std::vector<Item> phrase_;
   std::string* capture_ = nullptr;  // ipaOf: the phrases go here instead of the synth
   bool doubleNext_ = false;  // raddoppiamento sintattico: the next word's first consonant is long
+  std::string liaison_;      // French: the last word's liaison consonant, said if the next word starts with a vowel
+  bool whPhrase_ = false;    // French: the phrase starts with a question word (its question falls)
+  bool unaccented_ = false;  // French: the next word is said without its accent (a number word before the last)
+  void frenchPhrase();       // French: mute e dropped, the last vowel long and accented, r and vowels in French shape
 };
 
 }  // namespace puhuja
