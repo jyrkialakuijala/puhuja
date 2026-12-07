@@ -626,7 +626,7 @@ bool isEmotiveWord(const std::string& t) {
 // st, the second at least kRepeatSecondAbove above it, falling kRepeatFall
 // within its vowel, after a pause of kRepeatPauseStops (~15 ms each).
 constexpr size_t kRepeatWithin = 5;
-const float kRepeatRise = param("EN_REPEAT_RISE", 1.8980883f), kRepeatSecondAbove = param("EN_REPEAT_ABOVE", 1.0405549f), kRepeatFall = param("EN_REPEAT_FALL", 3.04817f);
+const float kRepeatRise = param("EN_REPEAT_RISE", 1.8980883f), kRepeatSecondAbove = param("EN_REPEAT_ABOVE", 1.0405549f), kRepeatFall = param("EN_REPEAT_FALL", 3.23106038f);
 const int kRepeatPauseStops = static_cast<int>(param("EN_REPEAT_PAUSE_STOPS", 3));  // Jyrki 2026-11-10: "to help them help themselves" confusing
 const float kRepeatSecondLen = param("EN_REPEAT_LEN", 1.0006443f);  // the repeated word's length x this
 constexpr float kQuoteLift = 1.0f;       // st: quoted speech
@@ -670,7 +670,7 @@ const float kPauseVariation = param("EN_PAUSE_VARIATION", 0.15f); // +- share
 const float kFinalLengthSentence = param("kFinalLengthSentence", 1.3f) /* 1.17: the sentence-final word was 1.18x a content word, goog 1.41, reference readings 1.21 */, kFinalLengthPhrase = param("kFinalLengthPhrase", 1.1501482f);  // final lengthening
 constexpr float kFinalLengthClause = 1.25f;  // before ; or :
 const float kFunctionWordVowel = param("kFunctionWordVowel", 0.78431374f);  // vowel length in a function word inside the phrase
-const float kFinalCodaSonorant = param("EN_FINAL_CODA_SON", 3.3939843f);  // a phrase-final l m n ŋ coda
+const float kFinalCodaSonorant = param("EN_FINAL_CODA_SON", 3.5976234f);  // a phrase-final l m n ŋ coda
 const float kFinalCodaFricative = param("EN_FINAL_CODA_FRIC", 2.7734774f);  // a phrase-final s ʃ f θ after a vowel or sonorant
 const int kSentencePauseStops = static_cast<int>(param("EN_SENTENCE_PAUSE_STOPS", 10));  // + the breath before the next sentence
 constexpr int kDashPauseStops = 8;        // parenthesis: ~120 ms
