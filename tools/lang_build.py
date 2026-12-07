@@ -47,9 +47,13 @@ LANGS = {
                bad_tags=["regional", "dialectal", "Milan", "Italy,Northern", "Central-and-Southern-Italy",
                          "Tuscany", "nonstandard", "proscribed", "traditional", "letter,name"]),
     "fr": dict(name="French", kaikki="French.tsv", freq="fr_50k.txt", letters="àâæçéèêëîïôœùûüÿ'",
-               stress="final", rewrite=[("g", "ɡ"), ("r", "ʁ"), ("tʃ", "t͡ʃ"), ("dʒ", "d͡ʒ")],
+               stress="final", rewrite=[("g", "ɡ"), ("r", "ʁ"), ("ɾ", "ʁ"), ("tʃ", "t͡ʃ"), ("dʒ", "d͡ʒ")],
                bad_tags=["Canada", "Quebec", "Belgium", "Switzerland", "regional", "dialectal", "dated", "Africa",
-                         "Louisiana", "Acadia", "Southern-France", "Meridional", "letter,name"]),
+                         "Louisiana", "Acadia", "Southern-France", "Meridional", "letter,name", "archaic"],
+               # French: optional sounds (p(ə)tit) said, as in a careful reading of a single word; a written stress
+               # mark is no sign of the standard entry (French has none); the verb's est, not the noun's; ca (ça written
+               # without its cedilla) as ça; no other unaccented spellings (the e of travaille is not travaillé's).
+               optional="keep", stress_bonus=False, accent_aliases=False, prefer={"est": "/ɛ/", "ca": "/sa/"}),
     "de": dict(name="German", kaikki="German.tsv", freq="de_50k.txt", letters="äöüß",
                stress="initial", rewrite=[("c\u0327", "ç"), ("\u030d", "\u0329"), ("ˑ", ""), ("\u032f\u032f", "\u032f"),
                                           ("\u0329\u0329", "\u0329"), ("ɮ", "l"), ("ʋ", "v"), ("ɹ", "ʁ"),
@@ -131,8 +135,9 @@ def is_vowel_token(t):
     return bool(t) and t[0] in VOWELS and "̯" not in t
 
 
-def tokenize(ipa, rewrite, pre=()):
+def tokenize(ipa, rewrite, optional=None, pre=()):
     """IPA -> tuple of tokens, or None if the entry is unusable (optional parts, spaces, unknown symbols).
+    optional="keep": an optional part in parentheses is kept (p(ə)tit -> pətit).
     pre: rewrites before the check for optional parts (German /(ʔ)aˈlaɪn/)."""
     s = ipa.strip()
     if len(s) < 3 or s[0] not in "/[" or s[-1] not in "/]":
@@ -140,6 +145,8 @@ def tokenize(ipa, rewrite, pre=()):
     s = unicodedata.normalize("NFD", s[1:-1])
     for a, b in pre:
         s = s.replace(unicodedata.normalize("NFD", a), unicodedata.normalize("NFD", b))
+    if optional == "keep" and "(" in s:
+        s = s.replace("(", "").replace(")", "")
     if any(c in s for c in "() ‿-|~,"):
         return None
     s = s.replace("\u035c", TIE)  # tie below
@@ -183,11 +190,11 @@ def tokenize(ipa, rewrite, pre=()):
     return tuple(out)
 
 
-def entry_score(ipa, pos, tags, bad_tags, good_tags=()):
+def entry_score(ipa, pos, tags, bad_tags, stress_bonus=True, good_tags=()):
     sc = 0
     if any(g in tags for g in good_tags):
         sc += 2
-    if "ˈ" in ipa and sum(c in VOWELS for c in ipa) >= 2:
+    if stress_bonus and "ˈ" in ipa and sum(c in VOWELS for c in ipa) >= 2:
         sc += 1  # a word of two or more syllables: its own stress written out
     if pos in ("character", "letter", "symbol", "prefix", "suffix", "infix", "abbrev", "name"):
         sc -= 6  # a letter's name, an affix, a proper name: not the word
@@ -212,15 +219,19 @@ def load_lexicon(cfg):
         w = unicodedata.normalize("NFC", word).lower()
         if not w or not set(w) <= letters or len(w) > 30 or w.startswith("'"):
             continue
-        toks = tokenize(ipa, cfg["rewrite"], cfg.get("pre", ()))
+        toks = tokenize(ipa, cfg["rewrite"], cfg.get("optional"), cfg.get("pre", ()))
         if toks is not None and cfg.get("fix"):
             toks = FIXES[cfg["fix"]](toks)
         if toks is None or len(toks) > 2 * len(w) + 2:
             continue
-        sc = entry_score(ipa, parts[2] if len(parts) > 2 else "", tags, cfg["bad_tags"], cfg.get("good_tags", ())) + (cfg.get("case_bonus", 1) if word == w else 0)  # the lower-case spelling first
+        sc = entry_score(ipa, parts[2] if len(parts) > 2 else "", tags, cfg["bad_tags"], cfg.get("stress_bonus", True),
+                         cfg.get("good_tags", ())) + (cfg.get("case_bonus", 1) if word == w else 0)  # the lower-case spelling first
         if w not in best or sc > best[w][0]:
             best[w] = (sc, n, toks)
-    return {w: v[2] for w, v in best.items()}
+    out = {w: v[2] for w, v in best.items()}
+    for w, ipa in cfg.get("prefer", {}).items():  # the entry to use where the scoring picks another
+        out[w] = tokenize(ipa, cfg["rewrite"], cfg.get("optional"))
+    return out
 
 
 def load_ranks(path):
@@ -352,7 +363,8 @@ def fix_stress(ph, mode):
             if i != keep:
                 ph[i] = base(ph[i])
     elif not prim and len(vow) >= 2:
-        pick = vow[0] if mode == "initial" else vow[-1] if mode == "final" else vow[-2]
+        full = [i for i in vow if base(ph[i]) != "ə"] or vow  # final: the last full vowel (French prendre)
+        pick = vow[0] if mode == "initial" else full[-1] if mode == "final" else vow[-2]
         ph[pick] = "ˈ" + ph[pick]
     return tuple(ph)
 
@@ -524,7 +536,7 @@ def main():
     train = {key(w): lex[w] for w in lex if w not in held}
     # Words of the frequency list written without their accent (Italian "perche", "piu", "cosi" in subtitles): the
     # accented word's pronunciation, stored as an exception only (the rules do not learn from them).
-    accents = {"a": "àá", "e": "èé", "i": "ìí", "o": "òó", "u": "ùú"}
+    accents = {"a": "àá", "e": "èé", "i": "ìí", "o": "òó", "u": "ùú"} if cfg.get("accent_aliases", True) else {}
     letters = set("abcdefghijklmnopqrstuvwxyz") | set(cfg["letters"])
     aliases = {}
     for w in ranks:

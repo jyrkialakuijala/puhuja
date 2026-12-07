@@ -112,7 +112,7 @@ the start on the full dictionary and pairs, two runs, each in a new word order.
 
 ## 5. Other languages (`-lang`)
 
-The readers of langreader.cc (Italian first; French and German to follow) have their own dictionary test,
+The readers of langreader.cc (Italian, French, German) have their own dictionary test,
 `tools/dict_rank_lang.py --lang it`: the 2000 most frequent words of dict/freq/it_50k.txt plus 500 drawn (seed 1)
 from the ranks 10000-50000, one word per line, shuffled, both voices, patches of 17 and 23 words with 0.35 s gaps,
 judged by the multilingual faster-whisper `medium` with `language="it"` (4 draws per word). A word is right when it
@@ -131,11 +131,23 @@ words changes every later word's waveform in its shard (the folds carry over). P
 as it likes, hence the lenient line; whole patches of one hard sound (only ʎ words) make it hallucinate subtitles
 credits, so a sound's list test only compares variants with each other.
 
+French (`--lang fr`, `language="fr"`), 2026-12-07: `lang_build.py fr` holds out 89.7 % exact (stress place 96.0 %). The
+first reader took 16.2 % of the frequent words and 9.8 % of the rarer ones: about half the patches came back empty
+(the recognizer's "..."), and ʁ, a plain ʒ-like slit at the uvula, hissed louder than the vowels and was heard as ʃ s.
+Variants were compared on the 576 most frequent words (`--words`, both voices, 2304 draws; noise about +-2.5 %): the
+lowered ʁ̞ (a 3x wider slit, voiced, its noise low) 22 -> 36 %, e in ɪ's shape and a fronted y (FR_VOWELS 3) 35 ->
+39 %; the final fall -3 st instead of -6 and the phrase-final long vowel helped a little; aspirated p t k (FR_ASPIRATE
+1) made no difference beyond the noise, so French keeps them unaspirated; a tapped r, ɣ and rounder nasal vowels
+(FR_NASAL_Q) were worse. Final tables and defaults: 42.6 % of the frequent words (male 46.2, female 38.9; lenient
+43.8 %) and 27.4 % of the rarer ones. The weakest sounds then: ø (peu, peux heard as peau, beau), ɥ (lui as oui),
+y, and the nasal vowels (bon as bois, temps as to). Single words in French are hard for the recognizer: sentences
+are heard far better than the word list suggests.
+
 German (`--lang de`), 2026-12-07: the builder's held-out words (5 % of the dictionary outside the 20000 most frequent)
 are 70.3 % exact by the letter rules alone, 72.8 % through the whole reader (inflection from a known form, compounds
 split on known words; glottal stops ignored). The dictionary test started at 36 % of the frequent words; the trilled r
 before a vowel (DE_R_TRILL 2, the coda keeps ʁ / ɐ̯) and t͡s said as t + s (DE_TS_SPLIT 1) took it to 46.6 %, both
-uvular-r-everywhere (DE_R_TRILL 1: 41.2 % with the rest) and the approximant v (DE_V_APPROX 1: -4 points) were worse;
+the trill everywhere (DE_R_TRILL 1: 41.2 % with the rest) and the approximant v (DE_V_APPROX 1: -4 points) were worse;
 with ɐ fully toward a (LANG_SCHWA_A_MIX 1, LANG_NONSYL_LEN 1) and ü toward i (DE_Y_I_MIX 0.35) 49.6 % of the frequent
 words (male 52.8 %, female 46.4 %; lenient 50.1 %) and 27.6 % of the rarer ones. The variant runs here compare the
 2000 frequent words only (`--rare 0`); knobs reach the renders through GRID_PARAMS (the tool drops PUHUJA_PARAMS).

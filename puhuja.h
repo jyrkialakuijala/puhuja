@@ -405,6 +405,7 @@ class Synth {
     // from y's toward ø's (a lax, lower, more central tongue with the lips still rounded).
     unsigned char shapeAs = 0;
     float shapeMix = 1;
+    float acScale = 1;  // the constriction's opening x this (ʁ̞: a lowered fricative, its slit wider)
     // nasal: a nasal vowel (French ɑ̃ ɛ̃ ɔ̃ œ̃): the velum lowered through the whole vowel, its port this share of
     // a nasal consonant's (0: oral).
     float nasal = 0;
