@@ -2757,9 +2757,22 @@ void Synth::pushCodepoint(uint32_t cp) {
         break;
       // ɐ: the near-open central vowel (German -er, vocalized r): the schwa's neutral tongue lowered toward a's
       // open jaw (LANG_SCHWA_A_MIX of the way).
-      case 0x250: { static const float kMix = param("LANG_SCHWA_A_MIX", 1.0f); shaped(Ph::Schwa, -1.0f, Ph::A, kMix); return; }
+      // LANG_SCHWA_DARK (owner 2026-12-07, "in 'aber' the e is a darker variant"): toward which a: 0 the central a,
+      // 1 ʌ (further back; the owner by ear: "I think new is best from these"), 2 ɑ (back, the darkest).
+      case 0x250: {
+        static const float kMix = param("LANG_SCHWA_A_MIX", 1.0f);
+        static const int kDark = static_cast<int>(param("LANG_SCHWA_DARK", 1.0f) + 0.5f);
+        shaped(Ph::Schwa, -1.0f, kDark == 2 ? Ph::AA : kDark == 1 ? Ph::AH : Ph::A, kMix);
+        return;
+      }
       // Non-syllabic mark (ɪ̯ ʊ̯ ɐ̯ of German diphthongs and the vocalized r): the vowel before it is the glide of
       // its syllable, not a nucleus: a short transit (LANG_NONSYL_LEN of its length) out of the vowel before.
+      // Half-long mark ˑ: the vowel before it LANG_HALF_LONG times as long (German phrase-final lengthening).
+      case 0x2d1: {
+        static const float kLen = param("LANG_HALF_LONG", 1.5f);
+        if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;
+        return;
+      }
       case 0x32f: {
         static const float kLen = param("LANG_NONSYL_LEN", 1.0f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;

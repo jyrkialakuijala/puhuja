@@ -1380,9 +1380,37 @@ void LangReader::frenchPhrase() {
     if (!gone[s]) phrase_[u[s].item].ipa += u[s].text;
 }
 
+// German phrase-final lengthening (owner 2026-12-07, "'weg' the e could be longer in German"): the phrase's last
+// stressed vowel, when short, gets the half-long mark ˑ (DE_FINAL_HALF_LONG 0: off).
+template <class Items> static void halfLongLast(Items& phrase) {
+  for (size_t i = phrase.size(); i-- > 0;) {
+    std::string& t = phrase[i].ipa;
+    const size_t st = t.rfind("ˈ");
+    if (st == std::string::npos) continue;
+    for (size_t k = st + std::string("ˈ").size(); k < t.size();) {
+      const size_t at = k;
+      decodeUtf8(t, k);
+      if (!isVowelText(t.substr(at, k - at).c_str())) continue;
+      size_t e = k;  // past the vowel's combining marks
+      while (e < t.size()) {
+        size_t n = e;
+        const uint32_t cp = decodeUtf8(t, n);
+        if (!((cp >= 0x300 && cp <= 0x36f) || cp == 0x2d0 || cp == 0x2d1)) break;
+        if (cp == 0x2d0 || cp == 0x2d1) return;  // already long
+        e = n;
+      }
+      t.insert(e, "ˑ");
+      return;
+    }
+    return;
+  }
+}
+
 void LangReader::endPhrase(char mark) {
   if (phrase_.empty()) return;
   if (lang_.schwaDrop) frenchPhrase();
+  static const float kDeHalfLong = param("DE_FINAL_HALF_LONG", 1.0f);
+  if (kDeHalfLong > 0 && !std::strcmp(lang_.code, "de")) halfLongLast(phrase_);
   const bool wh = whPhrase_;
   whPhrase_ = false;
   liaison_.clear();
