@@ -150,4 +150,4 @@ before a vowel (DE_R_TRILL 2, the coda keeps ʁ / ɐ̯) and t͡s said as t + s (
 the trill everywhere (DE_R_TRILL 1: 41.2 % with the rest) and the approximant v (DE_V_APPROX 1: -4 points) were worse;
 with ɐ fully toward a (LANG_SCHWA_A_MIX 1, LANG_NONSYL_LEN 1) and ü toward i (DE_Y_I_MIX 0.35) 49.6 % of the frequent
 words (male 52.8 %, female 46.4 %; lenient 50.1 %) and 27.6 % of the rarer ones. The variant runs here compare the
-2000 frequent words only (`--rare 0`); knobs reach the renders through GRID_PARAMS (the tool drops PUHUJA_PARAMS).
+2000 frequent words only (`--rare 0`); knobs reach the renders through GRID_PARAMS (the tool drops PUHUJA_PARAMS). After the merge with French, the coda ʁ as French's lowered ʁ̞ (DE_R_LOWERED 1) took the 2000 frequent words from 47.8 to 50.4 % (4032/8000 draws, every voice and patch size up, about 2 sd).

@@ -1179,6 +1179,9 @@ void LangReader::addWord(const std::string& raw, int source) {
     } else if (kTrill > 0) {
       replaceAll("ʁ", "r");
     }
+    // DE_R_LOWERED 1: the ʁ left (after a vowel) as the lowered ʁ̞, a wider slit with less noise (0: ʁ).
+    static const float kLowered = param("DE_R_LOWERED", 1.0f);
+    if (kLowered > 0) replaceAll("ʁ", "ʁ̞");
     if (kTs > 0) replaceAll("t͡s", "ts");
     if (kV > 0) replaceAll("v", "ʋ");
   }
