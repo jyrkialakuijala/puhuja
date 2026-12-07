@@ -643,7 +643,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
         // the same vowel inside the phrase (both voices), the reference readers' 1.19 (1.12-1.25).
         { static const float kFinVowelLen = param("EN_FINAL_VOWEL_LEN", 1.0f); if (phraseFinal && kFinVowelLen != 1.0f) prc *= kFinVowelLen; }
         // (PROS agent28: knobs EN_NONFINAL_SYL_VOWEL / EN_POLY_VOWEL; long words ran 1.3-1.4x the reference readers' relative length)
-        { static const float kNonFinSyl = param("EN_NONFINAL_SYL_VOWEL", 0.82533632f), kPoly = param("EN_POLY_VOWEL", 0.754717f);
+        { static const float kNonFinSyl = param("EN_NONFINAL_SYL_VOWEL", 0.874856503f), kPoly = param("EN_POLY_VOWEL", 0.754717f);
         if (!inLastSyllable) prc *= kNonFinSyl;
         if (vowels > 1) prc *= kPoly; }
         if (!stressed) {
@@ -1986,7 +1986,7 @@ void applyForeign(std::vector<EnglishReader::Word>& phrase, const ForeignWord (&
 const float kArcStartDb = param("EN_ARC_START_DB", 0.97094432f), kArcEndDb = param("EN_ARC_END_DB", -2.1459072f);  // (-3: with the end release too steep)
 static const float kCreakBelow = param("EN_CREAK_BELOW", -6.5f);  // st: statement endings this low get creaky voice (-5: nearly all)
 constexpr float kPressedAccent = 0.9f, kLaxUnstressed = 1.08f, kLaxFinal = 1.12f;  // glottal opening
-const float kAccentDb = param("EN_ACCENT_DB", 1.4829888f), kFunctionWordDb = param("EN_FUNC_WORD_DB", -1.4705882f);
+const float kAccentDb = param("EN_ACCENT_DB", 1.4829888f), kFunctionWordDb = param("EN_FUNC_WORD_DB", -1.55882353f);
 const float kSecondaryDb = param("kSecondaryDb", -4.0344977f), kUnstressedDb = param("kUnstressedDb", 1.9538567f);
 const float kSecondaryPreDb = param("kSecondaryPreDb", 2.763968f);  // a secondary stress before the primary (see the level rule; Jyrki 2026-11-06: "gen-sp4 is the best, but probably sp3 would be better", then "sp3 is better"; kennedy 788 vs 798)
 const float kSecondaryVowelLength = param("kSecondaryVowelLength", 1.3609469f) /* cost 0.0307218938484690 wobble */ /* 1.19 from the timing search made the secondary-stress syllable as long as the primary */, kInitialRLength = 1.0f;

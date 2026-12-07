@@ -58,7 +58,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_8_HA", -0.779129163f},
     {"LINE_CAV_8_HL", 0.127088616f},  // force2 (2026-12-05)
     {"LINE_CAV_9_FA", 0.113635598f},
-    {"LINE_CAV_9_FL", 0.446755162f},
+    {"LINE_CAV_9_FL", 0.473560472f},
     {"LINE_CAV_9_HA", 0.67933342f},  // force2 (2026-12-05)
     {"LINE_ROOM_TONE", 0.0399166492f},  // force2 (2026-12-06)
     {"LIQ_J_APH", 0.929209508f},
@@ -111,7 +111,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_TR_D_PRESS@f", 1.0f},  // ONSET agent36 #1: female word-initial dɹ, CL agent20's fricated alveolar slit
     {"LINE_TR_D_SLIT_X@f", 0.83f},
     {"LINE_TR_D_FRIC@f", 3.0f},
-    {"BREATH_PUNCT", 0.30597086f},  // run8
+    {"BREATH_PUNCT", 0.288651755f},  // run8
     {"LINE_CAV_0_FA", 0.160806581f},  // run8
     {"LIQ_R_APH", 0.600348938f},  // run11
     {"RED_S_N_LAB", 0.0955288463f},  // run122
@@ -122,7 +122,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_14_HA", -0.0242015352f},  // run8
     {"LINE_CAV_1_HL", 0.363266771f},  // run8
     {"LINE_CAV_8_FL", -0.180381297f},  // force2 (2026-12-05)
-    {"LIQ_J_LIPA", 1.03646655f},  // run8
+    {"LIQ_J_LIPA", 1.09865454f},  // run8
     {"LIQ_W_MIX", 0.479652937f},  // run8
     {"LINE_CAV_0_HA", 0.467348081f},  // run7
     {"LINE_CAV_10_HA", 0.677442958f},  // run7

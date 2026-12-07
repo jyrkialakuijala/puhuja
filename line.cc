@@ -357,7 +357,7 @@ void TransmissionLine::sinusPressures() {
 
 const float kNoiseAsPressure = param("LINE_NOISE_P", 2.76497325f);  // as a flow drive the hiss grew only 0.45 dB per dB of gain (s stuck 18 dB under the vowels); as a section pressure x2 it sits at -9, the reference readings -5..-7 (2026-11-02)  // > 0: inject the turbulence as a section pressure (scaled by this) instead of an interface flow
 const float kExpandHold = param("LINE_EXPAND_HOLD", 0.6003093f);  // a voiced closure's cavity pressure is held near this share of the lungs'
-const float kExpandLp = param("LINE_EXPAND_LP", 53.307817f);  // > 0: the voiced closure's expansion follows the cavity pressure low-passed at this (Hz), not as an acoustic shunt; 0: the instantaneous pressure (b's voice bar silent)
+const float kExpandLp = param("LINE_EXPAND_LP", 56.506286f);  // > 0: the voiced closure's expansion follows the cavity pressure low-passed at this (Hz), not as an acoustic shunt; 0: the instantaneous pressure (b's voice bar silent)
 const float kHumpReleaseMs = param("LINE_HUMP_RELEASE_MS", 40.0f);  // the constriction's area releases with this time constant beyond kHumpFastTo
 // The hump's sampled minimum held at the commanded area (0: off, the cos^2 sampled at the section centres as before; 1: the
 // hump's profile divided by its largest sampled value, so the section nearest the centre always reaches acEff; between, a
