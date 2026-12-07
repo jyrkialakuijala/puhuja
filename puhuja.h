@@ -335,6 +335,8 @@ class Synth {
   // IPA as written, for the readers of other languages (langreader.h): z is a voiced z (not Finnish "ts"), x a
   // voiceless velar fricative (not "ks"), v a labiodental fricative (not the Finnish approximant ʋ). Off by default.
   void setIpaStrict(bool on) { ipaStrict_ = on; }
+  // Strict IPA: y said with its tongue this share of the way to i's (German ü, fronter than the Finnish y; 0: y).
+  void setFrontRoundedI(float mix) { frontRoundedI_ = mix; }
 
   // Intonation: pitch of the next pushed phoneme (if a vowel), in semitones
   // relative to the base pitch. Overrides the built-in stress / first-syllable
@@ -614,6 +616,7 @@ class Synth {
   Token pending_{};
   uint8_t stressMark_ = 0;  // stress mark waiting for the next phoneme
   bool ipaStrict_ = false;  // setIpaStrict
+  float frontRoundedI_ = 0;  // setFrontRoundedI
   bool tieNext_ = false;  // a tie bar (U+0361) was read: the next fricative is the release of the plosive before it
   float nextPitch_ = kNoPitch;  // setPitch() value waiting for the next phoneme
   float nextPitchEnd_ = kNoPitch;  // setPitchEnd() value

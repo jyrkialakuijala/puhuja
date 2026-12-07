@@ -51,10 +51,72 @@ LANGS = {
                bad_tags=["Canada", "Quebec", "Belgium", "Switzerland", "regional", "dialectal", "dated", "Africa",
                          "Louisiana", "Acadia", "Southern-France", "Meridional", "letter,name"]),
     "de": dict(name="German", kaikki="German.tsv", freq="de_50k.txt", letters="äöüß",
-               stress="initial", rewrite=[("g", "ɡ"), ("r", "ʁ"), ("ʀ", "ʁ"), ("tʃ", "t͡ʃ"), ("pf", "p͡f"), ("ts", "t͡s")],
+               stress="initial", rewrite=[("c\u0327", "ç"), ("\u030d", "\u0329"), ("ˑ", ""), ("\u032f\u032f", "\u032f"),
+                                          ("\u0329\u0329", "\u0329"), ("ɮ", "l"), ("ʋ", "v"), ("ɹ", "ʁ"),
+                                          ("g", "ɡ"), ("r", "ʁ"), ("ʀ", "ʁ"), ("tʃ", "t͡ʃ"), ("pf", "p͡f"), ("ts", "t͡s")],
                bad_tags=["Austria", "Switzerland", "Southern-Germany", "regional", "dialectal", "colloquial",
-                         "Bavaria", "letter,name"]),
+                         "Bavaria", "letter,name"],
+               pre=[("(ʔ)", ""), ("(ː)", ""), ("(ˌ)", ""), ("(t)", ""), ("(p)", ""), ("(k)", ""), ("(d)", ""),
+                    ("(ə)", "ə"), ("(ɐ̯)", "ɐ̯")],
+               good_tags=["Standard-German", "Germany"], fix="de", known=True, case_bonus=3),
 }
+
+# German tokens the synth reads (strict IPA), without stress and length marks.
+DE_TOKENS = set("a e i o u y ø œ ɛ ɔ ə ɐ ɪ ʊ ʏ ɑ ɪ̯ ʊ̯ ʏ̯ ɐ̯ i̯ u̯ ɑ̃ ɔ̃ ɛ̃ œ̃ õ ã p b t d k ɡ m n ŋ f v s z ʃ ʒ ç x χ h j l "
+                "ʁ ʔ p͡f t͡s t͡ʃ d͡ʒ w θ".split())
+
+
+def fix_de(toks):
+    """One spelling for each German sound: a schwa + r before a consonant or the word's end is ɐ (Vater, verstehen),
+    an r after a long vowel or ɛ there the offglide ɐ̯ (der, Uhr, verstehen); syllabic n l m ŋ (written or not:
+    Kirchen /ˈkɪʁçn/) as schwa + the consonant; the ach-sound χ after a, x after the other vowels; a non-syllabic i
+    before a vowel j; no word-initial glottal stop (the reader puts one before every vowel-initial word). None: a
+    sound the synth lacks."""
+    obstruents = {"p", "b", "t", "d", "k", "ɡ", "f", "v", "s", "z", "ʃ", "ʒ", "ç", "x", "χ", "p͡f", "t͡s", "t͡ʃ", "d͡ʒ"}
+    out = []
+    for i, t in enumerate(toks):
+        if i == 0 and t == "ʔ":
+            continue
+        nxt = toks[i + 1] if i + 1 < len(toks) else None
+        if t in ("n", "l", "m") and out and out[-1] in obstruents and (nxt is None or not is_vowel_token(nxt)):
+            out.append("ə")
+        if t in ("x", "χ"):
+            t = "χ" if out and base(out[-1]).rstrip("ː") == "a" else "x"
+        if t == "i̯" and nxt is not None and is_vowel_token(nxt):
+            t = "j"
+        out.append(t)
+    res = []
+    for i, t in enumerate(out):
+        if t in ("n̩", "l̩", "m̩", "ŋ̩"):
+            res += ["ə", t[0]]
+            continue
+        nxt = out[i + 1] if i + 1 < len(out) else None
+        coda = nxt is None or not is_vowel_token(nxt)
+        if t == "ʁ" and coda and res and is_vowel_token(res[-1]):
+            prev = res[-1]
+            if base(prev) == "ə" or (prev == "a" and nxt is None and any(is_vowel_token(x) for x in res[:-1])):  # (/aɪ̯nar/: einer)
+                res[-1] = prev[:-1] + "ɐ"
+                continue
+            if "ː" in prev or base(prev) == "ɛ":
+                res.append("ɐ̯")
+                continue
+        res.append(t)
+    # Diphthongs written without their non-syllabic mark (heraus [hɛˈʁaus]) and eu as ɔʏ̯ throughout.
+    for i in range(1, len(res)):
+        p, t = base(res[i - 1]), res[i]
+        if p == "a" and t in ("u", "ʊ"):
+            res[i] = "ʊ̯"
+        elif p == "a" and t in ("i", "ɪ", "i̯", "ɛ̯", "e̯"):
+            res[i] = "ɪ̯"
+        elif p == "ɔ" and t in ("ɪ̯", "ʏ", "y", "i", "ɪ", "i̯", "y̯", "ø̯"):
+            res[i] = "ʏ̯"
+    for t in res:
+        if base(t).replace("ː", "") not in DE_TOKENS:
+            return None
+    return tuple(res) if res else None
+
+
+FIXES = {"de": fix_de}
 
 VOWELS = set("aeiouyøœɛɔəɐɪʊʏɑæɜɒʌɨɯɶɤɵʉ")
 # Combining marks kept on a token: nasal (◌̃), syllabic (◌̩), non-syllabic (◌̯); others are dropped.
@@ -69,12 +131,15 @@ def is_vowel_token(t):
     return bool(t) and t[0] in VOWELS and "̯" not in t
 
 
-def tokenize(ipa, rewrite):
-    """IPA -> tuple of tokens, or None if the entry is unusable (optional parts, spaces, unknown symbols)."""
+def tokenize(ipa, rewrite, pre=()):
+    """IPA -> tuple of tokens, or None if the entry is unusable (optional parts, spaces, unknown symbols).
+    pre: rewrites before the check for optional parts (German /(ʔ)aˈlaɪn/)."""
     s = ipa.strip()
     if len(s) < 3 or s[0] not in "/[" or s[-1] not in "/]":
         return None
     s = unicodedata.normalize("NFD", s[1:-1])
+    for a, b in pre:
+        s = s.replace(unicodedata.normalize("NFD", a), unicodedata.normalize("NFD", b))
     if any(c in s for c in "() ‿-|~,"):
         return None
     s = s.replace("\u035c", TIE)  # tie below
@@ -118,8 +183,10 @@ def tokenize(ipa, rewrite):
     return tuple(out)
 
 
-def entry_score(ipa, pos, tags, bad_tags):
+def entry_score(ipa, pos, tags, bad_tags, good_tags=()):
     sc = 0
+    if any(g in tags for g in good_tags):
+        sc += 2
     if "ˈ" in ipa and sum(c in VOWELS for c in ipa) >= 2:
         sc += 1  # a word of two or more syllables: its own stress written out
     if pos in ("character", "letter", "symbol", "prefix", "suffix", "infix", "abbrev", "name"):
@@ -145,10 +212,12 @@ def load_lexicon(cfg):
         w = unicodedata.normalize("NFC", word).lower()
         if not w or not set(w) <= letters or len(w) > 30 or w.startswith("'"):
             continue
-        toks = tokenize(ipa, cfg["rewrite"])
+        toks = tokenize(ipa, cfg["rewrite"], cfg.get("pre", ()))
+        if toks is not None and cfg.get("fix"):
+            toks = FIXES[cfg["fix"]](toks)
         if toks is None or len(toks) > 2 * len(w) + 2:
             continue
-        sc = entry_score(ipa, parts[2] if len(parts) > 2 else "", tags, cfg["bad_tags"]) + (1 if word == w else 0)  # the lower-case spelling first
+        sc = entry_score(ipa, parts[2] if len(parts) > 2 else "", tags, cfg["bad_tags"], cfg.get("good_tags", ())) + (cfg.get("case_bonus", 1) if word == w else 0)  # the lower-case spelling first
         if w not in best or sc > best[w][0]:
             best[w] = (sc, n, toks)
     return {w: v[2] for w, v in best.items()}
@@ -388,7 +457,7 @@ def c_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def write_inc(path, lang, cfg, tokens, letter_map, rules_blob, dict_blob):
+def write_inc(path, lang, cfg, tokens, letter_map, rules_blob, dict_blob, known_blob=None):
     p = lang.capitalize()
     with open(path, "w", encoding="utf-8") as f:
         f.write(f"// Generated by tools/lang_build.py {lang} from Wiktionary ({cfg['name']}). Do not edit.\n")
@@ -406,6 +475,11 @@ def write_inc(path, lang, cfg, tokens, letter_map, rules_blob, dict_blob):
                 f"sizeof(k{p}Tokens) / sizeof(k{p}Tokens[0]),\n  k{p}Letters, sizeof(k{p}Letters) / sizeof(k{p}Letters[0]), "
                 f"k{p}Rules, sizeof(k{p}Rules), k{p}RulesSize, k{p}Exceptions, sizeof(k{p}Exceptions), "
                 f"k{p}ExceptionsSize}};\n")
+        if cfg.get("known"):
+            # The words of the frequency list the tables pronounce as the dictionary does (keys, front-coded as above
+            # with empty values): the reader splits a compound on them.
+            f.write(f"static const size_t k{p}KnownSize = {len(known_blob or b'')};\n")
+            f.write(c_bytes(f"k{p}Known", deflate(known_blob or b"")))
 
 
 def program_g2p(lang, words, raw):
@@ -482,7 +556,8 @@ def main():
         assert apply_edit(c, e, tokens) == t, (w, c, t)
         exc.append((key(w).encode("latin-1"), e))
     dict_blob = front_code(sorted(exc))
-    write_inc(out_path, args.lang, cfg, tokens, letter_map, rules_blob, dict_blob)
+    known_blob = front_code(sorted((key(w).encode("latin-1"), b"") for w in keep if len(w) >= 3)) if cfg.get("known") else None
+    write_inc(out_path, args.lang, cfg, tokens, letter_map, rules_blob, dict_blob, known_blob)
     subprocess.run(["make", "-s", "-C", ROOT, "puhuja"], check=True)
     final = program_g2p(args.lang, order, raw=False)
     bad = [w for w in keep if final[w] != lex[w]]

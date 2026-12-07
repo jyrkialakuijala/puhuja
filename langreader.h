@@ -1,4 +1,4 @@
-// Text reader for the languages besides English and Finnish (Italian; French and German to follow): words ->
+// Text reader for the languages besides English and Finnish (Italian, German; French to follow): words ->
 // IPA with stress -> Synth::pushText.
 //
 // Pronunciation, as for English (english.h): letter-to-sound rules learned from the Wiktionary lexicon give a
@@ -53,6 +53,7 @@ class LangReader {
   };
   void process(std::string_view text, bool final);
   void addWord(const std::string& word, int source);
+  void addWords(const std::string& text, int source);
   void addNumber(const std::string& text, int source);
   void endPhrase(char mark);
   std::string wordIpa(const std::string& word, bool stressed = true, bool* stressFinal = nullptr);
@@ -62,6 +63,9 @@ class LangReader {
   std::vector<Item> phrase_;
   std::string* capture_ = nullptr;  // ipaOf: the phrases go here instead of the synth
   bool doubleNext_ = false;  // raddoppiamento sintattico: the next word's first consonant is long
+  bool sentenceStart_ = true;  // the next word starts a sentence
+  bool whSentence_ = false;    // the sentence starts with a question word (Language::whWords)
+  std::string lastWord_;       // the last word read (lower case), for ordinals (Language::ordinalDot)
 };
 
 }  // namespace puhuja

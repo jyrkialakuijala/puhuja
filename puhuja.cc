@@ -2751,6 +2751,20 @@ void Synth::pushCodepoint(uint32_t cp) {
       case 'x': shaped(Ph::SH, kVelarX, Ph::O, 1.0f, 0.55f); return;
       // ç: the tongue front raised to the hard palate in i's shape, the hiss through a long narrow channel.
       case 0xe7: shaped(Ph::SH, kPalatalX, Ph::I, 1.0f, 0.7f); return;
+      // y with the tongue raised further front, toward i (setFrontRoundedI), the lips rounded.
+      case 'y':
+        if (frontRoundedI_ > 0) { shaped(Ph::Y, -1.0f, Ph::I, frontRoundedI_); return; }
+        break;
+      // ɐ: the near-open central vowel (German -er, vocalized r): the schwa's neutral tongue lowered toward a's
+      // open jaw (LANG_SCHWA_A_MIX of the way).
+      case 0x250: { static const float kMix = param("LANG_SCHWA_A_MIX", 1.0f); shaped(Ph::Schwa, -1.0f, Ph::A, kMix); return; }
+      // Non-syllabic mark (ɪ̯ ʊ̯ ɐ̯ of German diphthongs and the vocalized r): the vowel before it is the glide of
+      // its syllable, not a nucleus: a short transit (LANG_NONSYL_LEN of its length) out of the vowel before.
+      case 0x32f: {
+        static const float kLen = param("LANG_NONSYL_LEN", 1.0f);
+        if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;
+        return;
+      }
       default: break;
     }
   }

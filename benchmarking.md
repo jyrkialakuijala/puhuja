@@ -130,3 +130,12 @@ release to 66.5 %; with the final tables (lang_build.py --gain 1) 65.4 % of the 
 words changes every later word's waveform in its shard (the folds carry over). Pitfalls: Whisper writes the accented forms (sì, perché) and the unaccented ones (si, perche)
 as it likes, hence the lenient line; whole patches of one hard sound (only ʎ words) make it hallucinate subtitles
 credits, so a sound's list test only compares variants with each other.
+
+German (`--lang de`), 2026-12-07: the builder's held-out words (5 % of the dictionary outside the 20000 most frequent)
+are 70.3 % exact by the letter rules alone, 72.8 % through the whole reader (inflection from a known form, compounds
+split on known words; glottal stops ignored). The dictionary test started at 36 % of the frequent words; the trilled r
+before a vowel (DE_R_TRILL 2, the coda keeps ʁ / ɐ̯) and t͡s said as t + s (DE_TS_SPLIT 1) took it to 46.6 %, both
+uvular-r-everywhere (DE_R_TRILL 1: 41.2 % with the rest) and the approximant v (DE_V_APPROX 1: -4 points) were worse;
+with ɐ fully toward a (LANG_SCHWA_A_MIX 1, LANG_NONSYL_LEN 1) and ü toward i (DE_Y_I_MIX 0.35) 49.6 % of the frequent
+words (male 52.8 %, female 46.4 %; lenient 50.1 %) and 27.6 % of the rarer ones. The variant runs here compare the
+2000 frequent words only (`--rare 0`); knobs reach the renders through GRID_PARAMS (the tool drops PUHUJA_PARAMS).
