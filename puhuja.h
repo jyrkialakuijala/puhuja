@@ -162,6 +162,7 @@ struct Event {
   bool lineXShut = false;  // an unburst release into a fricative: the closure moves to the new place while shut
   bool aspBurst = false;  // an aspirated release: the puff's noise starts
   float creak = -1;       // creaky voice from now on (0..1; < 0: unchanged)
+  float lineTrill = -1;   // the tongue tip's trill closes the line's constriction this deep (0..1; < 0: unchanged)
   // NASAL agent32: the nasal walls' radiation scale / the nasal HF loss bandwidth from now on; lineNasGeom 1: the
   // connected-speech nasal areas (NAS_*_A_CS, NAS_END_X_CS), 0: the base ones (< 0: unchanged)
   float lineNasRad = -1, lineNasHf = -1, lineNasGeom = -1;
@@ -331,6 +332,9 @@ class Synth {
   // mp, "tʃ"/"dʒ" -> affricates. On by default; the English reader turns
   // them off since its phonemes are already exact.
   void setSpellingRules(bool on) { spellingRules_ = on; }
+  // IPA as written, for the readers of other languages (langreader.h): z is a voiced z (not Finnish "ts"), x a
+  // voiceless velar fricative (not "ks"), v a labiodental fricative (not the Finnish approximant ʋ). Off by default.
+  void setIpaStrict(bool on) { ipaStrict_ = on; }
 
   // Intonation: pitch of the next pushed phoneme (if a vowel), in semitones
   // relative to the base pitch. Overrides the built-in stress / first-syllable
@@ -389,6 +393,26 @@ class Synth {
     // this share of it and left at that one (< 0: a falling word's, 0.25 and 0.9), so a note holds its pitch from
     // just after its beginning to just before its end and the move to the next note is in the consonant.
     float sungAt = -1, sungEndAt = -1;
+    // The sounds French, German and Italian add (the IPA reader, pushCodepoint), made from a phoneme of the table
+    // and a different articulation on the line; the defaults leave every sound as it was.
+    // place: the constriction's place on the line (share of the tract's length from the glottis; < 0: the
+    // phoneme's own): ɲ ʎ at the hard palate, ç at the palate, x at the velum, ʁ at the uvula.
+    float place = -1;
+    // shapeAs: the tongue body, jaw and lips of this phoneme's line shape (1 + its Ph; 0: the phoneme's own), mixed
+    // shapeMix of the way from the own shape (1: wholly): ɲ ʎ under i's palatal tongue, ɥ in y's rounded shape, ʏ
+    // from y's toward ø's (a lax, lower, more central tongue with the lips still rounded).
+    unsigned char shapeAs = 0;
+    float shapeMix = 1;
+    // nasal: a nasal vowel (French ɑ̃ ɛ̃ ɔ̃ œ̃): the velum lowered through the whole vowel, its port this share of
+    // a nasal consonant's (0: oral).
+    float nasal = 0;
+    // affricate: a plosive released into a fricative at its own place (1 + the fricative's Ph; 0: a plain stop):
+    // t͡s d͡z p͡f. The frication is affricateLen of the fricative's own length.
+    unsigned char affricate = 0;
+    float affricateLen = 0.55f;
+    // trill: an r whose tongue tip taps the alveolar ridge in the airflow: each tap closes the line's constriction
+    // this deep (1: shut), at the trill's rate (0: the r's opening is only its voicing's amplitude modulation).
+    float trill = 0;
   };
   void shapeNext(const Shape& s) { nextShape_ = s; }
   bool female() const { return female_; }
@@ -521,6 +545,8 @@ class Synth {
   };
 
   void pushCodepoint(uint32_t cp);
+  void pushShaped(Ph ph, const Shape& s);  // push ph with s as its shape (the IPA reader's new sounds)
+  void emitAffricateAt(const Token& tok, const Ph* next);  // a plosive released into its Shape::affricate fricative
   void emit(const Token& tok, const Ph* next);
   void emitPlosive(const Token& tok, const Ph* next);
   void coarticulate(Params& p, Ph ph, const Ph* next) const;
@@ -587,6 +613,8 @@ class Synth {
   bool hasPending_ = false;
   Token pending_{};
   uint8_t stressMark_ = 0;  // stress mark waiting for the next phoneme
+  bool ipaStrict_ = false;  // setIpaStrict
+  bool tieNext_ = false;  // a tie bar (U+0361) was read: the next fricative is the release of the plosive before it
   float nextPitch_ = kNoPitch;  // setPitch() value waiting for the next phoneme
   float nextPitchEnd_ = kNoPitch;  // setPitchEnd() value
   Shape nextShape_;   // shapeNext() value waiting for the next phoneme
@@ -727,6 +755,8 @@ class Synth {
   float kNoiseLevelFollow_ = 0, kNoisePeakDecay_ = 1;
   float trillPhase_ = 0;
   float trillAmp_ = 0;    // current trill depth (follows the airflow)
+  float lineTrill_ = 0;   // Event::lineTrill: how far each tap of the trill closes the line's constriction
+  bool lineTrillSet_ = false;  // the last token set it (the next one opens it again)
   float kTrillDecay_ = 0, kTrillAttack_ = 0;
 
   // Voicing source state.

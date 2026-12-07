@@ -2726,6 +2726,67 @@ void Synth::pushCodepoint(uint32_t cp) {
     for (int i = 0; i < stops; ++i) push(Ph::Stop);
     atWordStart_ = true;
   };
+  // The sounds French, German and Italian add (Shape: place, shapeAs, nasal, affricate). Places on the line are
+  // shares of the tract's length from the glottis: the lips at 0.97, the alveolar ridge at 0.85-0.9, ʃ 0.76.
+  auto shaped = [this](Ph p, float place, Ph as, float mix = 1.0f, float level = 1.0f) {
+    Shape s;
+    s.place = place;
+    s.shapeAs = as == Ph::Count ? 0 : static_cast<unsigned char>(1 + static_cast<int>(as));
+    s.shapeMix = mix;
+    s.level = level;
+    pushShaped(p, s);
+  };
+  // The hard palate (the tongue front against it): between ʃ's place and the glide j's tongue body.
+  constexpr float kPalatalX = 0.70f;
+  // The soft palate just behind k's place, and the uvula further back.
+  constexpr float kVelarX = 0.62f, kUvularX = 0.54f;
+  if (ipaStrict_) {
+    switch (cp) {
+      case 'z': ph(Ph::Z); return;
+      case 'v': ph(Ph::VV); return;
+      // r: the alveolar trill, its tip's taps closing the airway (Italian r; the Finnish reading keeps its own r).
+      case 'r': { Shape s; s.trill = 1.0f; pushShaped(Ph::R, s); return; }
+      // x: the back of the tongue raised to the soft palate, the air hissing through: a fricative at the velum
+      // under o's tongue body, weaker than a sibilant (no teeth in the jet's way).
+      case 'x': shaped(Ph::SH, kVelarX, Ph::O, 1.0f, 0.55f); return;
+      // ç: the tongue front raised to the hard palate in i's shape, the hiss through a long narrow channel.
+      case 0xe7: shaped(Ph::SH, kPalatalX, Ph::I, 1.0f, 0.7f); return;
+      default: break;
+    }
+  }
+  switch (cp) {
+    // ɲ: a nasal closed by the tongue front against the hard palate, the tongue body in j's (i's) shape.
+    case 0x272: shaped(Ph::N, kPalatalX, Ph::J); return;
+    // ʎ: a lateral with the tongue front on the hard palate, the body in j's (i's) shape.
+    case 0x28e: shaped(Ph::L, kPalatalX, Ph::J); return;
+    // χ: as x, further back at the uvula.
+    case 0x3c7: shaped(Ph::SH, kUvularX, Ph::O, 1.0f, 0.55f); return;
+    // ʁ: the back of the tongue raised toward the uvula, voiced, a weak friction (French and German r): a voiced
+    // fricative at the uvula in ɑ's low back tongue shape.
+    case 0x281: shaped(Ph::ZH, kUvularX, Ph::AA, 1.0f, 0.45f); return;
+    // ɣ: the voiced velar fricative.
+    case 0x263: shaped(Ph::ZH, kVelarX, Ph::O, 1.0f, 0.5f); return;
+    // ɥ: the glide j with the lips rounded: j in y's shape.
+    case 0x265: shaped(Ph::J, -1.0f, Ph::Y); return;
+    // ʏ: a lax y: the tongue lower and more central, the lips still rounded: y's shape 40 % of the way to ø's.
+    case 0x28f: shaped(Ph::Y, -1.0f, Ph::OE, 0.4f); return;
+    // ɱ: m (the labiodental closure sounds the same).
+    case 0x271: ph(Ph::M); return;
+    // ʔ: the folds pressed shut and released into the next vowel.
+    case 0x294: glottalOnset(); return;
+    // ʦ ʣ: the alveolar affricates.
+    case 0x2a6: { Shape s; s.affricate = 1 + static_cast<int>(Ph::S); pushShaped(Ph::T, s); return; }
+    case 0x2a3: { Shape s; s.affricate = 1 + static_cast<int>(Ph::Z); pushShaped(Ph::D, s); return; }
+    // The tie bar (t͡s, p͡f, t͡ʃ): the next fricative is the release of the plosive before it.
+    case 0x361: case 0x35c: tieNext_ = true; return;
+    // Combining tilde: the vowel before it is nasal, the velum lowered through it.
+    case 0x303:
+      if (hasPending_ && isVowel(pending_.ph)) pending_.shape.nasal = 1.0f;
+      return;
+    // Syllabic mark (n̩ l̩ m̩): the consonant is the syllable's nucleus, as long as a vowel.
+    case 0x329: lengthen(); return;
+    default: break;
+  }
   switch (cp) {
     case 'a': ph(Ph::A); break;
     case 'e': ph(Ph::E); break;
@@ -2789,6 +2850,12 @@ void Synth::pushCodepoint(uint32_t cp) {
   }
 }
 
+void Synth::pushShaped(Ph ph, const Shape& s) {
+  nextShape_ = s;
+  push(ph, atWordStart_);
+  atWordStart_ = false;
+}
+
 void Synth::push(Ph ph, bool wordStart) {
   if (!hasSpoken_ && ph != Ph::Stop) {
     // Breathe in before the first sentence; the marks set for this phoneme
@@ -2812,6 +2879,19 @@ void Synth::push(Ph ph, bool wordStart) {
   nextPitch_ = nextPitchEnd_ = kNoPitch;
   const Shape shape = nextShape_;
   nextShape_ = Shape();
+  if (hasPending_ && tieNext_) {
+    // A tie bar: a plosive and the fricative after it are one affricate (t͡ʃ d͡ʒ: the table's own ʧ ʤ).
+    tieNext_ = false;
+    Token& p = pending_;
+    if (info(p.ph).cls == Cls::Plosive && info(ph).cls == Cls::Fricative && p.shape.affricate == 0) {
+      if (p.ph == Ph::T && ph == Ph::SH) p.ph = Ph::CH;
+      else if (p.ph == Ph::D && ph == Ph::ZH) p.ph = Ph::JH;
+      else p.shape.affricate = static_cast<unsigned char>(1 + static_cast<int>(ph));
+      p.stress = std::max(p.stress, stress);
+      return;
+    }
+  }
+  tieNext_ = false;
   if (hasPending_) {
     Token& p = pending_;
     // English: the same consonant across a word boundary ("this century",
@@ -2825,6 +2905,7 @@ void Synth::push(Ph ph, bool wordStart) {
       if (ph == p.ph && !p.isLong && !(kHnSplit > 0.5f && (shape.hnctx & 1))) {
         p.isLong = true;  // "kk", "aa": one long phoneme
         p.doubled = true;
+        if (shape.affricate) p.shape.affricate = shape.affricate;  // "tʦ": a long closure released into s
         if (sameAcross) p.wordJoin = true;
         p.stress = std::max(p.stress, stress);
         return;
@@ -3776,6 +3857,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
     emitAffricate(tok, next);
     return;
   }
+  if (in.cls == Cls::Plosive && tok.shape.affricate) {
+    emitAffricateAt(tok, next);
+    return;
+  }
   if (in.cls == Cls::Plosive) {
     emitPlosive(tok, next);
     prevWasVowel_ = false;
@@ -4514,6 +4599,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (jIni && kJiX >= 0) e.lineX = kJiX; }
   { static const float kFiX = param("LINE_FI_X", -1.0f);  // (F-INIT agent26, lab; < 0: as before) the initial f's place
     if (fiTok && kFiX >= 0) e.lineX = kFiX; }
+  if (tok.shape.place >= 0) e.lineX = tok.shape.place;  // ɲ ʎ ç x χ ʁ ɣ: the constriction's own place
+  if (tok.shape.trill > 0) {
+    e.lineTrill = tok.shape.trill;
+    lineTrillSet_ = true;
+  } else if (lineTrillSet_) {
+    e.lineTrill = 0;
+    lineTrillSet_ = false;
+  }
   if (tok.ph == Ph::SH && shFullVowel && kLineShVowelAc != 1.0f && e.ac > 0) e.ac *= kLineShVowelAc;  // (LINE_SH_VOWEL_AC)
   // Stress as a push of the diaphragm (Jyrki 2026-11-04: "a soft pulse in
   // the beginning of the syllable rather than ramping up during the
@@ -4768,6 +4861,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
                        : tok.ph == Ph::IH && lastPh_ == Ph::E ? Ph::I : tok.ph;
     TractShape sh;
     bool have = lineShapeOf(shapePh, &sh);
+    if (tok.shape.shapeAs) {  // (ɲ ʎ ɥ ʏ ç x χ ʁ ɣ: the tongue body of another phoneme's shape)
+      TractShape as;
+      if (lineShapeOf(static_cast<Ph>(tok.shape.shapeAs - 1), &as)) {
+        sh = have && tok.shape.shapeMix < 1.0f ? lineShapeMix(sh, as, tok.shape.shapeMix) : as;
+        have = true;
+      }
+    }
     // f before a vowel: the tract is already in the vowel's shape; only the
     // lower lip makes the f against the upper teeth, and opens into the vowel
     // (Jyrki 2026-11-03: "in 'forget' the f is already in the 'o' space").
@@ -7145,6 +7245,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (tract_ == Tract::Line && csSpeech && in.cls == Cls::Nasal && kNasAcCs >= 0)
       e.ac = kNasAcCs * (tok.ph == Ph::M ? kNasAcMx : tok.ph == Ph::NG ? kNasAcNgx : 1.0f);
   }
+  // A nasal vowel (Shape::nasal; French ɑ̃ ɛ̃ ɔ̃ œ̃): the velum lowers as the vowel begins and stays down through it,
+  // the port 0.7 of a nasal consonant's (the mouth stays open, so the nose is a side branch, not the only way out).
+  if (tract_ == Tract::Line && isVowel(tok.ph) && tok.shape.nasal > 0) {
+    e.an = kAnNasal * 0.7f * tok.shape.nasal;
+    e.anMs = 30.0f;
+  }
   // English nasalizes a vowel before a nasal through most of it: the velum
   // opens part way during the vowel ("man", "and", "on"); on the line the
   // port was shut until the nasal's own event (2026-11-02; set after the aero default, which had overwritten it).
@@ -8365,6 +8471,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     ap.ac = ehNAp ? kEhNApA : isM ? mApA : isN ? kLineNApproachA : kLineNgApproachA;
     ap.acMs = static_cast<float>((e.t - ap.t) / ms);
     ap.lineX = tok.ph == Ph::NG ? (kNgApX >= 0 ? kNgApX : lineNgPlace(lastPh_, next)) : isN && kLineNApproachX > 0 ? kLineNApproachX : linePlaceOf(tok.ph);
+    if (tok.shape.place >= 0) ap.lineX = tok.shape.place;  // (ɲ: the palatal closure)
     if (tok.ph == Ph::NG && kNgApHw >= 0) ap.lineHw = kNgApHw;
     ap.lineXClosure = true;
     addEventAt(ap);
@@ -8610,7 +8717,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       Event ap{std::max(e.t - shApMs * ms, phonemeStart_ + 1)};
       ap.ac = shApA;
       ap.acMs = static_cast<float>((e.t - ap.t) / ms);
-      ap.lineX = linePlaceOf(tok.ph);
+      ap.lineX = tok.shape.place >= 0 ? tok.shape.place : linePlaceOf(tok.ph);
       addEventAt(ap);
     }
   }
@@ -8652,7 +8759,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       Event ap{std::max(e.t - apMsG * ms, phonemeStart_ + 1)};
       ap.ac = rzAp && kRzApA >= 0 ? kRzApA : tok.ph == Ph::VV && vApA >= 0 ? vApA : vlF && kGapApA >= 0 ? kGapApA : frApA;
       ap.acMs = static_cast<float>((e.t - ap.t) / ms);
-      ap.lineX = linePlaceOf(tok.ph);
+      ap.lineX = tok.shape.place >= 0 ? tok.shape.place : linePlaceOf(tok.ph);
       addEventAt(ap);
     }
   }
@@ -8668,7 +8775,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       Event ap{std::max(e.t - lApMs * ms, phonemeStart_ + 1)};
       ap.ac = lApA;
       ap.acMs = static_cast<float>((e.t - ap.t) / ms);
-      ap.lineX = linePlaceOf(tok.ph);
+      ap.lineX = tok.shape.place >= 0 ? tok.shape.place : linePlaceOf(tok.ph);
       addEventAt(ap);
     }
   }
@@ -8688,7 +8795,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       Event ap{std::max(e.t - apMs * ms, phonemeStart_ + 1)};
       ap.ac = kNasApA;
       ap.acMs = static_cast<float>((e.t - ap.t) / ms);
-      ap.lineX = linePlaceOf(tok.ph);
+      ap.lineX = tok.shape.place >= 0 ? tok.shape.place : linePlaceOf(tok.ph);
       addEventAt(ap);
     }
     static const float lApMs2 = param("LINE_L_APPROACH_MS", 80.0f), lApA2 = param("LINE_L_APPROACH_A", 0.79409387f);
@@ -8696,7 +8803,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       Event ap{std::max(e.t - lApMs2 * ms, phonemeStart_ + 1)};
       ap.ac = lApA2;
       ap.acMs = static_cast<float>((e.t - ap.t) / ms);
-      ap.lineX = linePlaceOf(tok.ph);
+      ap.lineX = tok.shape.place >= 0 ? tok.shape.place : linePlaceOf(tok.ph);
       addEventAt(ap);
     }
   }
@@ -8970,6 +9077,21 @@ void Synth::emit(const Token& tok, const Ph* next) {
 
 // An affricate is a plosive released straight into a short fricative at the
 // same place: ʧ = closure + postalveolar burst + short ʃ, ʤ likewise with ʒ.
+// t͡s d͡z p͡f (Shape::affricate): the closure, then its release opens only to a fricative's narrow slit at the
+// same place, so the burst runs straight into the frication; the frication is shorter than a fricative's own.
+void Synth::emitAffricateAt(const Token& tok, const Ph* next) {
+  const Ph fric = static_cast<Ph>(tok.shape.affricate - 1);
+  Token closure = tok;
+  closure.shape.affricate = 0;
+  emitPlosive(closure, &fric);  // a fricative next: no aspiration, no voice onset
+  prevWasPlosive_ = true;
+  inAffricate_ = true;
+  Shape fs;
+  fs.length = tok.shape.affricateLen;
+  emit(Token{fric, false, false, 0, false, kNoPitch, fs}, next);
+  inAffricate_ = false;
+}
+
 void Synth::emitAffricate(const Token& tok, const Ph* next) {
   vlInitPrev_ = false;  // (LINE_VL_LIQ_*: only right after an emitPlosive)
   plInitPrev_ = false;  // (LINE_PL_LIQ_*: likewise)
@@ -12262,6 +12384,7 @@ float Synth::tick() {
       nGlideStep_ = 1.0f / msToSamples(fadeMs, fs_);
     }
     if (e.pop >= 0) popTarget_ = e.pop;
+    if (e.lineTrill >= 0) lineTrill_ = e.lineTrill;
     // Debug: PUHUJA_EVENT_TRACE prints every event as it is applied.
     static const bool evTrace = std::getenv("PUHUJA_EVENT_TRACE") != nullptr;
     if (evTrace)
@@ -12271,9 +12394,15 @@ float Synth::tick() {
   }
   // Soft floor at 0 (C1): a hard max() puts a corner into the airflow.
   const float acRaw = ac_.tick();
-  const float ac = acRaw >= kAcSoft ? acRaw
-                   : acRaw <= -kAcSoft ? 0.0f
-                                       : (acRaw + kAcSoft) * (acRaw + kAcSoft) / (4 * kAcSoft);
+  float ac = acRaw >= kAcSoft ? acRaw
+             : acRaw <= -kAcSoft ? 0.0f
+                                 : (acRaw + kAcSoft) * (acRaw + kAcSoft) / (4 * kAcSoft);
+  // A trilled r on the line (Shape::trill): the tongue tip, held loosely against the ridge, is blown open and springs
+  // back at the trill's rate; each contact (the cosine's crest, squared: brief) narrows the opening toward shut.
+  if (lineTrill_ > 0 && tract_ == Tract::Line) {
+    const float c = 0.5f * (1.0f + std::cos(2.0f * kPi * trillPhase_));
+    ac *= 1.0f - lineTrill_ * trillAmp_ * c * c;
+  }
   const float ag = std::max(ag_.tick(), 0.0f);
   {
     static const bool agTrace = std::getenv("PUHUJA_EVENT_TRACE") != nullptr;

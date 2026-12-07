@@ -6,7 +6,8 @@
 //   ./puhuja -en -r "Hello, how are you?" | aplay -f FLOAT_LE -r 48000 -c 1
 //
 //   -en         read English text (default: Finnish spelling / IPA)
-//   -g2p        print English pronunciations of the words on stdin
+//   -lang it    read Italian text (fr, de: not yet)
+//   -g2p        print English pronunciations of the words on stdin (with -lang: that language's)
 //   -g2p-raw    the same from the letter-to-sound rules alone
 //   -m planned|damped|spline  motion: planned (default; the sentence planner
 //               optimizes the tract shapes and the pitch a phrase at a time),
@@ -27,6 +28,7 @@
 #include "prosody.h"
 
 #include "english.h"
+#include "langreader.h"
 #include "puhuja.h"
 
 #if defined(__SSE__) || defined(_M_X64)
@@ -108,6 +110,8 @@ void usage(FILE* f) {
       "       echo text | puhuja [options]\n"
       "\n"
       "  -en           read English text (default: Finnish spelling or IPA)\n"
+      "  -lang xx      read text in language xx: it (Italian); fr, de not yet\n"
+      "  -ipa          print the IPA the -lang reader says for each line of stdin\n"
       "  -o file       output WAV file (default out.wav)\n"
       "  -r            raw float32 samples to stdout instead of a WAV file\n"
       "  -female       female voice\n"
@@ -128,7 +132,7 @@ void usage(FILE* f) {
       "                tools/word_opt.py keeps its best state there)\n"
       "  -m motion     motion: planned (default; tract shapes and pitch planned per phrase), damped or spline\n"
       "  -leak x       part of the source that bypasses the formants (default 0.03)\n"
-      "  -g2p          print English pronunciations of the words on stdin\n"
+      "  -g2p          print English pronunciations of the words on stdin (after -lang: that language's)\n"
       "  -g2p-raw      the candidate before the stored corrections (letter rules, prefixes)\n"
       "  -chunk N      feed the text N bytes at a time (for testing streaming)\n"
       "  PUHUJA_SEED=n the noise and fold jitter start from seed n (not 0), and start over at each\n"
@@ -193,6 +197,7 @@ int main(int argc, char** argv) {
   puhuja::Carrier carrier = puhuja::Carrier::String;
   std::string text;
   bool english = false;
+  const puhuja::Language* lang = nullptr;  // -lang
   bool useRoom = false;  // -room: early reflections and a short tail
   // -rate x: English speaking rate (0.9 = 10 % slower). The default is a
   // little slower than the voice-over reference it is fitted to.
@@ -209,7 +214,7 @@ int main(int argc, char** argv) {
     if (argv[i][0] == '-' && argv[i][1] && !(argv[i][1] >= '0' && argv[i][1] <= '9') &&
         strcmp(argv[i], "-o") && strcmp(argv[i], "-r") && strcmp(argv[i], "-w") &&
         strcmp(argv[i], "-l") && strcmp(argv[i], "-a") && strcmp(argv[i], "-words") && strcmp(argv[i], "-leak") && strcmp(argv[i], "-m") && strcmp(argv[i], "-t") &&
-        strcmp(argv[i], "-room") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") &&
+        strcmp(argv[i], "-room") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
         strcmp(argv[i], "-g2p") && strcmp(argv[i], "-g2p-raw") && strcmp(argv[i], "-female") &&
         strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
       fprintf(stderr, "puhuja: unknown option %s\n\n", argv[i]);
@@ -252,6 +257,28 @@ int main(int argc, char** argv) {
       rate = static_cast<float>(atof(argv[++i]));
     } else if (!strcmp(argv[i], "-en")) {
       english = true;
+    } else if (!strcmp(argv[i], "-lang") && i + 1 < argc) {
+      const char* code = argv[++i];
+      if (!strcmp(code, "en")) {
+        english = true;
+      } else if (!(lang = puhuja::findLanguage(code))) {
+        fprintf(stderr, puhuja::languagePlanned(code) ? "puhuja: -lang %s: not yet available\n"
+                                                      : "puhuja: -lang %s: unknown language\n", code);
+        return 2;
+      }
+    } else if (!strcmp(argv[i], "-ipa")) {
+      if (!lang) {
+        fprintf(stderr, "puhuja: -ipa needs -lang before it\n");
+        return 2;
+      }
+      puhuja::Synth dummy(48000);
+      puhuja::LangReader lr(dummy, *lang);
+      char line[4096];
+      while (fgets(line, sizeof line, stdin)) {
+        line[strcspn(line, "\r\n")] = 0;
+        printf("%s", lr.ipaOf(line).c_str());
+      }
+      return 0;
     } else if (!strcmp(argv[i], "-chunk") && i + 1 < argc) {
       chunk = static_cast<size_t>(atoi(argv[++i]));  // testing: feed the text in pieces
     } else if (!strcmp(argv[i], "-g2p") || !strcmp(argv[i], "-g2p-raw")) {
@@ -259,7 +286,8 @@ int main(int argc, char** argv) {
       char line[256];
       while (fgets(line, sizeof line, stdin)) {
         line[strcspn(line, "\r\n")] = 0;
-        auto ph = raw ? puhuja::englishRules(line) : puhuja::englishPronounce(line);
+        auto ph = lang ? puhuja::langPronounce(*lang, line, raw)
+                  : raw ? puhuja::englishRules(line) : puhuja::englishPronounce(line);
         for (size_t k = 0; k < ph.size(); ++k) printf(k ? " %s" : "%s", ph[k].c_str());
         printf("\n");
       }
@@ -354,13 +382,16 @@ int main(int argc, char** argv) {
     synth.setSpellingRules(true);
     synth.setFricationGain(1);
   }
+  std::unique_ptr<puhuja::LangReader> langReader;
+  if (lang && !english) langReader.reset(new puhuja::LangReader(synth, *lang));
   auto feed = [&](const char* s) {
-    if (english) reader.push(s); else synth.pushText(s);
+    if (english) reader.push(s); else if (langReader) langReader->push(s); else synth.pushText(s);
   };
   synth.pushText(" ");  // short lead-in silence
   if (!text.empty()) {
     feed(text.c_str());
     if (english) reader.flush();
+    if (langReader) langReader->flush();
     drain();
   } else {
     char line[4096];
@@ -372,7 +403,7 @@ int main(int argc, char** argv) {
         synth.markInputLine(h);
       }
       lineStart = strchr(line, '\n') != nullptr;
-      if (!english)  // the English reader uses line ends (headings, paragraphs)
+      if (!english && !langReader)  // the readers use line ends (headings, paragraphs)
         for (char* p = line; *p; ++p)
           if (*p == '\n') *p = ' ';
       if (chunk > 0) {
@@ -387,6 +418,7 @@ int main(int argc, char** argv) {
       }
     }
     if (english) reader.flush();
+    if (langReader) langReader->flush();
   }
   synth.pushText(" ");  // let the last vowel fade out
   synth.finish();
