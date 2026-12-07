@@ -278,7 +278,7 @@ const float kVelumScale = param("LINE_VELUM", 6.5493828f) /* cost 1814 run1-phon
 // make it 4-4.6 cm longer.
 const float kNasalLength = param("LINE_NASAL_CM", 13.136525f);
 const float kReynoldsCrit = param("LINE_RE_CRIT", 1400.0f);  // 1800 until 2026-11-06: the voiced z's jet (Re 800-1600) never hissed, "is" heard as "in"; 1400 with LINE_AG_Z 0.16, LINE_Z_AC 1 (zA): word test 801 -> 853, Jyrki "sounded good"
-const float kFricA0 = param("LINE_FRIC_A0", 0.11444974f);  // the frication source at full strength below this constriction area (cm^2; the widest slit, ð, is 0.084) ...
+const float kFricA0 = param("LINE_FRIC_A0", 0.10797145f);  // the frication source at full strength below this constriction area (cm^2; the widest slit, ð, is 0.084) ...
 const float kFricA1 = param("LINE_FRIC_A1", 0.2240549f) /* cost 1814 run1-phon_err */;  // ... and silent above this (the approximants: 0.25-0.35; at 0.3 the r after a vowel, 0.25 cm^2, still hissed +17 dB)
 constexpr float kMuAir = 1.86e-4f;
 // Re = 2 rho |u| / (mu L) (slit) or 2 rho |u| / (mu sqrt(pi A)) (round duct): the constant factors once.
@@ -370,7 +370,7 @@ const float kHumpFastTo = param("LINE_HUMP_FAST_TO", 2.0f);  // (2.0: off; 0.4 h
 const float kNoiseDx = param("LINE_NOISE_DX", 0.20742375f);  // the turbulence source this far (cm) past the hump's downstream edge
 const float kNasalCavityArea = param("LINE_NASAL_CAVITY_A", 3.777865f);  // the main nasal cavity, both sides (cm^2)
 const float kNasalPortArea = param("LINE_NASAL_PORT_A", 1.5359149f);      // the nasopharynx behind it (cm^2)
-const float kNostrilArea = param("LINE_NOSTRIL_A", 1.5095594f) /* cost 1814 run1-phon_err */;  // both nostrils together (cm^2; 1.2 put the n level with the vowel, the readers 9-14 dB under)
+const float kNostrilArea = param("LINE_NOSTRIL_A", 1.42411263f) /* cost 1814 run1-phon_err */;  // both nostrils together (cm^2; 1.2 put the n level with the vowel, the readers 9-14 dB under)
 
 void VocalTractLine::setFemale(bool female) {
   // LINE_HF_BW_F: the female voice's oral HF loss (< 0: LINE_HF_BW; round Z VQ agent28)
