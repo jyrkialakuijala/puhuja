@@ -117,7 +117,7 @@ constexpr int kMembranousEnd = kLast;
 // constants (ms; 0 = off), the forces mix (1 - s) of their own and s of the
 // neighbours' mean; a touching lane's velocity relaxes toward its layer's
 // mean velocity with kClosedSmoothMs.
-const float kSmoothMs = param("STRING_SMOOTHMS", 46.281002f) /* cost 1814 run1-phon_err */, kVSmoothMs = param("STRING_VSMOOTHMS", 44.851646f) /* cost 1814 run1-phon_err */;
+const float kSmoothMs = param("STRING_SMOOTHMS", 46.281002f) /* cost 1814 run1-phon_err */, kVSmoothMs = param("STRING_VSMOOTHMS", 47.542745f) /* cost 1814 run1-phon_err */;
 const float kForceSmooth = param("STRING_FSMOOTH", 0.00101384924f) /* cost 1814 run1-phon_err */, kClosedSmoothMs = param("STRING_CSMOOTHMS", 1.4362795f) /* cost 1814 run1-phon_err */;
 // The other layer's weight in the neighbour mean (the two along the cord weigh 1 each).
 const float kMixLayer = param("STRING_MIXLAYER", 0.0074635776f) /* cost 1814 run1-phon_err */;

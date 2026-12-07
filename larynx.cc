@@ -256,7 +256,7 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
   // Round AA (VQ2 agent29): the voicing rest gap x LARYNX_REST_X (male) / LARYNX_REST_X_F (female; < 0: the male's),
   // fading to x1 as the glottis opens past breathy (a per-voice STRING_REST: the open quotient, H1-H2). 1: as before.
   {
-    static const float restX = param("LARYNX_REST_X", 1.03577323f), restXF = param("LARYNX_REST_X_F", -1.0f);
+    static const float restX = param("LARYNX_REST_X", 0.97714456f), restXF = param("LARYNX_REST_X_F", -1.0f);
     const float x = c.female && restXF >= 0 ? restXF : restX;
     if (x != 1.0f) {
       const float k = 1.0f + (x - 1.0f) * (1.0f - smoothstep(kAgBreathy, kAgOpen, ag));

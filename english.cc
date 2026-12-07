@@ -495,7 +495,7 @@ const float kPostAccent = param("EN_POST_ACCENT", 0.19809987f);       // syllabl
 const float kInterAccentSagPerSyl = param("EN_SAG_PER_SYL", 2.1249081f), kInterAccentSagMax = param("EN_SAG_MAX", 5.022295f);
 constexpr float kSecondary = 1.0f;        // secondary stress in a content word
 const float kFinalLow = param("EN_FINAL_LOW", -7.6051293f);        // end of a long or exclaimed statement
-const float kFinalLowShort = param("EN_FINAL_LOW_SHORT", -4.931189f);   // end of a short statement
+const float kFinalLowShort = param("EN_FINAL_LOW_SHORT", -4.6520651f);   // end of a short statement
 constexpr float kLevelEnding = -5.0f;     // a level ending (near the baseline)
 constexpr unsigned kLevelEndingEvery = 5;
 constexpr size_t kLongSentenceSyllables = 12;
@@ -679,7 +679,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
           const bool tVv = n == "T" && i + 2 < tok.size() && isVowelToken(tok[i + 2]) &&
                            kEnglishTokens[tok[i + 2] - 0x80][strlen(kEnglishTokens[tok[i + 2] - 0x80]) - 1] == '0';
           // (EN_PRE_Z_VOWEL: before a z x this instead of 1.4; lab 2026-11-11, the z heard as s: "his" ɪ 237 ms vs "hiss" 158)
-          static const float kPreZVowel = param("EN_PRE_Z_VOWEL", 1.4164981f);
+          static const float kPreZVowel = param("EN_PRE_Z_VOWEL", 1.501488f);
           // (EN_PRE_G_VOWEL, G agent 7 round H, lab; < 0: the voiced plosives' 1.2) the vowel before a g of the same word.
           static const float kPreGVowel = param("EN_PRE_G_VOWEL", -1.0f);
           // (EN_PRE_JH_VOWEL: before a ʤ x this instead of the voiced plosives' 1.2; JH agent round H: a final ʤ is heard as ʧ)
@@ -1988,7 +1988,7 @@ static const float kCreakBelow = param("EN_CREAK_BELOW", -6.5f);  // st: stateme
 constexpr float kPressedAccent = 0.9f, kLaxUnstressed = 1.08f, kLaxFinal = 1.12f;  // glottal opening
 const float kAccentDb = param("EN_ACCENT_DB", 1.4829888f), kFunctionWordDb = param("EN_FUNC_WORD_DB", -1.4705882f);
 const float kSecondaryDb = param("kSecondaryDb", -4.0344977f), kUnstressedDb = param("kUnstressedDb", 1.9538567f);
-const float kSecondaryPreDb = param("kSecondaryPreDb", 2.929806f);  // a secondary stress before the primary (see the level rule; Jyrki 2026-11-06: "gen-sp4 is the best, but probably sp3 would be better", then "sp3 is better"; kennedy 788 vs 798)
+const float kSecondaryPreDb = param("kSecondaryPreDb", 2.763968f);  // a secondary stress before the primary (see the level rule; Jyrki 2026-11-06: "gen-sp4 is the best, but probably sp3 would be better", then "sp3 is better"; kennedy 788 vs 798)
 const float kSecondaryVowelLength = param("kSecondaryVowelLength", 1.3609469f) /* cost 0.0307218938484690 wobble */ /* 1.19 from the timing search made the secondary-stress syllable as long as the primary */, kInitialRLength = 1.0f;
 // A word-initial ɹ before a vowel ("revolution", "republics", "rights") is a
 // full r: deeper (F3 1550 as the male readings' 1450-1600; puhuja's reached
@@ -2769,7 +2769,7 @@ void EnglishReader::sayPhrase(char end) {
           syl[k].end = p - kRepeatFall;
         }
       }
-      { static const float kEmoPitch = param("EN_EMOTIVE_PITCH", -1.9607843f); if (kEmoPitch != 0 && isEmotiveWord(text)) p += kEmoPitch; }
+      { static const float kEmoPitch = param("EN_EMOTIVE_PITCH", -1.8497965f); if (kEmoPitch != 0 && isEmotiveWord(text)) p += kEmoPitch; }
       wordPitch[w] = p;
       accentHeight = std::max(accentHeight * kDownstep, kMinAccent);
     } else if (k > 0 && syl[k - 1].accent) {
@@ -2907,7 +2907,7 @@ void EnglishReader::sayPhrase(char end) {
     // off its last part (from EN_BG_FINAL_FROM): the readers' 7.5 st sit in a high start and a final drop, the middle
     // declines only ~0.5 st/s.
     static const float kBgSt = param("EN_BG_ST", 0.0f), kAirSt = param("EN_AIR_ST", 0.0f),
-                       kBgStartSt = param("EN_BG_START_ST", 5.1525775f), kBgFinSt = param("EN_BG_FINAL_ST", 2.54309714f);
+                       kBgStartSt = param("EN_BG_START_ST", 5.1525775f), kBgFinSt = param("EN_BG_FINAL_ST", 2.3991483f);
     if ((kBgSt != 0 || kAirSt != 0 || kBgStartSt != 0 || kBgFinSt != 0) && !wordGroupPos_.empty())
       for (Syl& y : syl) {
         if (y.word >= wordGroupPos_.size()) continue;
@@ -2938,8 +2938,8 @@ void EnglishReader::sayPhrase(char end) {
   // a comma phrase's last word + EN_CFINAL_ST (semitones): puhuja's phrase-initial words sat 0.7 st under the reference
   // readers' and its sentence-final words 1.6 st over them (comma-final 0.5).
   {
-    static const float kPinitSt = param("EN_PINIT_ST", 0.72837465f), kSfinSt = param("EN_SFINAL_ST", -2.0452577f),
-                       kCfinSt = param("EN_CFINAL_ST", -0.7828987f);
+    static const float kPinitSt = param("EN_PINIT_ST", 0.72837465f), kSfinSt = param("EN_SFINAL_ST", -1.9294884f),
+                       kCfinSt = param("EN_CFINAL_ST", -0.8298726f);
     if ((kPinitSt != 0 || kSfinSt != 0 || kCfinSt != 0) && phrase_.size() > 1) {
       const bool sentEnd = end == '.' || end == '!';
       for (Syl& y : syl) {
@@ -3360,7 +3360,7 @@ void EnglishReader::sayPhrase(char end) {
         // lengthening below favours the shorter half).
         static const float kAwFirstShare = param("EN_AW_FIRST_SHARE", 0.55417606f);
         // ɔɪ's own split and length (EN_OY_FIRST_SHARE, EN_OY_LEN; OY agent 2026-11-10, lab: 0.6 and 1 = as before).
-        static const float kOyFirstShare = param("EN_OY_FIRST_SHARE", 0.59202547f), kOyLen = param("EN_OY_LEN", 1.0f);
+        static const float kOyFirstShare = param("EN_OY_FIRST_SHARE", 0.627547f), kOyLen = param("EN_OY_LEN", 1.0f);
         const bool oy = s.n == 2 && s.ph[0] == Ph::AO && s.ph[1] == Ph::IH;
         // aɪ's own split and length (EN_AY_FIRST_SHARE, < 0: 0.6; EN_AY_LEN x the whole; AY agent 2026-11-10: the reference
         // holds the open start longer and glides late).
