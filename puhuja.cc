@@ -2785,6 +2785,7 @@ void Synth::pushCodepoint(uint32_t cp) {
         static const float kMs = param("LINE_TAP_MS", 44.0f);
         Shape s;
         s.trill = 1.0f;
+        s.tap = true;
         s.ms = kMs;
         pushShaped(Ph::R, s);
         return;
@@ -4716,6 +4717,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
   if (tok.shape.trill > 0) {
     e.lineTrill = tok.shape.trill;
     lineTrillSet_ = true;
+    // A tap (ɾ) lets go at its own end: the next sound's event does not always clear the trill (a voiceless stop's
+    // closure, a d before a final vowel), and a tap left on rolled to the end of the phrase.
+    if (tok.shape.tap && tok.shape.ms > 0) {
+      Event off{t0 + tok.shape.ms * ms};
+      off.lineTrill = 0;
+      addEventAt(off);
+    }
   } else if (lineTrillSet_) {
     e.lineTrill = 0;
     lineTrillSet_ = false;
@@ -9025,10 +9033,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (hasVelLag) addEventAt(velLag);
     if (hasVel2) addEventAt(vel2);
     if (hasCloseFricBack) addEventAt(closeFricBack);
-  } else if (e.liqShelf >= 0 || e.vqcs >= 0) {  // (LIQ agent31: after a plosive the release's events stand in for this one; the shelf share still lands)
+  } else if (e.liqShelf >= 0 || e.vqcs >= 0 || e.lineTrill >= 0) {  // (LIQ agent31: after a plosive the release's events stand in for this one; the shelf share still lands)
     Event q{e.t};
     q.liqShelf = e.liqShelf;
     q.vqcs = e.vqcs;  // (VQCS agent33)
+    q.lineTrill = e.lineTrill;  // ... and the trill's start or end (a trilled r after a stop, "treno"; the vowel after a stop that followed one, "carta")
     addEventAt(q);
   }
   // f's hiss fades in over LINE_F_RAMP_MS (0: off) in four steps from
