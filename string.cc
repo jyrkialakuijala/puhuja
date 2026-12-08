@@ -40,7 +40,7 @@ const float kNaturalF0 = param("STRING_F0", 109.845095f) /* cost 1058 sens1-comb
 // cord as a string's tension is. (First sweep, 2026-10-31: at 0.3 with shear
 // 0.3 and kappa 1 the fold sat open and drifted at 5 Hz; 0.7 with shear 1
 // and kappa 2 phonates at 20 % closure, jitter 1.2 %.)
-const float kWallShare = param("STRING_WALLSHARE", 0.16269f) /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 0.163924, then 15 % back toward the earlier 0.1804 (Jyrki: the more trained voice) */;
+const float kWallShare = param("STRING_WALLSHARE", 0.1724514f) /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 0.163924, then 15 % back toward the earlier 0.1804 (Jyrki: the more trained voice) */;
 // Stiffness of the superior layer relative to the inferior (softer: the
 // layers' phase lag, which feeds the oscillation from the flow).
 const float kTopStiff = param("STRING_TOPSTIFF", 1.05943399f) /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 1.091, then 15 % back toward the earlier 0.6737 (Jyrki: the more trained voice) */;
