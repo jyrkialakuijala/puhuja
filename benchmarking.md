@@ -164,3 +164,12 @@ Spanish keeps them unaspirated. Brazilian Portuguese: 42.1 % (male 45.0 / 48.5, 
 PT_ASPIRATE 1 43.1 % (noise). Most of its misses are empty transcriptions of short function words (não, de, e, eu,
 com, ele), as French's were. European Portuguese and Spain's Spanish have not been run (the same rules but for the
 variety's sounds).
+
+Russian (`--lang ru`; rule reader, lang_russian.cc), 2026-12-08: `--words` with the 400 most frequent words of
+hermitdave/FrequencyWords 2018 ru_50k.txt (Cyrillic letters only; under the worktree's ref/lang_test/), both voices,
+patches 17 and 23, `--batch 8`, `--procs 3`. 53.5 % (856/1600; the first run, with a final -е after a soft consonant
+as ə, 53.2 %). The stress comes from a word list for 246 of the 400 words (the list holds common words of speech, so
+this test overstates the stress of running text), 51 have one vowel, 5 a written ё, and 98 go by the ending rules,
+which put the stress right on 48 of them. Misses: х heard as ж ш (тех, их, всех, хочет); з heard as с before n
+(знал снял, знаем сняем); short function words empty or heard as others (в, же, со, под, над). The hard х as h
+(RU_X 1) 53.1 %: noise, so х stays the velar x.

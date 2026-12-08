@@ -9,8 +9,8 @@
 //     voiced or unvoiced by its last (not before в), across words too (ruSandhi); г as v in -ого -его, as x in
 //     бог and before к; что, конечно with ʃ; сч зч as щ; the silent letters of солнце, сердце, поздно, -стн-,
 //     здравствуй; -тся -ться ʦ. The unstressed vowels (RU_REDUCE 2, the spoken norm): о and а ɐ just before the
-//     stress and at the word's start, ə elsewhere; after a soft consonant а е я ɪ (ə at the word's end after the
-//     stress); е э after ж ш ц ɨ; и ɪ. RU_REDUCE 1: pajupilli's sung reduction, 0: none.
+//     stress and at the word's start, ə elsewhere; after a soft consonant а е я ɪ (а я ə at the word's end after
+//     the stress); е э after ж ш ц ɨ; и ɪ. RU_REDUCE 1: pajupilli's sung reduction, 0: none.
 //     Stress: an accent mark, ё, a list of words (the singer's repertoire and common words, kStress), the
 //     е-for-ё spellings of common words (kYo), else the endings' rules; one-vowel function words unstressed.
 //   Church Slavonic (cu), as read in Russian churches: no vowel reduced, е never ё, г a stop (x in Бог), the final
@@ -464,7 +464,7 @@ std::vector<std::string> read(const U& w, int accentAt, bool church, int forceSt
     const int pos = st < 0 ? -1 : k == st ? 0 : k == st - 1 ? -1 : k < st ? -2 : 1;
     if (reduce >= 2) {
       // The spoken norm: akanye (о а: ɐ just before the stress and at the word's start, ə elsewhere), ikanye
-      // (after a soft consonant а е я ɪ, at the word's end after the stress ə), е after ж ш ц ɨ.
+      // (after a soft consonant а е я ɪ, а я at the word's end after the stress ə), е after ж ш ц ɨ.
       switch (x.c) {
         case U'а':
         case U'о':
@@ -475,7 +475,7 @@ std::vector<std::string> read(const U& w, int accentAt, bool church, int forceSt
           break;
         case U'э':
           if (pos == 0) x.ipa = x.afterSoft && softNext ? "e" : "ɛ";
-          else if (x.afterSoft) x.ipa = final && pos > 0 ? "ə" : "ɪ";
+          else if (x.afterSoft) x.ipa = "ɪ";  // (здравствуйте -tʲɪ; я at the end ə: время)
           else if (initial) x.ipa = "ɪ";
           else x.ipa = final && pos > 0 ? "ə" : "ɨ";
           break;
@@ -551,7 +551,12 @@ std::vector<std::string> read(const U& w, int accentAt, bool church, int forceSt
       case U'ш': s = "ʃ"; soft = false; break;
       case U'з': s = "z"; break;
       case U'с': s = "s"; break;
-      case U'х': s = soft ? "ç" : "x"; break;
+      case U'х': {
+        // RU_X: the hard х as the velar fricative x (0), or as h (1: the velar row's noise was heard as ж ш).
+        static const int kX = static_cast<int>(param("RU_X", 0.0f) + 0.5f);
+        s = soft ? "ç" : kX == 1 ? "h" : "x";
+        break;
+      }
       case U'ц': s = "ʦ"; soft = false; break;
       case U'ч': s = "ʧ"; break;
       case U'щ': s = "ɕ"; break;
