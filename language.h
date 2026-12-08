@@ -91,7 +91,8 @@ struct Language {
 };
 
 // Helpers for the rule-based languages (langreader.cc).
-// A word's letters as code points, lower case (ASCII, Latin-1, Latin Extended-A, Greek, Cyrillic).
+// A word's letters as code points, lower case (ASCII, Latin-1, Latin Extended-A, Greek, Cyrillic, Latin Extended
+// Additional).
 std::u32string lowerLetters(std::string_view utf8);
 std::string toUtf8(std::u32string_view s);
 // IPA text as its sounds: a base letter with its combining marks (◌̃ ◌̯ ◌̞), length marks (ː ˑ) and a tie bar's
@@ -101,17 +102,19 @@ std::vector<std::string> splitIpa(std::string_view ipa);
 bool ipaVowel(std::string_view sound);
 
 // The rule-based languages (each in its own file).
-Language spanishLanguage(const char* code, bool spain);          // lang_iberian.cc: es (seseo), es-es (θ)
-Language portugueseLanguage(const char* code, bool portugal);    // lang_iberian.cc: pt / pt-br, pt-pt
-Language russianLanguage(const char* code, bool church);         // lang_russian.cc: ru, cu (Church Slavonic)
-Language japaneseLanguage(const char* code);                      // lang_ja.cc: ja
-Language mandarinLanguage(const char* code);                      // lang_zh.cc: zh
-Language arabicLanguage(const char* code, int dialect);  // lang_arabic.cc: 0 Egypt (ar, ar-eg), 1 fusha (ar-fus, ar-msa), 2 Levant (ar-lev)
-Language hindiLanguage(const char* code);                // lang_hindi.cc: hi
+Language spanishLanguage(const char* code, bool spain);        // lang_iberian.cc: es (seseo), es-es (θ)
+Language portugueseLanguage(const char* code, bool portugal);  // lang_iberian.cc: pt / pt-br, pt-pt
+Language russianLanguage(const char* code, bool church);       // lang_russian.cc: ru, cu (Church Slavonic)
+Language japaneseLanguage(const char* code);                   // lang_ja.cc: ja
+Language mandarinLanguage(const char* code);                   // lang_zh.cc: zh
+// lang_arabic.cc: dialect 0 Egypt (ar, ar-eg), 1 fusha (ar-fus, ar-msa), 2 Levant (ar-lev)
+Language arabicLanguage(const char* code, int dialect);
+Language hindiLanguage(const char* code);        // lang_hindi.cc: hi
 Language bantuLanguage(const char* code);        // lang_bantu.cc: sw (Swahili), zu (Zulu), xh (Xhosa), st (Sotho)
 Language westAfricanLanguage(const char* code);  // lang_westafrican.cc: yo (Yoruba), bm (Bambara), wo (Wolof)
-Language estonianLanguage(const char* code);                     // lang_et.cc: et
-Language latinLanguage(const char* code, int diction);  // lang_la.cc: la (0, the Italian way), la-de (1), la-classical (2)
+Language estonianLanguage(const char* code);     // lang_et.cc: et
+// lang_la.cc: diction 0 the Italian way (la), 1 the German way (la-de), 2 restored (la-classical)
+Language latinLanguage(const char* code, int diction);
 
 }  // namespace puhuja
 

@@ -173,6 +173,7 @@ this test overstates the stress of running text), 51 have one vowel, 5 a written
 which put the stress right on 48 of them. Misses: х heard as ж ш (тех, их, всех, хочет); з heard as с before n
 (знал снял, знаем сняем); short function words empty or heard as others (в, же, со, под, над). The hard х as h
 (RU_X 1) 53.1 %: noise, so х stays the velar x.
+
 Japanese and Mandarin (`--lang ja`, `--lang zh`; rule readers lang_ja.cc, lang_zh.cc), 2026-12-08, `--words`, both
 voices, `--batch 8`, `--procs 3`. The tool now joins Chinese and Japanese heard words without spaces. Mandarin: the
 400 most frequent all-hanzi words of hermitdave/FrequencyWords 2018 zh_cn_50k.txt (each in the reader's character
@@ -185,6 +186,7 @@ of our own in kana (ref/lang_test/ja_words.txt in the worktree: everyday words a
 (安 食べる 優しい 死ぬ: mostly right), and many carry the previous word's last kana (んわかる, りさん); counting a
 heard word right that differs from the target by one kana at its start or end gives 30.9 %. Misses heard as such:
 the word-final ん lost (しんぶ, みか), a final short vowel lost (やす), d heard as t (まと) and ŋ g as k.
+
 Arabic and Hindi (`--lang ar-msa`, `ar`, `hi`; rule readers lang_arabic.cc, lang_hindi.cc), 2026-12-08: `--words`
 on the most frequent letter-only words of hermitdave/FrequencyWords 2018 (ar_50k.txt, hi_full.txt; subtitle words;
 the lists under the worktree's ref/lang_test/), both voices, patches 17 and 23, `--batch 8`, `--procs 3`; noise
@@ -202,6 +204,7 @@ takes no shapeAs on s t d, so only the dark vowels beside them carry it. Hindi: 
 aspiration 80 ms instead of 55 (LINE_ASP_MS) 16.5 % against 15.8 % (noise). Ranks 3000-3400 (loans, names) 7.4 %.
 Misses: a final t heard as ʧ or ʈ, k as t (आपकी as आप्टी), r as l or d. Dental t̪ d̪ and the retroflex ʈ ɖ
 (LINE_DENTAL_X, LINE_RETRO_*) are inert on the stops (the line's plosives keep their own place); ɳ ɽ change.
+
 Estonian (`--lang et`, rule reader lang_et.cc), 2026-12-08: `--words` on the 400 most frequent words of
 hermitdave/FrequencyWords 2018 et_50k.txt made only of Estonian letters (no c q w x y; ok, okei left out; the list is
 ref/lang_test/et_top400.txt in the worktree), both voices, patches 17 and 23, `--batch 8`, `--procs 3` (1600 draws;
