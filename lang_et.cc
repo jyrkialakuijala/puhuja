@@ -7,12 +7,14 @@
 //   õ: the unrounded mid back vowel ɤ (puhuja.cc: o's tongue and lips drawn half-way to the neutral vowel's).
 //   The three quantity degrees, as the spelling shows them on the stops: b d g short and without voice (b̥ d̥ ɡ̥: a
 //     short lax closure; the first degree), a single p t k after the first syllable's vowel or sonorant and before a
-//     vowel half-long (pˑ tˑ kˑ: the second degree; later in the word short), pp tt kk long (the third). The other consonants and the vowels: single short, doubled
-//     long (the spelling does not tell the second degree from the third there).
+//     vowel half-long (pˑ tˑ kˑ: the second degree; later in the word short), pp tt kk long (the third). The other
+//     consonants and the vowels: single short, doubled long (the spelling does not tell the second degree from the
+//     third there), but a word of one syllable with a doubled vowel is of the third degree: the vowel overlong (maa,
+//     suur, mees: half-long again, ET_OVERLONG 1; the dictionary words 39.9 -> 41.9 %).
 //   Palatalisation (ʲ: the tongue front raised toward i's): l n s t d after the word's first vowel before i or j
 //     (through the cluster before it), and in a list of common words whose i is lost (õnn, kass, pall, kott ...).
-//   ng ŋ + ɡ̥, n before k ŋ; š ž ʃ; v v (ET_V 0: ʋ); z s; the stress on the first syllable; small words (ja, on, ma, see ...)
-//     without it.
+//   ng ŋ + ɡ̥, n before k ŋ; š ž ʃ; v the fricative v (ET_V 0: ʋ); z s; the stress on the first syllable; small
+//     words (ja, on, ma, see ...) without it.
 // The sounds: strict IPA (Synth::setIpaStrict); ɤ, ʲ, the voiceless mark ̥ on b d g and the half-long mark ˑ on a
 // plosive are puhuja.cc's rows for this language.
 #include <set>
@@ -78,7 +80,7 @@ std::vector<std::string> estonian(std::string_view word, std::string_view) {
   // ET_V 1: v as the fricative v (0: the approximant ʋ, as Finnish says it; the dictionary words heard it as l:
   // 35.6 % with ʋ, 39.9 % with v of the 400 most frequent words, benchmarking.md section 5).
   static const bool kV = param("ET_V", 1.0f) > 0;
-  static const int kOverlong = static_cast<int>(param("ET_OVERLONG", 0.0f));
+  static const int kOverlong = static_cast<int>(param("ET_OVERLONG", 1.0f));
   U w;
   for (char32_t c : decode(word))
     if (isLetter(c)) w.push_back(c);
