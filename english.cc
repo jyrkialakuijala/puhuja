@@ -487,7 +487,7 @@ constexpr size_t kRecentPhrases = 12;
 constexpr float kExclaimLift = 3.0f;  // st on the accents of an exclamation
 constexpr float kExclaimDb = 2.0f;    // and louder
 const float kFirstAccent = param("EN_FIRST_ACCENT", 8.880963f);      // first accent above the baseline
-const float kDownstep = param("EN_DOWNSTEP", 0.86700002f);         // each further accent: this much of the last
+const float kDownstep = param("EN_DOWNSTEP", 0.91902f);         // each further accent: this much of the last
 constexpr float kMinAccent = 5.5f;
 const float kPostAccent = param("EN_POST_ACCENT", 0.19809987f);       // syllable after an accent keeps this share
 // Unaccented syllables between two accents: a single quick one sits on the

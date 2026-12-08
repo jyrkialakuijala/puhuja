@@ -392,7 +392,7 @@ void VocalTractLine::setFemale(bool female) {
   static const float pfQ = param("LINE_PIRIFORM_Q", 4.0f), pfAt = param("LINE_PIRIFORM_AT", 1.5f);
   // ... and the oral walls' damping per voice (LINE_WALL_B x LINE_ORAL_WALL_X; _F the female's, < 0: the male's):
   // round AA's LINE_WALL_B x1.3 brought both voices' timbre closer, but for every line and both voices at once.
-  static const float wallX = param("LINE_ORAL_WALL_X", 1.02f), wallXF = param("LINE_ORAL_WALL_X_F", -1.0f);
+  static const float wallX = param("LINE_ORAL_WALL_X", 0.9622642f), wallXF = param("LINE_ORAL_WALL_X_F", -1.0f);
   oral_.setWallLoss(female && wallXF >= 0 ? wallXF : wallX);
   const float hz = female && pfHzF >= 0 ? pfHzF : pfHz;
   oral_.clearSinuses();
