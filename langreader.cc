@@ -479,7 +479,8 @@ bool isVowelText(const char* s) {
   if (!strncmp(t, "ˈ", strlen("ˈ"))) t += strlen("ˈ");
   if (strstr(t, "̯")) return false;  // non-syllabic
   static const char* const kVowels[] = {"a", "e", "i", "o", "u", "y", "ø", "œ", "ɛ", "ɔ", "ə", "ɐ", "ɪ", "ʊ", "ʏ", "ɑ",
-                                        "æ", "ɜ", "ɒ", "ʌ", "ɨ", "ɯ", "ɶ", "ɤ", "ɵ", "ʉ"};
+                                        "æ", "ɜ", "ɒ", "ʌ", "ɨ", "ɯ", "ɶ", "ɤ", "ɵ", "ʉ",
+                                        "ɿ", "ʅ"};  // (ɿ ʅ: Mandarin's apical vowels, zi and zhi)
   for (const char* v : kVowels)
     if (!strncmp(t, v, strlen(v))) return true;
   return false;
@@ -866,6 +867,7 @@ const std::vector<Language>& ruleLanguages() {
   static const std::vector<Language> k = {
       spanishLanguage("es", false), spanishLanguage("es-es", true),
       portugueseLanguage("pt", false), portugueseLanguage("pt-br", false), portugueseLanguage("pt-pt", true),
+      japaneseLanguage("ja"), mandarinLanguage("zh"),
   };
   return k;
 }
@@ -1422,6 +1424,29 @@ template <class Items> static void halfLongLast(Items& phrase) {
   }
 }
 
+namespace {
+// Tone letters (˥ ˦ ˧ ˨ ˩, U+02E5-U+02E9; langreader.h "Tones").
+bool isToneLetter(uint32_t cp) { return cp >= 0x2e5 && cp <= 0x2e9; }
+// The tone letters of the syllable whose vowel ends at byte k of the IPA t, as levels '5' (˥) to '1' (˩): the
+// first run of them before the next syllabic vowel ("" none).
+std::string toneAfter(const std::string& t, size_t k) {
+  std::string levels;
+  while (k < t.size()) {
+    const uint32_t cp = decodeUtf8(t, k);
+    if (isToneLetter(cp)) {
+      levels += static_cast<char>('5' - (cp - 0x2e5));
+      continue;
+    }
+    if (!levels.empty()) break;
+    std::string u;
+    appendUtf8(u, cp);
+    size_t peek = k;
+    if (isVowelText(u.c_str()) && !(k < t.size() && decodeUtf8(t, peek) == 0x32f)) break;
+  }
+  return levels;
+}
+}  // namespace
+
 void LangReader::endPhrase(char mark) {
   if (phrase_.empty()) return;
   if (lang_.schwaDrop) frenchPhrase();
@@ -1454,8 +1479,9 @@ void LangReader::endPhrase(char mark) {
   static const float kFinalLow = param("LANG_FINAL_LOW_ST", -5.5f), kQuestionHigh = param("LANG_QUESTION_ST", 5.0f);
   static const float kContinuation = param("LANG_CONT_ST", -1.0f);
   // The vowels: count them, find the nucleus.
-  struct V { size_t item, byte; bool stressed; };
+  struct V { size_t item, byte; bool stressed; std::string tone; };
   std::vector<V> vowels;
+  bool toned = false;  // (a tone letter in the phrase: the tone melody below)
   for (size_t i = 0; i < phrase_.size(); ++i) {
     const std::string& t = phrase_[i].ipa;
     bool mark2 = false;
@@ -1469,7 +1495,8 @@ void LangReader::endPhrase(char mark) {
       size_t peek = k;
       const bool nonSyllabic = k < t.size() && decodeUtf8(t, peek) == 0x32f;  // ɪ̯ ɐ̯: a glide, not a nucleus
       if (prev != 0x361 && isVowelText(u.c_str()) && !nonSyllabic) {
-        vowels.push_back({i, at, mark2});
+        vowels.push_back({i, at, mark2, toneAfter(t, k)});
+        toned = toned || !vowels.back().tone.empty();
         mark2 = false;
       }
       prev = cp;
@@ -1500,13 +1527,29 @@ void LangReader::endPhrase(char mark) {
     for (size_t k = 0; k < t.size();) {
       const size_t at = k;
       const uint32_t cp = decodeUtf8(t, k);
-      (void)cp;
+      if (isToneLetter(cp)) continue;  // (said as the vowel's pitch)
       if (kMelody > 0 && vi < vowels.size() && vowels[vi].item == i && vowels[vi].byte == at) {
         const float x = n > 1 ? static_cast<float>(vi) / (n - 1) : 0.0f;
         const float base = declTotal * x;
         const int v = static_cast<int>(vi);
         static const float kFrMelody = param("FR_MELODY", 1.0f);  // 0: the generic melody
-        if (lang_.finalStress && kFrMelody > 0) {
+        if (toned) {
+          // Tones (langreader.h, "Tones"): each tone letter a level LANG_TONE_STEP_ST apart, ˧ the declining
+          // baseline; a contour from its second-to-last letter (at a quarter of the vowel) to its last (at 0.9);
+          // a vowel without tone letters goes on at the level the syllable before ended on. The phrase's last
+          // vowel ends LANG_TONE_FINAL_ST lower in a statement, LANG_TONE_QUESTION_ST higher in a question.
+          static const float kStep = param("LANG_TONE_STEP_ST", 3.0f);
+          static const float kToneFinal = param("LANG_TONE_FINAL_ST", -1.5f), kToneQ = param("LANG_TONE_QUESTION_ST", 3.0f);
+          const std::string& tone = vowels[vi].tone;
+          const auto level = [](char c) { return static_cast<float>(c - '3'); };
+          float from = toneLevel_, to = toneLevel_;
+          if (!tone.empty()) from = level(tone.size() >= 2 ? tone[tone.size() - 2] : tone[0]), to = level(tone.back());
+          const bool last = v + 1 == static_cast<int>(vowels.size());
+          const float end = to * kStep + (!last || comma ? 0.0f : question ? kToneQ : kToneFinal);
+          synth_->setPitch(base + from * kStep);
+          if (from != to || end != to * kStep) synth_->setPitchEnd(base + end);
+          toneLevel_ = to;
+        } else if (lang_.finalStress && kFrMelody > 0) {
           // French: each accentual phrase (a content word and the function words before it) rises to its last
           // syllable; the phrase's last full syllable carries its ending: a fall in a statement or a question that
           // starts with a question word, a rise before a comma (continuation), a higher rise in a yes/no question.
@@ -1544,6 +1587,7 @@ void LangReader::endPhrase(char mark) {
     }
   }
   synth_->pushText(mark == '?' || mark == '!' ? (mark == '?' ? "?" : "!") : comma ? "," : ".");
+  toneLevel_ = 0;
   phrase_.clear();
   doubleNext_ = false;
   if (!comma) sentenceStart_ = true;
@@ -1552,6 +1596,8 @@ void LangReader::endPhrase(char mark) {
 // Reads text up to its end; final: the last word may end there.
 void LangReader::process(std::string_view text, bool final) {
   (void)final;
+  // (a language's other script: Language::extraLetter)
+  const auto isLetterCp = [this](uint32_t c) { return puhuja::isLetterCp(c) || (lang_.extraLetter && lang_.extraLetter(c)); };
   size_t i = 0;
   const size_t n = text.size();
   while (i < n) {
@@ -1596,6 +1642,9 @@ void LangReader::process(std::string_view text, bool final) {
           k = m;
           size_t q = m;
           if (q >= n || !isLetterCp(decodeUtf8(text, q))) break;  // a final apostrophe (po')
+        } else if (lang_.toneDigits && c >= '1' && c <= '5' && !word.empty()) {  // pinyin's tone numbers (ni3)
+          word += static_cast<char>(c);
+          k = m;
         } else if (c == '-' && lang_.compounds && !word.empty()) {  // French: hyphenated words (est-ce, a-t-il)
           size_t q = m;
           if (q >= n || !isLetterCp(decodeUtf8(text, q))) break;
@@ -1795,6 +1844,11 @@ void LangReader::process(std::string_view text, bool final) {
     switch (cp) {
       case ',': case ';': case ':': case '(': case ')': case 0x2013: case 0x2014: endPhrase(','); break;
       case '.': case '!': case '?': case 0x2026: endPhrase(cp == 0x2026 ? '.' : static_cast<char>(cp)); break;
+      // (Chinese and Japanese punctuation: 、，；： and 。！？, full width)
+      case 0x3001: case 0xff0c: case 0xff1b: case 0xff1a: endPhrase(','); break;
+      case 0x3002: case 0xff0e: endPhrase('.'); break;
+      case 0xff01: endPhrase('!'); break;
+      case 0xff1f: endPhrase('?'); break;
       case '\n': endPhrase('.'); break;
       case '%': addWords(lang_.percentWords, ++sourceWord_); break;
       case 0x20ac: addWord("euro", ++sourceWord_); break;

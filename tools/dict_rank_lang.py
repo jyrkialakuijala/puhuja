@@ -140,7 +140,8 @@ def transcribe(pipe, lang, audio, starts, chunks, batch):
         for w in (s.words or []):
             mid = 0.5 * (w.start + w.end)
             j = int(np.argmin(np.abs(mids - mid)))
-            heard[j] = (heard[j] + " " + " ".join(norm_word(w.word))).strip()
+            sep = "" if lang in ("zh", "ja") else " "  # (no spaces between the words of Chinese and Japanese)
+            heard[j] = (heard[j] + sep + sep.join(norm_word(w.word))).strip()
     return heard
 
 

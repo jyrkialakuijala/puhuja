@@ -5,6 +5,7 @@
 #ifndef PUHUJA_LANGUAGE_H_
 #define PUHUJA_LANGUAGE_H_
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -79,7 +80,10 @@ struct Language {
   // sound, two vowels into one syllable); not the number of words.
   void (*sandhi)(std::vector<std::vector<std::string>>& words) = nullptr;
   bool sOnset = true;  // s + consonant may begin the stressed syllable (Italian sˈtrada); false: the s closes the
-                       // syllable before it (Spanish esˈtas)
+                       // syllable before it (Spanish esˈtas)  // Another script's letters (kana, hanzi): besides the Latin ones (isLetterCp), these code points are letters of a
+  // word; a run of them without spaces is one word for `rules` (which divides it into its syllables). nullptr: none.
+  bool (*extraLetter)(uint32_t cp) = nullptr;
+  bool toneDigits = false;  // a digit 1-5 right after letters is part of the word (pinyin's tone numbers: ni3hao3)
 };
 
 // Helpers for the rule-based languages (langreader.cc).
@@ -95,6 +99,8 @@ bool ipaVowel(std::string_view sound);
 // The rule-based languages (each in its own file).
 Language spanishLanguage(const char* code, bool spain);          // lang_iberian.cc: es (seseo), es-es (θ)
 Language portugueseLanguage(const char* code, bool portugal);    // lang_iberian.cc: pt / pt-br, pt-pt
+Language japaneseLanguage(const char* code);                      // lang_ja.cc: ja
+Language mandarinLanguage(const char* code);                      // lang_zh.cc: zh
 
 }  // namespace puhuja
 
