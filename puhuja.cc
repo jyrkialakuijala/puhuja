@@ -2792,6 +2792,43 @@ void Synth::pushCodepoint(uint32_t cp) {
       // ɨ: the close central vowel (European Portuguese's unstressed e): i's tongue drawn back toward the neutral
       // vowel's (LINE_BARRED_I_MIX of the way), the lips unrounded.
       case 0x268: { static const float kMix = param("LINE_BARRED_I_MIX", 0.5f); shaped(Ph::I, -1.0f, Ph::Schwa, kMix); return; }
+      // The sounds Russian adds (lang_russian.cc; built from pajupilli's singer's Russian articulation, 2026-12-08).
+      // ʲ: the consonant before it soft: the tongue's body LINE_SOFT_MIX of the way into j's shape through it (heard
+      // in l and the fricatives; in a stop or a nasal the closure hides it); a soft t d lets go through a short s z
+      // (LINE_SOFT_T of an affricate's hiss, no other shape: with both the vowel after it took the shape too).
+      case 0x2b2:
+        if (hasPending_ && !isVowel(pending_.ph) && !pending_.shape.shapeAs) {
+          static const float kSoft = param("LINE_SOFT_MIX", 0.7f), kSoftT = param("LINE_SOFT_T", 0.2f);
+          if ((pending_.ph == Ph::T || pending_.ph == Ph::D) && kSoftT > 0 && !pending_.shape.affricate) {
+            pending_.shape.affricate = static_cast<unsigned char>(1 + static_cast<int>(pending_.ph == Ph::T ? Ph::S : Ph::Z));
+            pending_.shape.affricateLen = kSoftT;
+          } else if (kSoft > 0) {
+            pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::J));
+            pending_.shape.shapeMix = kSoft;
+          }
+        }
+        return;
+      // ɕ: the soft, long щ: ʃ under i's tongue, LINE_SHCH_MS long.
+      case 0x255: {
+        static const float kMs = param("LINE_SHCH_MS", 130.0f);
+        Shape s;
+        s.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::I));
+        s.shapeMix = 1.0f;
+        s.ms = kMs;
+        pushShaped(Ph::SH, s);
+        return;
+      }
+      // ɫ: the dark (hard) l: the tongue's back drawn LINE_DARK_L_MIX of the way to ɑ's.
+      case 0x26b: { static const float kMix = param("LINE_DARK_L_MIX", 0.5f); shaped(Ph::L, -1.0f, Ph::AA, kMix); return; }
+      // Extra-short mark (j̆): the glide before it LINE_SHORT_GLIDE_MS long at LINE_SHORT_GLIDE_LEVEL of its level
+      // (the off-glide a soft consonant's release makes before a o u).
+      case 0x306:
+        if (hasPending_ && pending_.ph == Ph::J) {
+          static const float kMs = param("LINE_SHORT_GLIDE_MS", 45.0f), kLevel = param("LINE_SHORT_GLIDE_LEVEL", 0.8f);
+          pending_.shape.ms = kMs;
+          pending_.shape.level *= kLevel;
+        }
+        return;
       case 0x2d1: {
         static const float kLen = param("LANG_HALF_LONG", 1.5f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;

@@ -95,6 +95,7 @@ bool ipaVowel(std::string_view sound);
 // The rule-based languages (each in its own file).
 Language spanishLanguage(const char* code, bool spain);          // lang_iberian.cc: es (seseo), es-es (θ)
 Language portugueseLanguage(const char* code, bool portugal);    // lang_iberian.cc: pt / pt-br, pt-pt
+Language russianLanguage(const char* code, bool church);         // lang_russian.cc: ru, cu (Church Slavonic)
 
 }  // namespace puhuja
 

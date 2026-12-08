@@ -616,6 +616,15 @@ std::string asciiLower(const std::string& s) {
   std::string out = s;
   for (char& c : out)
     if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+  // Cyrillic capitals А-Я Ё (UTF-8 D0 90-AF, D0 81) too (Russian: the abbreviations and question words).
+  for (size_t i = 0; i + 1 < out.size(); ++i) {
+    const unsigned char a = static_cast<unsigned char>(out[i]), b = static_cast<unsigned char>(out[i + 1]);
+    if (a != 0xd0) continue;
+    if (b >= 0x90 && b <= 0x9f) out[i + 1] = static_cast<char>(b + 0x20);
+    else if (b >= 0xa0 && b <= 0xaf) out[i] = static_cast<char>(0xd1), out[i + 1] = static_cast<char>(b - 0x20);
+    else if (b == 0x81) out[i] = static_cast<char>(0xd1), out[i + 1] = static_cast<char>(0x91);
+    ++i;
+  }
   return out;
 }
 uint32_t lowerCp(uint32_t cp) {
@@ -625,7 +634,8 @@ uint32_t lowerCp(uint32_t cp) {
   return cp;
 }
 bool isLetterCp(uint32_t cp) {
-  return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0x24f && cp != 0xd7 && cp != 0xf7);
+  return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0x24f && cp != 0xd7 && cp != 0xf7) ||
+         (cp >= 0x400 && cp <= 0x4ff);  // (Cyrillic: Russian)
 }
 // A letter the language does not have, as the nearest one it has (é -> e, ñ -> n).
 const char* foldLetter(uint32_t cp) {
@@ -849,6 +859,8 @@ std::vector<std::pair<size_t, bool>> splitCompound(const LangTables& t, const Ta
 
 // Sonority for the onset (where the stress mark goes): 1 obstruents, 2 nasals, 3 liquids, 4 glides.
 int sonority(const std::string& tok) {
+  if (tok.size() > 2 && !tok.compare(tok.size() - 2, 2, "ʲ")) return sonority(tok.substr(0, tok.size() - 2));  // (lʲ)
+  if (tok == "j̆") return 4;  // (Russian: the short j after a soft consonant)
   static const char* const kGlides[] = {"j", "w", "ɥ"};
   static const char* const kLiquids[] = {"l", "r", "ʁ", "ʎ", "ɾ", "ʀ"};
   static const char* const kNasals[] = {"m", "n", "ɲ", "ŋ", "ɱ"};
@@ -866,6 +878,7 @@ const std::vector<Language>& ruleLanguages() {
   static const std::vector<Language> k = {
       spanishLanguage("es", false), spanishLanguage("es-es", true),
       portugueseLanguage("pt", false), portugueseLanguage("pt-br", false), portugueseLanguage("pt-pt", true),
+      russianLanguage("ru", false), russianLanguage("cu", true),
   };
   return k;
 }
@@ -916,7 +929,7 @@ std::vector<std::string> splitIpa(std::string_view ipa) {
   for (size_t i = 0; i < ipa.size();) {
     const size_t at = i;
     const uint32_t cp = decodeUtf8(ipa, i);
-    const bool mark = (cp >= 0x300 && cp <= 0x36f) || cp == 0x2d0 || cp == 0x2d1;
+    const bool mark = (cp >= 0x300 && cp <= 0x36f) || cp == 0x2d0 || cp == 0x2d1 || cp == 0x2b2;  // (ʲ: Russian)
     if (!out.empty() && (mark || tie)) {
       out.back().append(ipa.substr(at, i - at));
       tie = cp == 0x361 || cp == 0x35c;
@@ -1583,11 +1596,16 @@ void LangReader::process(std::string_view text, bool final) {
       size_t k = i;
       std::string word;
       int caps = 0, letters = 0;
+      uint32_t lastCp = 0;
       while (k < n) {
         size_t m = k;
         const uint32_t c = decodeUtf8(text, m);
-        if (isLetterCp(c)) {
+        if ((c == 0x301 || c == 0x300) && !word.empty() && isLetterCp(lastCp) && lastCp >= 0x400) {
+          word.append(text.substr(k, m - k));  // (a stress mark on a Cyrillic vowel: моло́ко)
+          k = m;
+        } else if (isLetterCp(c)) {
           ++letters;
+          lastCp = c;
           if ((c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde)) ++caps;
           word.append(text.substr(k, m - k));
           k = m;
