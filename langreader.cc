@@ -622,10 +622,16 @@ uint32_t lowerCp(uint32_t cp) {
   if (cp >= 'A' && cp <= 'Z') return cp + 32;
   if (cp >= 0xc0 && cp <= 0xde && cp != 0xd7) return cp + 32;
   if (cp == 0x152) return 0x153;  // Œ
+  // (the African letters: Ɔ Ɛ Ɲ; Latin Extended Additional's capitals Ẹ Ọ Ṣ Ḿ, even before their small letters)
+  if (cp == 0x186) return 0x254;
+  if (cp == 0x190) return 0x25b;
+  if (cp == 0x19d) return 0x272;
+  if (cp >= 0x1e00 && cp <= 0x1eff && !(cp & 1) && (cp <= 0x1e94 || cp >= 0x1ea0)) return cp + 1;
   return cp;
 }
 bool isLetterCp(uint32_t cp) {
-  return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0x24f && cp != 0xd7 && cp != 0xf7);
+  return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0x24f && cp != 0xd7 && cp != 0xf7) ||
+         (cp >= 0x250 && cp <= 0x2af) || (cp >= 0x1e00 && cp <= 0x1eff);  // (ɛ ɔ ɲ; ẹ ọ ṣ: Bambara, Yoruba)
 }
 // A letter the language does not have, as the nearest one it has (é -> e, ñ -> n).
 const char* foldLetter(uint32_t cp) {
@@ -866,6 +872,8 @@ const std::vector<Language>& ruleLanguages() {
   static const std::vector<Language> k = {
       spanishLanguage("es", false), spanishLanguage("es-es", true),
       portugueseLanguage("pt", false), portugueseLanguage("pt-br", false), portugueseLanguage("pt-pt", true),
+      bantuLanguage("sw"), bantuLanguage("zu"), bantuLanguage("xh"), bantuLanguage("st"),
+      westAfricanLanguage("yo"), westAfricanLanguage("bm"), westAfricanLanguage("wo"),
   };
   return k;
 }
@@ -1136,7 +1144,8 @@ void LangReader::addWord(const std::string& raw, int source) {
       from = to + 1;
     }
   } else if (ap != std::string::npos && !lang_.elidedVowel) {
-    ipa = wordIpa(raw.substr(0, ap) + raw.substr(ap + 1), true, &stressFinal);  // German geht's: one word
+    // (German geht's: one word; a rule language's rules see the apostrophe, Swahili ng'ombe)
+    ipa = wordIpa(lang_.rules ? raw : raw.substr(0, ap) + raw.substr(ap + 1), true, &stressFinal);
   } else if (ap != std::string::npos && ap > 0) {
     std::string clitic = raw.substr(0, ap), host = raw.substr(ap + 1);
     std::string c = wordIpa(clitic + (lang_.elidedVowel ? lang_.elidedVowel : ""), false);
@@ -1506,7 +1515,27 @@ void LangReader::endPhrase(char mark) {
         const float base = declTotal * x;
         const int v = static_cast<int>(vi);
         static const float kFrMelody = param("FR_MELODY", 1.0f);  // 0: the generic melody
-        if (lang_.finalStress && kFrMelody > 0) {
+        // A tone language (Language::toneLetters, Yoruba): the tone letters after the vowel (˥ high ... ˩ low; two:
+        // a contour) set its pitch, LANG_TONE_ST a step from mid, on the declining baseline (and a question's rise
+        // on the phrase's last vowel); a vowel without them takes the melody below.
+        int tone[2] = {0, 0}, nTone = 0;
+        if (lang_.toneLetters) {
+          size_t q = k;
+          while (q < t.size()) {
+            size_t q2 = q;
+            const uint32_t c2 = decodeUtf8(t, q2);
+            if (c2 >= 0x2e5 && c2 <= 0x2e9) tone[nTone ? 1 : 0] = 0x2e7 - static_cast<int>(c2), nTone = std::min(nTone + 1, 2);
+            else if (!((c2 >= 0x300 && c2 <= 0x36f) || c2 == 0x2d0)) break;
+            q = q2;
+          }
+        }
+        if (nTone > 0) {
+          static const float kTone = param("LANG_TONE_ST", 3.0f);
+          const bool lastVowel = v + 1 == static_cast<int>(vowels.size());
+          synth_->setPitch(base + kTone * static_cast<float>(tone[0]));
+          if (nTone > 1 || (lastVowel && question))
+            synth_->setPitchEnd(base + kTone * static_cast<float>(tone[nTone - 1]) + (lastVowel && question ? ending : 0.0f));
+        } else if (lang_.finalStress && kFrMelody > 0) {
           // French: each accentual phrase (a content word and the function words before it) rises to its last
           // syllable; the phrase's last full syllable carries its ending: a fall in a statement or a question that
           // starts with a question word, a rise before a comma (continuation), a higher rise in a yes/no question.
@@ -1600,6 +1629,9 @@ void LangReader::process(std::string_view text, bool final) {
           size_t q = m;
           if (q >= n || !isLetterCp(decodeUtf8(text, q))) break;
           word += '-';
+          k = m;
+        } else if (c >= 0x300 && c <= 0x36f && !word.empty()) {  // a combining mark on the letter (Yoruba ẹ́ ọ̀)
+          word.append(text.substr(k, m - k));
           k = m;
         } else {
           break;

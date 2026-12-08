@@ -80,6 +80,7 @@ struct Language {
   void (*sandhi)(std::vector<std::vector<std::string>>& words) = nullptr;
   bool sOnset = true;  // s + consonant may begin the stressed syllable (Italian sˈtrada); false: the s closes the
                        // syllable before it (Spanish esˈtas)
+  bool toneLetters = false;  // tone letters after a vowel (˥ ˧ ˩) set its pitch in the melody (Yoruba)
 };
 
 // Helpers for the rule-based languages (langreader.cc).
@@ -95,6 +96,8 @@ bool ipaVowel(std::string_view sound);
 // The rule-based languages (each in its own file).
 Language spanishLanguage(const char* code, bool spain);          // lang_iberian.cc: es (seseo), es-es (θ)
 Language portugueseLanguage(const char* code, bool portugal);    // lang_iberian.cc: pt / pt-br, pt-pt
+Language bantuLanguage(const char* code);        // lang_bantu.cc: sw (Swahili), zu (Zulu), xh (Xhosa), st (Sotho)
+Language westAfricanLanguage(const char* code);  // lang_westafrican.cc: yo (Yoruba), bm (Bambara), wo (Wolof)
 
 }  // namespace puhuja
 
