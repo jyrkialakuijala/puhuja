@@ -41,7 +41,7 @@ const float kGlottisLength = param("LINE_GLOTTIS_L", 1.2359176f);  // the glotti
 const float kGlottalLpRatio = param("LINE_GLOTTAL_LPR", -1.0f);
 const float kGlottalLpMin = param("LINE_GLOTTAL_LPMIN", 0.0f);
 const float kSlitWidth = param("LINE_SLIT_W", 1.0560448f);         // a fricative slit's width (cm): its height = area / this
-const float kWallRadiate = param("LINE_WALL_RADIATE", 10.251009f);  // the walls' volume velocity radiated with the lips' (0: not; 2026-11-04: 10 with LINE_VOICED_SOFT 2, d words right 24 -> 28 of 108, the vowels 2-4 dB less bright above 1 kHz)
+const float kWallRadiate = param("LINE_WALL_RADIATE", 9.670763f);  // the walls' volume velocity radiated with the lips' (0: not; 2026-11-04: 10 with LINE_VOICED_SOFT 2, d words right 24 -> 28 of 108, the vowels 2-4 dB less bright above 1 kHz)
 const float kWallDamp = param("LINE_WALL_B", 1.019e+04f) /* cost 0.0308115287161875 wobble */;
 const float kWallStiff = param("LINE_WALL_K", 3.0e5f);
 const float kClosureMin = param("LINE_CLOSURE_MIN", 0.002085935f);  // the smallest constriction area the hump reaches (cm^2)
@@ -1219,7 +1219,7 @@ void VocalTractLine::nasalAreas(float portA, float cavA, float nostA, float endX
 // init: added (with their places), else retuned in the same order. Split: the larger maxillary sinus on the left
 // passage, the smaller on the right one, each where the single line had them (5 cm).
 void VocalTractLine::nasalSinuses(float vx1, float vx2, float qx, bool init) {
-  const float v1 = param("LINE_SINUS1_V", 21.657403f), a1 = param("LINE_SINUS1_A", 0.098856103f), l1 = param("LINE_SINUS1_L", 0.6242561f);
+  const float v1 = param("LINE_SINUS1_V", 20.431513f), a1 = param("LINE_SINUS1_A", 0.098856103f), l1 = param("LINE_SINUS1_L", 0.6242561f);
   const float v2 = param("LINE_SINUS2_V", 0.0f), a2 = param("LINE_SINUS2_A", 0.09755848f), l2 = param("LINE_SINUS2_L", 0.48846771f);
   const float q = param("LINE_SINUS_Q", 5.3f) * qx;
   // The maxillary pair as two cavities, one LINE_SINUS1_SPLIT times the other's volume (0: one cavity for both).

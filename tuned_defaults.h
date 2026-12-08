@@ -74,7 +74,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LIQ_RC_LIPL", 1.08955974f},
     {"LIQ_R_LIPL", 1.0264461f},
     {"LIQ_W_APH", 0.954823953f},
-    {"LIQ_W_LIPA", 1.03708765f},
+    {"LIQ_W_LIPA", 1.09931291f},
     {"LIQ_W_LIPL", 0.946931811f},
     {"LIQ_W_ROW", 11.5572805f},
     {"RED_I_N_LAB", 0.611211369f},
@@ -115,7 +115,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_0_FA", 0.160806581f},  // run8
     {"LIQ_R_APH", 0.600348938f},  // run11
     {"RED_S_N_LAB", 0.0955288463f},  // run122
-    {"LIQ_R_LIPA", 1.01170629f},  // run65
+    {"LIQ_R_LIPA", 0.954439896f},  // run65
     {"RED_I_N_L", 0.948294179f},  // run60
     {"LINE_CAV_13_HL", 0.528984304f},  // force2 (2026-12-06)
     {"LINE_CAV_12_HL", -0.308003347f},  // run8
