@@ -8995,10 +8995,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (hasVelLag) addEventAt(velLag);
     if (hasVel2) addEventAt(vel2);
     if (hasCloseFricBack) addEventAt(closeFricBack);
-  } else if (e.liqShelf >= 0 || e.vqcs >= 0) {  // (LIQ agent31: after a plosive the release's events stand in for this one; the shelf share still lands)
+  } else if (e.liqShelf >= 0 || e.vqcs >= 0 || e.lineTrill >= 0) {  // (LIQ agent31: after a plosive the release's events stand in for this one; the shelf share still lands)
     Event q{e.t};
     q.liqShelf = e.liqShelf;
     q.vqcs = e.vqcs;  // (VQCS agent33)
+    q.lineTrill = e.lineTrill;  // ... and the trill's start or end (a trilled r after a stop, "treno"; the vowel after a stop that followed one, "carta")
     addEventAt(q);
   }
   // f's hiss fades in over LINE_F_RAMP_MS (0: off) in four steps from
