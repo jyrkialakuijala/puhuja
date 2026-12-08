@@ -500,7 +500,7 @@ constexpr float kLevelEnding = -5.0f;     // a level ending (near the baseline)
 constexpr unsigned kLevelEndingEvery = 5;
 constexpr size_t kLongSentenceSyllables = 12;
 constexpr float kQuestionHigh = 6.0f;     // end of a question
-const float kContinuation = param("EN_CONTINUATION", -3.0639433f);    // end before a comma (a little above the baseline)
+const float kContinuation = param("EN_CONTINUATION", -2.8905125f);    // end before a comma (a little above the baseline)
 // Pauses in 15 ms stops: about 200 ms after a comma (longer when the speaker
 // breathes there); after a sentence 120 ms plus the breath (>= 180 ms).
 const int kCommaPauseStops = static_cast<int>(param("EN_COMMA_PAUSE_STOPS", 13));     // 195 ms after a phrase of 5 syllables, growing:
@@ -2685,9 +2685,9 @@ void EnglishReader::sayPhrase(char end) {
   // place in its planned breath group: env rises from EN_GACC_LO0 at g 0 to 1 at EN_GACC_AT and falls to EN_GACC_LO1 at
   // g 1. The unaccented syllables between accents follow on the line between them (the sag below), so the
   // content-function contrast is not raised. Connected speech only (2+ words; the dictionary unchanged).
-  static const float kGaccMix = param("EN_GACC_MIX", 1.0239433f), kGaccAt = param("EN_GACC_AT", 0.43616923f),
+  static const float kGaccMix = param("EN_GACC_MIX", 1.0239433f), kGaccAt = param("EN_GACC_AT", 0.46233938f),
                      kGaccLo0 = param("EN_GACC_LO0", 0.92620517f), kGaccLo1 = param("EN_GACC_LO1", 0.64526034f),
-                     kGaccNuc = param("EN_GACC_NUC", 0.9829189f), kGaccH = param("EN_GACC_H", 1.17924528f);
+                     kGaccNuc = param("EN_GACC_NUC", 0.927282f), kGaccH = param("EN_GACC_H", 1.17924528f);
   std::vector<float> gaccPos;
   const float gaccH0 = accentHeight;
   if (kGaccMix > 0 && phrase_.size() > 1) {
@@ -3750,7 +3750,7 @@ void EnglishReader::sayPhrase(char end) {
           // EN_SFINAL_DB, a comma phrase's last word + EN_CFINAL_DB: against the reference Kennedy readings puhuja's
           // phrase-initial words were 2.5 dB too soft and its sentence-final words 1.9 dB (comma-final 0.7) too loud.
           {
-            static const float kPinitDb = param("EN_PINIT_DB", -1.3927108f), kSfinDb = param("EN_SFINAL_DB", -1.4795522f),
+            static const float kPinitDb = param("EN_PINIT_DB", -1.3927108f), kSfinDb = param("EN_SFINAL_DB", -1.5683253f),
                                kCfinDb = param("EN_CFINAL_DB", -0.51960784f);
             if (w == 0 && phrase_.size() > 1) db += kPinitDb;
             if (w + 1 == phrase_.size() && phrase_.size() > 1) db += sentenceEnd_ ? kSfinDb : kCfinDb;
