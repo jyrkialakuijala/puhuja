@@ -2795,8 +2795,35 @@ void Synth::pushCodepoint(uint32_t cp) {
       case 0x2d1: {
         static const float kLen = param("LANG_HALF_LONG", 1.5f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;
+        // (Estonian, lang_et.cc) on a plosive: the second quantity degree's half-long closure (LINE_HALF_LONG_STOP_MS:
+        // between the single closure, 70-80 ms, and the doubled one, 100-110).
+        static const float kStopMs = param("LINE_HALF_LONG_STOP_MS", 92.0f);
+        if (hasPending_ && info(pending_.ph).cls == Cls::Plosive && !pending_.isLong) pending_.shape.ms = kStopMs;
         return;
       }
+      // The sounds Estonian adds (lang_et.cc; ported from pajupilli's lyrics_finnic.cc, 2026-12-08).
+      // ɤ: the unrounded mid back vowel (Estonian õ): o's tongue and lips drawn part of the way (LINE_RAMSHORN_MIX)
+      // to the neutral vowel's.
+      case 0x264: { static const float kMix = param("LINE_RAMSHORN_MIX", 0.5f); shaped(Ph::O, -1.0f, Ph::Schwa, kMix); return; }
+      // ʲ: the consonant before it palatalised: the tongue front raised part of the way toward i's (LINE_PALATALIZED_MIX).
+      case 0x2b2: {
+        static const float kMix = param("LINE_PALATALIZED_MIX", 0.4f);
+        if (hasPending_ && !isVowel(pending_.ph) && !pending_.shape.shapeAs) {
+          pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::I));
+          pending_.shape.shapeMix = kMix;
+        }
+        return;
+      }
+      // Voiceless mark (b̥ d̥ ɡ̥, Estonian's first quantity degree): a b d g said as p t k with a short lax closure
+      // (LINE_LENIS_MS) and a weaker release (LINE_LENIS_LEVEL).
+      case 0x325:
+        if (hasPending_ && (pending_.ph == Ph::B || pending_.ph == Ph::D || pending_.ph == Ph::G)) {
+          static const float kMs = param("LINE_LENIS_MS", 45.0f), kLevel = param("LINE_LENIS_LEVEL", 0.85f);
+          pending_.ph = pending_.ph == Ph::B ? Ph::P : pending_.ph == Ph::D ? Ph::T : Ph::K;
+          if (!pending_.isLong) pending_.shape.ms = kMs;
+          pending_.shape.level *= kLevel;
+        }
+        return;
       case 0x32f: {
         static const float kLen = param("LANG_NONSYL_LEN", 1.0f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;
