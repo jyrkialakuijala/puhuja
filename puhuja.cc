@@ -2794,11 +2794,17 @@ void Synth::pushCodepoint(uint32_t cp) {
       // vowel's (LINE_BARRED_I_MIX of the way), the lips unrounded.
       case 0x268: { static const float kMix = param("LINE_BARRED_I_MIX", 0.5f); shaped(Ph::I, -1.0f, Ph::Schwa, kMix); return; }
       // The sounds Russian adds (lang_russian.cc; built from pajupilli's singer's Russian articulation, 2026-12-08).
-      // ʲ: the consonant before it soft: the tongue's body LINE_SOFT_MIX of the way into j's shape through it (heard
-      // in l and the fricatives; in a stop or a nasal the closure hides it); a soft t d lets go through a short s z
-      // (LINE_SOFT_T of an affricate's hiss, no other shape: with both the vowel after it took the shape too).
+      // ʲ: the consonant before it palatalised: the tongue front raised part of the way toward i's
+      // (LINE_PALATALIZED_MIX; Estonian). Russian's (IpaReadings::softPalatal), the consonant soft: the tongue's body
+      // LINE_SOFT_MIX of the way into j's shape through it (heard in l and the fricatives; in a stop or a nasal the
+      // closure hides it); a soft t d lets go through a short s z (LINE_SOFT_T of an affricate's hiss, no other
+      // shape: with both the vowel after it took the shape too).
       case 0x2b2:
-        if (hasPending_ && !isVowel(pending_.ph) && !pending_.shape.shapeAs) {
+        if (hasPending_ && !isVowel(pending_.ph) && !pending_.shape.shapeAs && !ipaReadings_.softPalatal) {
+          static const float kMix = param("LINE_PALATALIZED_MIX", 0.4f);
+          pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::I));
+          pending_.shape.shapeMix = kMix;
+        } else if (hasPending_ && !isVowel(pending_.ph) && !pending_.shape.shapeAs) {
           static const float kSoft = param("LINE_SOFT_MIX", 0.7f), kSoftT = param("LINE_SOFT_T", 0.2f);
           if ((pending_.ph == Ph::T || pending_.ph == Ph::D) && kSoftT > 0 && !pending_.shape.affricate) {
             pending_.shape.affricate = static_cast<unsigned char>(1 + static_cast<int>(pending_.ph == Ph::T ? Ph::S : Ph::Z));
@@ -2828,8 +2834,19 @@ void Synth::pushCodepoint(uint32_t cp) {
       // ɯ: u unrounded and further forward (Japanese u): u's tongue and lips LINE_UNROUNDED_U_MIX of the way to the
       // neutral vowel's.
       case 0x26f: { static const float kMix = param("LINE_UNROUNDED_U_MIX", 0.35f); shaped(Ph::U, -1.0f, Ph::Schwa, kMix); return; }
-      // ɤ: the unrounded back mid vowel (Mandarin e): ʌ's tongue LINE_BACK_UNROUNDED_MIX of the way to the neutral vowel's.
-      case 0x264: { static const float kMix = param("LINE_BACK_UNROUNDED_MIX", 0.5f); shaped(Ph::AH, -1.0f, Ph::Schwa, kMix); return; }
+      // ɤ: the unrounded back mid vowel (Mandarin e): ʌ's tongue LINE_BACK_UNROUNDED_MIX of the way to the neutral
+      // vowel's. Estonian õ (IpaReadings::estonianO): o's tongue and lips drawn part of the way (LINE_RAMSHORN_MIX)
+      // to the neutral vowel's.
+      case 0x264:
+        if (ipaReadings_.estonianO) {
+          static const float kMix = param("LINE_RAMSHORN_MIX", 0.5f);
+          shaped(Ph::O, -1.0f, Ph::Schwa, kMix);
+          return;
+        } else {
+          static const float kMix = param("LINE_BACK_UNROUNDED_MIX", 0.5f);
+          shaped(Ph::AH, -1.0f, Ph::Schwa, kMix);
+          return;
+        }
       // ɿ ʅ: Mandarin's apical vowels, the tongue tip held where the sibilant was: zi ci si's i LINE_APICAL_MIX of the
       // way to the neutral vowel; zhi chi shi ri's, the tip turned up, i LINE_APICAL_R_MIX of the way to ɚ.
       case 0x27f: { static const float kMix = param("LINE_APICAL_MIX", 0.55f); shaped(Ph::I, -1.0f, Ph::Schwa, kMix); return; }
@@ -2984,8 +3001,24 @@ void Synth::pushCodepoint(uint32_t cp) {
       case 0x2d1: {
         static const float kLen = param("LANG_HALF_LONG", 1.5f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;
+        // (Estonian, lang_et.cc) on a plosive: the second quantity degree's half-long closure (LINE_HALF_LONG_STOP_MS:
+        // between the single closure, 70-80 ms, and the doubled one, 100-110).
+        static const float kStopMs = param("LINE_HALF_LONG_STOP_MS", 92.0f);
+        if (hasPending_ && info(pending_.ph).cls == Cls::Plosive && !pending_.isLong) pending_.shape.ms = kStopMs;
         return;
       }
+      // The sounds Estonian adds (lang_et.cc; ported from pajupilli's lyrics_finnic.cc, 2026-12-08; ɤ õ and ʲ: above,
+      // with Mandarin's and Russian's).
+      // Voiceless mark (b̥ d̥ ɡ̥, Estonian's first quantity degree): a b d g said as p t k with a short lax closure
+      // (LINE_LENIS_MS) and a weaker release (LINE_LENIS_LEVEL).
+      case 0x325:
+        if (hasPending_ && (pending_.ph == Ph::B || pending_.ph == Ph::D || pending_.ph == Ph::G)) {
+          static const float kMs = param("LINE_LENIS_MS", 45.0f), kLevel = param("LINE_LENIS_LEVEL", 0.85f);
+          pending_.ph = pending_.ph == Ph::B ? Ph::P : pending_.ph == Ph::D ? Ph::T : Ph::K;
+          if (!pending_.isLong) pending_.shape.ms = kMs;
+          pending_.shape.level *= kLevel;
+        }
+        return;
       case 0x32f: {
         static const float kLen = param("LANG_NONSYL_LEN", 1.0f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;

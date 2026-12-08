@@ -347,6 +347,12 @@ class Synth {
     bool hindiRetroflex = false;
     // ʰ: Hindi's breath (LINE_ASP_MS); true: the Bantu languages' (LINE_BANTU_ASP_MS, LINE_BANTU_ASP_LEVEL).
     bool bantuAspiration = false;
+    // ʲ: the tongue front raised toward i's (Estonian, LINE_PALATALIZED_MIX); true: Russian's soft consonant (j's
+    // shape, LINE_SOFT_MIX; t d released through s z, LINE_SOFT_T).
+    bool softPalatal = false;
+    // ɤ: Mandarin's e (ʌ toward the neutral vowel, LINE_BACK_UNROUNDED_MIX); true: Estonian õ (o toward it,
+    // LINE_RAMSHORN_MIX).
+    bool estonianO = false;
   };
   void setIpaReadings(const IpaReadings& r) { ipaReadings_ = r; }
 

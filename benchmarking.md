@@ -202,3 +202,19 @@ takes no shapeAs on s t d, so only the dark vowels beside them carry it. Hindi: 
 aspiration 80 ms instead of 55 (LINE_ASP_MS) 16.5 % against 15.8 % (noise). Ranks 3000-3400 (loans, names) 7.4 %.
 Misses: a final t heard as ʧ or ʈ, k as t (आपकी as आप्टी), r as l or d. Dental t̪ d̪ and the retroflex ʈ ɖ
 (LINE_DENTAL_X, LINE_RETRO_*) are inert on the stops (the line's plosives keep their own place); ɳ ɽ change.
+Estonian (`--lang et`, rule reader lang_et.cc), 2026-12-08: `--words` on the 400 most frequent words of
+hermitdave/FrequencyWords 2018 et_50k.txt made only of Estonian letters (no c q w x y; ok, okei left out; the list is
+ref/lang_test/et_top400.txt in the worktree), both voices, patches 17 and 23, `--batch 8`, `--procs 3` (1600 draws;
+noise about +-2.5 %). Start 35.6 %: v (the Finnish ʋ) heard as l (väga klaka, vahel lael, võiks loeks), long vowels as
+short (saaks saks, kaasa kasa, ees es), h lost (kahju kaju). The fricative v (ET_V 1) 39.9 %; the overlong vowel of
+a one-syllable word with a doubled vowel (ET_OVERLONG 1, the third quantity degree) 41.9 %; aspirated p t k
+(ET_ASPIRATE 1), voiced b d g instead of the short voiceless ones (ET_LENIS 0) and no palatalisation (ET_PALATAL 0)
+within the noise; a frication gain of 4.5 (as the other readers) changed no render. After the merge of the trill fix (an r next
+to a voiceless stop rolled on): 47.2 % (male 51.2 / 51.2, female 41.5 / 45.0). Misses: ä heard as a (täpselt
+tapselt, räägid lägid), õ as ö / o, word-initial p k t heard with a consonant before them (kena piena, koht proks).
+
+Latin (`--lang la`, `la-de`, `la-classical`; rule reader lang_la.cc), 2026-12-08: no frequency list; 217 common
+words of one's own (ref/lang_test/la_words.txt: liturgy, numbers, basic nouns and verbs), Whisper `language="la"`,
+868 draws a run. The recognizer's Latin is weak (it answers in Cyrillic for a fifth of the Italianate words: caput
+капут, vita вита), so the numbers compare little: the Italian way 47.8 %, the German way 47.6 %, the restored
+pronunciation 44.6 %.

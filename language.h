@@ -110,6 +110,8 @@ Language arabicLanguage(const char* code, int dialect);  // lang_arabic.cc: 0 Eg
 Language hindiLanguage(const char* code);                // lang_hindi.cc: hi
 Language bantuLanguage(const char* code);        // lang_bantu.cc: sw (Swahili), zu (Zulu), xh (Xhosa), st (Sotho)
 Language westAfricanLanguage(const char* code);  // lang_westafrican.cc: yo (Yoruba), bm (Bambara), wo (Wolof)
+Language estonianLanguage(const char* code);                     // lang_et.cc: et
+Language latinLanguage(const char* code, int diction);  // lang_la.cc: la (0, the Italian way), la-de (1), la-classical (2)
 
 }  // namespace puhuja
 

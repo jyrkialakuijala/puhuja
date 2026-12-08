@@ -901,6 +901,8 @@ const std::vector<Language>& ruleLanguages() {
       hindiLanguage("hi"),
       bantuLanguage("sw"), bantuLanguage("zu"), bantuLanguage("xh"), bantuLanguage("st"),
       westAfricanLanguage("yo"), westAfricanLanguage("bm"), westAfricanLanguage("wo"),
+      estonianLanguage("et"),
+      latinLanguage("la", 0), latinLanguage("la-de", 1), latinLanguage("la-classical", 2),
   };
   return k;
 }
@@ -1083,7 +1085,7 @@ std::string LangReader::wordIpa(const std::string& word, bool stressed, bool* st
     }
   }
   const bool lengthen = stressed && lang_.longStressed && sv >= 0 && sv + 1 < static_cast<int>(toks.size()) && sv != lastV &&
-                        toks[sv].find("ː") == std::string::npos &&
+                        toks[sv].find("ː") == std::string::npos && toks[sv + 1].find("̯") == std::string::npos &&  // (Latin ai̯: not aː)
                         (sv + 1 < static_cast<int>(toks.size()) && (vowel[sv + 1] ||
                          (sv + 2 < static_cast<int>(toks.size()) && vowel[sv + 2] && sonority(toks[sv + 1]) < 4) ||
                          (sv + 2 < static_cast<int>(toks.size()) && sonority(toks[sv + 2]) == 3 && sonority(toks[sv + 1]) == 1 &&

@@ -798,7 +798,8 @@ void ruSetup(Synth& s) {
   static const float kFric = param("LANG_FRIC_GAIN", 4.5f);  // the frication level the English reader uses
   s.setFricationGain(kFric);
   Synth::IpaReadings r;
-  r.longShch = true;      // ɕ: щ
+  r.longShch = true;     // ɕ: щ
+  r.softPalatal = true;  // ʲ: the soft consonants
   s.setIpaReadings(r);
 }
 
