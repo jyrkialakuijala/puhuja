@@ -103,6 +103,8 @@ Language portugueseLanguage(const char* code, bool portugal);    // lang_iberian
 Language russianLanguage(const char* code, bool church);         // lang_russian.cc: ru, cu (Church Slavonic)
 Language japaneseLanguage(const char* code);                      // lang_ja.cc: ja
 Language mandarinLanguage(const char* code);                      // lang_zh.cc: zh
+Language arabicLanguage(const char* code, int dialect);  // lang_arabic.cc: 0 Egypt (ar, ar-eg), 1 fusha (ar-fus, ar-msa), 2 Levant (ar-lev)
+Language hindiLanguage(const char* code);                // lang_hindi.cc: hi
 
 }  // namespace puhuja
 

@@ -343,6 +343,8 @@ class Synth {
     // ɕ: the alveolo-palatal sibilant (Japanese shi, Mandarin x: LINE_ALVPAL_*); true: Russian's long, soft щ
     // (LINE_SHCH_MS).
     bool longShch = false;
+    // ʈ ɖ: Mandarin's (ɚ's body, LINE_RETROFLEX_*); true: Hindi's (r's curled tongue, LINE_RETRO_*).
+    bool hindiRetroflex = false;
   };
   void setIpaReadings(const IpaReadings& r) { ipaReadings_ = r; }
 

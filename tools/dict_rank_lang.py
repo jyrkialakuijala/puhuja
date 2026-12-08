@@ -74,7 +74,10 @@ def to16k(x, rate):
 
 def norm_word(s):
     s = unicodedata.normalize("NFC", s.lower().replace("’", "'"))
-    return [w for w in re.sub(r"[^\w' ]+|\d+|_", " ", s).split() if w.strip("'")]
+    # (letters, their combining marks: Devanagari's matras, Arabic's harakat; not digits, _ or punctuation)
+    s = "".join(c if (c.isalnum() and not c.isdigit()) or unicodedata.category(c)[0] == "M" or c in "' " else " "
+                for c in s)
+    return [w for w in s.split() if w.strip("'")]
 
 
 def render(binary, lang, lines, sex, procs, tmp):

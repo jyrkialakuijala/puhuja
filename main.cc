@@ -10,6 +10,7 @@
 //               Portuguese, pt-pt: Portugal's)
 //               ru: Russian (Cyrillic or a transliteration), cu: Church Slavonic
 //               ja: Japanese (kana, rōmaji), zh: Mandarin (hanzi, pinyin)
+//               ar / ar-eg: Arabic as Egypt says it, ar-fus / ar-msa: the classical, ar-lev: the Levant's; hi: Hindi
 //   -g2p        print English pronunciations of the words on stdin (with -lang: that language's)
 //   -g2p-raw    the same from the letter-to-sound rules alone
 //   -m planned|damped|spline  motion: planned (default; the sentence planner
@@ -118,6 +119,8 @@ void usage(FILE* f) {
       "                pt-pt (Portugal)\n"
       "                ru (Russian), cu (Church Slavonic)\n"
       "                ja (Japanese: kana, romaji), zh (Mandarin: hanzi, pinyin)\n"
+      "                ar or ar-eg (Arabic, Egypt), ar-fus or ar-msa (classical), ar-lev (Levant),\n"
+      "                hi (Hindi: Devanagari, IAST or romanised)\n"
       "  -ipa          print the IPA the -lang reader says for each line of stdin\n"
       "  -o file       output WAV file (default out.wav)\n"
       "  -r            raw float32 samples to stdout instead of a WAV file\n"
