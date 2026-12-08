@@ -2792,6 +2792,100 @@ void Synth::pushCodepoint(uint32_t cp) {
       // ɨ: the close central vowel (European Portuguese's unstressed e): i's tongue drawn back toward the neutral
       // vowel's (LINE_BARRED_I_MIX of the way), the lips unrounded.
       case 0x268: { static const float kMix = param("LINE_BARRED_I_MIX", 0.5f); shaped(Ph::I, -1.0f, Ph::Schwa, kMix); return; }
+      // The sounds Arabic and Hindi add (lang_arabic.cc, lang_hindi.cc; ported from pajupilli's singer, 2026-12-08,
+      // its knob values).
+      // ħ: the velar fricative's hiss made low in the throat (LINE_PHAR_X of the tract from the folds; the tract has
+      // no epiglottis: approximate) in ɑ's tongue shape, LINE_PHAR_H_LEVEL of its level.
+      // ʕ: the same narrowing voiced and wide (its slit LINE_AYN_WIDE times as wide), hardly a hiss (LINE_AYN_LEVEL).
+      case 0x127: case 0x295: {
+        static const float kX = param("LINE_PHAR_X", 0.30f), kHLevel = param("LINE_PHAR_H_LEVEL", 0.6f),
+                           kAynLevel = param("LINE_AYN_LEVEL", 0.4f), kAynWide = param("LINE_AYN_WIDE", 3.0f);
+        Shape s;
+        s.place = kX;
+        s.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::AA));
+        s.level = cp == 0x127 ? kHLevel : kAynLevel;
+        if (cp == 0x295) s.acScale = kAynWide;
+        pushShaped(cp == 0x127 ? Ph::SH : Ph::ZH, s);
+        return;
+      }
+      // q: k's closure at the uvula, the tongue's back low (ɑ's shape).
+      case 'q': shaped(Ph::K, kUvularX, Ph::AA); return;
+      // ˤ: the consonant before it pharyngealized (Arabic's emphatics ṣ ḍ ṭ ẓ, the l of Allah): its tongue shape
+      // LINE_EMPH_MIX of the way to ɑ's, the tongue's back drawn toward the throat's wall.
+      case 0x2e4:
+        if (hasPending_ && !isVowel(pending_.ph) && pending_.ph != Ph::Stop) {
+          static const float kMix = param("LINE_EMPH_MIX", 0.5f);
+          pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::AA));
+          pending_.shape.shapeMix = kMix;
+        }
+        return;
+      // a̟ (Arabic's a beside plain consonants, Egypt and the Levant): a LINE_A_FRONT_MIX of the way to æ. Other
+      // vowels: the shared table's advanced mark.
+      case 0x31f:
+        if (hasPending_ && pending_.ph == Ph::A && !pending_.shape.shapeAs) {
+          static const float kMix = param("LINE_A_FRONT_MIX", 0.4f);
+          pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::AE));
+          pending_.shape.shapeMix = kMix;
+          return;
+        }
+        break;
+      // Retracted a̠ (Arabic's a beside a back consonant): LINE_A_BACK_MIX of the way to ɑ; i̠ ɪ̠ (beside an
+      // emphatic) LINE_EMPH_VOWEL_MIX toward the neutral vowel.
+      case 0x320:
+        if (hasPending_ && !pending_.shape.shapeAs) {
+          static const float kBack = param("LINE_A_BACK_MIX", 0.5f), kV = param("LINE_EMPH_VOWEL_MIX", 0.3f);
+          const Ph p = pending_.ph;
+          if (p == Ph::A || p == Ph::I || p == Ph::IH) {
+            pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(p == Ph::A ? Ph::AA : Ph::Schwa));
+            pending_.shape.shapeMix = p == Ph::A ? kBack : kV;
+          }
+        }
+        return;
+      // Lowered u̞ ʊ̞ (beside an emphatic): LINE_EMPH_VOWEL_MIX toward o. Other sounds: the shared table's mark.
+      case 0x31e:
+        if (hasPending_ && (pending_.ph == Ph::U || pending_.ph == Ph::UH) && !pending_.shape.shapeAs) {
+          static const float kV = param("LINE_EMPH_VOWEL_MIX", 0.3f);
+          pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::O));
+          pending_.shape.shapeMix = kV;
+          return;
+        }
+        break;
+      // Hindi's retroflexes ʈ ɖ ɳ and the flap ɽ: the closure behind the ridge (LINE_RETRO_X) with part of the
+      // English r's curled tongue (LINE_RETRO_MIX): the nearest the tract has, not a true sublaminal closure.
+      case 0x288: case 0x256: case 0x273: case 0x27d: {
+        static const float kX = param("LINE_RETRO_X", 0.80f), kMix = param("LINE_RETRO_MIX", 0.35f);
+        Shape s;
+        s.place = kX;
+        if (kMix > 0) {
+          s.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::RR));
+          s.shapeMix = kMix;
+        }
+        if (cp == 0x27d) {
+          static const float kMs = param("LINE_TAP_MS", 44.0f);
+          s.trill = 1.0f;
+          s.ms = kMs;
+        }
+        pushShaped(cp == 0x288 ? Ph::T : cp == 0x256 ? Ph::D : cp == 0x273 ? Ph::N : Ph::R, s);
+        return;
+      }
+      // Dental t̪ d̪ n̪ (Hindi): the tongue's tip at the teeth (LINE_DENTAL_X of the tract).
+      case 0x32a:
+        if (hasPending_ && (pending_.ph == Ph::T || pending_.ph == Ph::D || pending_.ph == Ph::N)) {
+          static const float kX = param("LINE_DENTAL_X", 0.92f);
+          pending_.shape.place = kX;
+        }
+        return;
+      // ʰ ʱ (Hindi's aspirated and breathy stops): the breath after the stop, a short h (LINE_ASP_MS,
+      // LINE_MURMUR_MS); after a voiced stop the murmured release, approximated: the voice has no breathy closure.
+      case 0x2b0: case 0x2b1: {
+        static const float kAsp = param("LINE_ASP_MS", 55.0f), kMurmur = param("LINE_MURMUR_MS", 55.0f);
+        const float ms = cp == 0x2b0 ? kAsp : kMurmur;
+        if (ms <= 0) return;
+        Shape s;
+        s.ms = ms;
+        pushShaped(Ph::H, s);
+        return;
+      }
       case 0x2d1: {
         static const float kLen = param("LANG_HALF_LONG", 1.5f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;

@@ -624,8 +624,17 @@ uint32_t lowerCp(uint32_t cp) {
   if (cp == 0x152) return 0x153;  // Œ
   return cp;
 }
+// Letters of the rule languages' other scripts (lang_arabic.cc, lang_hindi.cc): Arabic's letters and vowel marks,
+// Devanagari's letters, matras and signs (not the danda or the digits), Latin Extended Additional (IAST's ṭ ḍ ṇ ṛ ṣ ḥ ṃ,
+// the transliterations' ḥ ṣ ẓ) and the ayn's and hamza's half rings ʿ ʾ.
+bool otherScriptLetter(uint32_t cp) {
+  return (cp >= 0x620 && cp <= 0x652) || cp == 0x670 || cp == 0x671 || cp == 0x67e || cp == 0x686 || cp == 0x6a4 ||
+         cp == 0x6a9 || cp == 0x6af || cp == 0x6cc || (cp >= 0x900 && cp <= 0x963) || (cp >= 0x971 && cp <= 0x97f) ||
+         (cp >= 0x1e00 && cp <= 0x1eff) || cp == 0x2be || cp == 0x2bf;
+}
 bool isLetterCp(uint32_t cp) {
-  return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0x24f && cp != 0xd7 && cp != 0xf7);
+  return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0x24f && cp != 0xd7 && cp != 0xf7) ||
+         otherScriptLetter(cp);
 }
 // A letter the language does not have, as the nearest one it has (é -> e, ñ -> n).
 const char* foldLetter(uint32_t cp) {
@@ -866,6 +875,9 @@ const std::vector<Language>& ruleLanguages() {
   static const std::vector<Language> k = {
       spanishLanguage("es", false), spanishLanguage("es-es", true),
       portugueseLanguage("pt", false), portugueseLanguage("pt-br", false), portugueseLanguage("pt-pt", true),
+      arabicLanguage("ar", 0), arabicLanguage("ar-eg", 0), arabicLanguage("ar-fus", 1), arabicLanguage("ar-msa", 1),
+      arabicLanguage("ar-lev", 2),
+      hindiLanguage("hi"),
   };
   return k;
 }
@@ -892,6 +904,8 @@ std::u32string lowerLetters(std::string_view utf8) {
       cp += 0x20;  // Greek, Cyrillic А-Я
     } else if (cp >= 0x400 && cp <= 0x40f) {
       cp += 0x50;  // Cyrillic Ѐ-Џ (Ё)
+    } else if (cp >= 0x1e00 && cp <= 0x1eff && (cp < 0x1e96 || cp > 0x1e9f) && !(cp & 1)) {
+      ++cp;  // Latin Extended Additional: capital and small in pairs (Ṭ ṭ)
     } else {
       cp = lowerCp(cp);
     }
@@ -916,7 +930,7 @@ std::vector<std::string> splitIpa(std::string_view ipa) {
   for (size_t i = 0; i < ipa.size();) {
     const size_t at = i;
     const uint32_t cp = decodeUtf8(ipa, i);
-    const bool mark = (cp >= 0x300 && cp <= 0x36f) || cp == 0x2d0 || cp == 0x2d1;
+    const bool mark = (cp >= 0x300 && cp <= 0x36f) || cp == 0x2d0 || cp == 0x2d1 || cp == 0x2b0 || cp == 0x2b1 || cp == 0x2e4;
     if (!out.empty() && (mark || tie)) {
       out.back().append(ipa.substr(at, i - at));
       tie = cp == 0x361 || cp == 0x35c;
@@ -1549,6 +1563,21 @@ void LangReader::endPhrase(char mark) {
   if (!comma) sentenceStart_ = true;
 }
 
+// The text with the Arabic-Indic and Devanagari digits as 0-9 (Arabic's decimal and thousands separators as the
+// language's), everything else as it is.
+static void appendDigits(std::string& out, std::string_view text, const Language& lang) {
+  for (size_t i = 0; i < text.size();) {
+    const size_t at = i;
+    const uint32_t cp = decodeUtf8(text, i);
+    if (cp >= 0x660 && cp <= 0x669) out += static_cast<char>('0' + (cp - 0x660));
+    else if (cp >= 0x6f0 && cp <= 0x6f9) out += static_cast<char>('0' + (cp - 0x6f0));
+    else if (cp >= 0x966 && cp <= 0x96f) out += static_cast<char>('0' + (cp - 0x966));
+    else if (cp == 0x66b) out += lang.decimalSep;
+    else if (cp == 0x66c) out += lang.groupSep;
+    else out.append(text.substr(at, i - at));
+  }
+}
+
 // Reads text up to its end; final: the last word may end there.
 void LangReader::process(std::string_view text, bool final) {
   (void)final;
@@ -1795,6 +1824,9 @@ void LangReader::process(std::string_view text, bool final) {
     switch (cp) {
       case ',': case ';': case ':': case '(': case ')': case 0x2013: case 0x2014: endPhrase(','); break;
       case '.': case '!': case '?': case 0x2026: endPhrase(cp == 0x2026 ? '.' : static_cast<char>(cp)); break;
+      case 0x60c: case 0x61b: endPhrase(','); break;              // Arabic comma, semicolon
+      case 0x61f: endPhrase('?'); break;                          // Arabic question mark
+      case 0x6d4: case 0x964: case 0x965: endPhrase('.'); break;  // Arabic full stop, the danda
       case '\n': endPhrase('.'); break;
       case '%': addWords(lang_.percentWords, ++sourceWord_); break;
       case 0x20ac: addWord("euro", ++sourceWord_); break;
@@ -1807,6 +1839,11 @@ void LangReader::process(std::string_view text, bool final) {
 
 void LangReader::push(std::string_view text) {
   buffer_.append(text);
+  {  // (the other scripts' digits; a digit split between two pieces is whole by the second)
+    std::string t;
+    appendDigits(t, buffer_, lang_);
+    buffer_.swap(t);
+  }
   // Read up to the last whitespace after a sentence mark or a line end (whole sentences, as the English reader:
   // the synth plans a sentence's phrases together, so a text fed in pieces renders the same); the rest may grow.
   size_t cut = std::string::npos;
