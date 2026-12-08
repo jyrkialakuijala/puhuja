@@ -337,6 +337,14 @@ class Synth {
   void setIpaStrict(bool on) { ipaStrict_ = on; }
   // Strict IPA: y said with its tongue this share of the way to i's (German ü, fronter than the Finnish y; 0: y).
   void setFrontRoundedI(float mix) { frontRoundedI_ = mix; }
+  // Strict IPA: the symbols two rule languages say differently, each language's reading (its Language::setup
+  // picks it; the defaults: the first named).
+  struct IpaReadings {
+    // ɕ: the alveolo-palatal sibilant (Japanese shi, Mandarin x: LINE_ALVPAL_*); true: Russian's long, soft щ
+    // (LINE_SHCH_MS).
+    bool longShch = false;
+  };
+  void setIpaReadings(const IpaReadings& r) { ipaReadings_ = r; }
 
   // Intonation: pitch of the next pushed phoneme (if a vowel), in semitones
   // relative to the base pitch. Overrides the built-in stress / first-syllable
@@ -620,6 +628,7 @@ class Synth {
   uint8_t stressMark_ = 0;  // stress mark waiting for the next phoneme
   bool ipaStrict_ = false;  // setIpaStrict
   float frontRoundedI_ = 0;  // setFrontRoundedI
+  IpaReadings ipaReadings_;  // setIpaReadings
   bool tieNext_ = false;  // a tie bar (U+0361) was read: the next fricative is the release of the plosive before it
   float nextPitch_ = kNoPitch;  // setPitch() value waiting for the next phoneme
   float nextPitchEnd_ = kNoPitch;  // setPitchEnd() value

@@ -797,6 +797,9 @@ void ruSetup(Synth& s) {
   s.setAspiration(asp > 0);
   static const float kFric = param("LANG_FRIC_GAIN", 4.5f);  // the frication level the English reader uses
   s.setFricationGain(kFric);
+  Synth::IpaReadings r;
+  r.longShch = true;      // ɕ: щ
+  s.setIpaReadings(r);
 }
 
 }  // namespace

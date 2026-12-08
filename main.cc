@@ -9,6 +9,7 @@
 //   -lang it    read Italian text (fr: French, de: German, es: Spanish, es-es: Spain's, pt / pt-br: Brazil's
 //               Portuguese, pt-pt: Portugal's)
 //               ru: Russian (Cyrillic or a transliteration), cu: Church Slavonic
+//               ja: Japanese (kana, rōmaji), zh: Mandarin (hanzi, pinyin)
 //   -g2p        print English pronunciations of the words on stdin (with -lang: that language's)
 //   -g2p-raw    the same from the letter-to-sound rules alone
 //   -m planned|damped|spline  motion: planned (default; the sentence planner
@@ -116,6 +117,7 @@ void usage(FILE* f) {
       "                es (Spanish, Latin America), es-es (Spain), pt or pt-br (Portuguese, Brazil),\n"
       "                pt-pt (Portugal)\n"
       "                ru (Russian), cu (Church Slavonic)\n"
+      "                ja (Japanese: kana, romaji), zh (Mandarin: hanzi, pinyin)\n"
       "  -ipa          print the IPA the -lang reader says for each line of stdin\n"
       "  -o file       output WAV file (default out.wav)\n"
       "  -r            raw float32 samples to stdout instead of a WAV file\n"

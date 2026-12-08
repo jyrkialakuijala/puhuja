@@ -44,6 +44,21 @@
 //   5. Makefile: lang_xx.cc in the puhuja target's prerequisites and compile line; main.cc: the -lang usage line.
 //   6. Check: English, Finnish, it/fr/de renders cmp-identical before and after; `puhuja -lang xx -ipa`, -g2p;
 //      the dictionary test (benchmarking.md section 5, tools/dict_rank_lang.py --words FILE).
+//
+// Tones (lexical tone and pitch accent: Mandarin's lang_zh.cc, Japanese's lang_ja.cc; Yoruba's three levels would
+// go the same way): a rule language writes a syllable's pitch as IPA tone letters, ˥ ˦ ˧ ˨ ˩ (U+02E5-U+02E9;
+// levels 5 high to 1 low), after the syllable's vowel or at its end (before the next syllabic vowel): "ma˥",
+// "xɑʊ̯˨˩˦", "kʊŋ˧". A phrase with any tone letter gets the tone melody in place of the stress melody
+// (LangReader::endPhrase): each vowel's pitch is its letters' level, (level - 3) x LANG_TONE_STEP_ST (3 st) over
+// the phrase's declining baseline (LANG_DECL_ST per vowel, at most LANG_DECL_MAX_ST); one letter (or the same
+// letter repeated) a level pitch, two or more a contour from the second-to-last letter (reached at a quarter of
+// the vowel) to the last (at 0.9: Synth::setPitch / setPitchEnd; a dipping ˨˩˦ is its low and its rise); a vowel
+// without letters goes on at the level the syllable before ended on; the phrase's last vowel ends
+// LANG_TONE_FINAL_ST (-1.5) lower in a statement, LANG_TONE_QUESTION_ST (3) higher in a question, as it is before
+// a comma. The letters stay in -ipa and in sandhi's sounds (splitIpa: each letter a sound of its own), so
+// `sandhi` can rewrite tones across words (Mandarin's third-tone sandhi, the neutral tone's pitch); they are not
+// pushed to the Synth. A language without tone letters is untouched. Yoruba: high ˦ (á), mid ˧ (a, unmarked),
+// low ˨ (à), and a rising or falling glide where two meet on one vowel as two letters (˨˦).
 #ifndef PUHUJA_LANGREADER_H_
 #define PUHUJA_LANGREADER_H_
 
@@ -101,6 +116,7 @@ class LangReader {
   bool whSentence_ = false;    // the sentence starts with a question word (Language::whWords)
   std::string lastWord_;       // the last word read (lower case), for ordinals (Language::ordinalDot)
   std::string prevWord_;       // the phrase's last word as written (Language::rules' cue)
+  float toneLevel_ = 0;        // the tone melody: the level the last syllable ended on (tone steps from ˧)
   std::string liaison_;      // French: the last word's liaison consonant, said if the next word starts with a vowel
   bool whPhrase_ = false;    // French: the phrase starts with a question word (its question falls)
   bool unaccented_ = false;  // French: the next word is said without its accent (a number word before the last)

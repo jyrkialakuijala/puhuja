@@ -2809,16 +2809,6 @@ void Synth::pushCodepoint(uint32_t cp) {
           }
         }
         return;
-      // ɕ: the soft, long щ: ʃ under i's tongue, LINE_SHCH_MS long.
-      case 0x255: {
-        static const float kMs = param("LINE_SHCH_MS", 130.0f);
-        Shape s;
-        s.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::I));
-        s.shapeMix = 1.0f;
-        s.ms = kMs;
-        pushShaped(Ph::SH, s);
-        return;
-      }
       // ɫ: the dark (hard) l: the tongue's back drawn LINE_DARK_L_MIX of the way to ɑ's.
       case 0x26b: { static const float kMix = param("LINE_DARK_L_MIX", 0.5f); shaped(Ph::L, -1.0f, Ph::AA, kMix); return; }
       // Extra-short mark (j̆): the glide before it LINE_SHORT_GLIDE_MS long at LINE_SHORT_GLIDE_LEVEL of its level
@@ -2830,6 +2820,54 @@ void Synth::pushCodepoint(uint32_t cp) {
           pending_.shape.level *= kLevel;
         }
         return;
+      // The sounds Japanese and Mandarin add (lang_ja.cc, lang_zh.cc; ported from pajupilli's singer, 2026-12-08).
+      // ɯ: u unrounded and further forward (Japanese u): u's tongue and lips LINE_UNROUNDED_U_MIX of the way to the
+      // neutral vowel's.
+      case 0x26f: { static const float kMix = param("LINE_UNROUNDED_U_MIX", 0.35f); shaped(Ph::U, -1.0f, Ph::Schwa, kMix); return; }
+      // ɤ: the unrounded back mid vowel (Mandarin e): ʌ's tongue LINE_BACK_UNROUNDED_MIX of the way to the neutral vowel's.
+      case 0x264: { static const float kMix = param("LINE_BACK_UNROUNDED_MIX", 0.5f); shaped(Ph::AH, -1.0f, Ph::Schwa, kMix); return; }
+      // ɿ ʅ: Mandarin's apical vowels, the tongue tip held where the sibilant was: zi ci si's i LINE_APICAL_MIX of the
+      // way to the neutral vowel; zhi chi shi ri's, the tip turned up, i LINE_APICAL_R_MIX of the way to ɚ.
+      case 0x27f: { static const float kMix = param("LINE_APICAL_MIX", 0.55f); shaped(Ph::I, -1.0f, Ph::Schwa, kMix); return; }
+      case 0x285: { static const float kMix = param("LINE_APICAL_R_MIX", 0.55f); shaped(Ph::I, -1.0f, Ph::ER, kMix); return; }
+      // ɕ: the sibilant at the front of the hard palate, the tongue front raised as for i (Japanese shi, Mandarin x):
+      // ʃ at LINE_ALVPAL_X under i's tongue, LINE_ALVPAL_MIX of the way. Russian's (IpaReadings::longShch): the
+      // soft, long щ, ʃ wholly under i's tongue, LINE_SHCH_MS long.
+      case 0x255: {
+        if (ipaReadings_.longShch) {
+          static const float kMs = param("LINE_SHCH_MS", 130.0f);
+          Shape s;
+          s.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::I));
+          s.shapeMix = 1.0f;
+          s.ms = kMs;
+          pushShaped(Ph::SH, s);
+          return;
+        }
+        static const float kX = param("LINE_ALVPAL_X", 0.73f), kMix = param("LINE_ALVPAL_MIX", 0.6f);
+        shaped(Ph::SH, kX, Ph::I, kMix);
+        return;
+      }
+      // ʨ ʥ: the alveolo-palatal affricates (Mandarin q j): ʧ ʤ with the blade at the palate's front, the body in i's
+      // shape, a short front cavity: brighter than ʧ (LINE_ALVPAL_AFF_X, LINE_ALVPAL_AFF_MIX).
+      case 0x2a8: case 0x2a5: {
+        static const float kX = param("LINE_ALVPAL_AFF_X", 0.80f), kMix = param("LINE_ALVPAL_AFF_MIX", 1.0f);
+        shaped(cp == 0x2a8 ? Ph::CH : Ph::JH, kX, Ph::I, kMix);
+        return;
+      }
+      // The retroflex row (Mandarin sh, and zh ch as ɖ͡ʐ ʈ͡ʂ: the tie keeps the stop's shape on ʤ ʧ): the tip turned
+      // up behind the ridge, the body low and back as in ɚ (LINE_RETROFLEX_MIX of the way), a longer front cavity:
+      // darker than ʃ, at LINE_RETROFLEX_X.
+      case 0x282: case 0x290: case 0x288: case 0x256: {
+        static const float kX = param("LINE_RETROFLEX_X", 0.73f), kMix = param("LINE_RETROFLEX_MIX", 0.5f);
+        shaped(cp == 0x282 ? Ph::SH : cp == 0x290 ? Ph::ZH : cp == 0x288 ? Ph::T : Ph::D, kX, Ph::ER, kMix);
+        return;
+      }
+      // ɻ: the retroflex approximant (Mandarin r): ɹ.
+      case 0x27b: ph(Ph::RR); return;
+      // ɸ: f's hiss made between the two lips (Japanese fu), weaker (no teeth in the jet's way): LINE_BILABIAL_F_LEVEL.
+      case 0x278: { static const float kLevel = param("LINE_BILABIAL_F_LEVEL", 0.7f); shaped(Ph::F, 0.97f, Ph::Count, 1.0f, kLevel); return; }
+      // ɴ: the uvular nasal (Japanese ん before a pause): ŋ (moved back to the uvula the voice's air blew up).
+      case 0x274: ph(Ph::NG); return;
       case 0x2d1: {
         static const float kLen = param("LANG_HALF_LONG", 1.5f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;
