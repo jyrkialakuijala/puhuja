@@ -345,6 +345,8 @@ class Synth {
     bool longShch = false;
     // ʈ ɖ: Mandarin's (ɚ's body, LINE_RETROFLEX_*); true: Hindi's (r's curled tongue, LINE_RETRO_*).
     bool hindiRetroflex = false;
+    // ʰ: Hindi's breath (LINE_ASP_MS); true: the Bantu languages' (LINE_BANTU_ASP_MS, LINE_BANTU_ASP_LEVEL).
+    bool bantuAspiration = false;
   };
   void setIpaReadings(const IpaReadings& r) { ipaReadings_ = r; }
 

@@ -632,11 +632,17 @@ uint32_t lowerCp(uint32_t cp) {
   if (cp >= 'A' && cp <= 'Z') return cp + 32;
   if (cp >= 0xc0 && cp <= 0xde && cp != 0xd7) return cp + 32;
   if (cp == 0x152) return 0x153;  // Œ
+  // (the African letters: Ɔ Ɛ Ɲ; Latin Extended Additional's capitals Ẹ Ọ Ṣ Ḿ, even before their small letters)
+  if (cp == 0x186) return 0x254;
+  if (cp == 0x190) return 0x25b;
+  if (cp == 0x19d) return 0x272;
+  if (cp >= 0x1e00 && cp <= 0x1eff && !(cp & 1) && (cp <= 0x1e94 || cp >= 0x1ea0)) return cp + 1;
   return cp;
 }
-// Letters of the rule languages' other scripts (lang_arabic.cc, lang_hindi.cc): Arabic's letters and vowel marks,
+// Letters of the rule languages' other scripts (lang_arabic.cc, lang_hindi.cc, lang_westafrican.cc): Arabic's letters
+// and vowel marks,
 // Devanagari's letters, matras and signs (not the danda or the digits), Latin Extended Additional (IAST's ṭ ḍ ṇ ṛ ṣ ḥ ṃ,
-// the transliterations' ḥ ṣ ẓ) and the ayn's and hamza's half rings ʿ ʾ.
+// the transliterations' ḥ ṣ ẓ, Yoruba's ẹ ọ ṣ) and the ayn's and hamza's half rings ʿ ʾ.
 bool otherScriptLetter(uint32_t cp) {
   return (cp >= 0x620 && cp <= 0x652) || cp == 0x670 || cp == 0x671 || cp == 0x67e || cp == 0x686 || cp == 0x6a4 ||
          cp == 0x6a9 || cp == 0x6af || cp == 0x6cc || (cp >= 0x900 && cp <= 0x963) || (cp >= 0x971 && cp <= 0x97f) ||
@@ -644,7 +650,8 @@ bool otherScriptLetter(uint32_t cp) {
 }
 bool isLetterCp(uint32_t cp) {
   return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0x24f && cp != 0xd7 && cp != 0xf7) ||
-         (cp >= 0x400 && cp <= 0x4ff) || otherScriptLetter(cp);  // (Cyrillic: Russian)
+         (cp >= 0x400 && cp <= 0x4ff) || otherScriptLetter(cp) ||  // (Cyrillic: Russian)
+         (cp >= 0x250 && cp <= 0x2af);  // (ɛ ɔ ɲ: Bambara, Yoruba; ẹ ọ ṣ: otherScriptLetter)
 }
 // A letter the language does not have, as the nearest one it has (é -> e, ñ -> n).
 const char* foldLetter(uint32_t cp) {
@@ -892,6 +899,8 @@ const std::vector<Language>& ruleLanguages() {
       arabicLanguage("ar", 0), arabicLanguage("ar-eg", 0), arabicLanguage("ar-fus", 1), arabicLanguage("ar-msa", 1),
       arabicLanguage("ar-lev", 2),
       hindiLanguage("hi"),
+      bantuLanguage("sw"), bantuLanguage("zu"), bantuLanguage("xh"), bantuLanguage("st"),
+      westAfricanLanguage("yo"), westAfricanLanguage("bm"), westAfricanLanguage("wo"),
   };
   return k;
 }
@@ -1165,7 +1174,8 @@ void LangReader::addWord(const std::string& raw, int source) {
       from = to + 1;
     }
   } else if (ap != std::string::npos && !lang_.elidedVowel) {
-    ipa = wordIpa(raw.substr(0, ap) + raw.substr(ap + 1), true, &stressFinal);  // German geht's: one word
+    // (German geht's: one word; a rule language's rules see the apostrophe, Swahili ng'ombe)
+    ipa = wordIpa(lang_.rules ? raw : raw.substr(0, ap) + raw.substr(ap + 1), true, &stressFinal);
   } else if (ap != std::string::npos && ap > 0) {
     std::string clitic = raw.substr(0, ap), host = raw.substr(ap + 1);
     std::string c = wordIpa(clitic + (lang_.elidedVowel ? lang_.elidedVowel : ""), false);
@@ -1564,7 +1574,9 @@ void LangReader::endPhrase(char mark) {
           // Tones (langreader.h, "Tones"): each tone letter a level LANG_TONE_STEP_ST apart, ˧ the declining
           // baseline; a contour from its second-to-last letter (at a quarter of the vowel) to its last (at 0.9);
           // a vowel without tone letters goes on at the level the syllable before ended on. The phrase's last
-          // vowel ends LANG_TONE_FINAL_ST lower in a statement, LANG_TONE_QUESTION_ST higher in a question.
+          // vowel ends LANG_TONE_FINAL_ST lower in a statement, LANG_TONE_QUESTION_ST higher in a question; with
+          // Language::toneQuestionRise (Yoruba) level in a statement and by the stress melody's question ending
+          // (LANG_QUESTION_ST) higher in a question.
           static const float kStep = param("LANG_TONE_STEP_ST", 3.0f);
           static const float kToneFinal = param("LANG_TONE_FINAL_ST", -1.5f), kToneQ = param("LANG_TONE_QUESTION_ST", 3.0f);
           const std::string& tone = vowels[vi].tone;
@@ -1572,7 +1584,9 @@ void LangReader::endPhrase(char mark) {
           float from = toneLevel_, to = toneLevel_;
           if (!tone.empty()) from = level(tone.size() >= 2 ? tone[tone.size() - 2] : tone[0]), to = level(tone.back());
           const bool last = v + 1 == static_cast<int>(vowels.size());
-          const float end = to * kStep + (!last || comma ? 0.0f : question ? kToneQ : kToneFinal);
+          const float close = lang_.toneQuestionRise ? (last && question ? ending : 0.0f)
+                                                     : !last || comma ? 0.0f : question ? kToneQ : kToneFinal;
+          const float end = to * kStep + close;
           synth_->setPitch(base + from * kStep);
           if (from != to || end != to * kStep) synth_->setPitchEnd(base + end);
           toneLevel_ = to;
@@ -1696,6 +1710,9 @@ void LangReader::process(std::string_view text, bool final) {
           size_t q = m;
           if (q >= n || !isLetterCp(decodeUtf8(text, q))) break;
           word += '-';
+          k = m;
+        } else if (c >= 0x300 && c <= 0x36f && !word.empty()) {  // a combining mark on the letter (Yoruba ẹ́ ọ̀)
+          word.append(text.substr(k, m - k));
           k = m;
         } else {
           break;

@@ -85,6 +85,9 @@ struct Language {
   // word; a run of them without spaces is one word for `rules` (which divides it into its syllables). nullptr: none.
   bool (*extraLetter)(uint32_t cp) = nullptr;
   bool toneDigits = false;  // a digit 1-5 right after letters is part of the word (pinyin's tone numbers: ni3hao3)
+  // Tones (langreader.h, "Tones"): the phrase's last tone ends level in a statement and LANG_QUESTION_ST higher in a
+  // question (the stress melody's ending; Yoruba); false: LANG_TONE_FINAL_ST, LANG_TONE_QUESTION_ST (Mandarin).
+  bool toneQuestionRise = false;
 };
 
 // Helpers for the rule-based languages (langreader.cc).
@@ -105,6 +108,8 @@ Language japaneseLanguage(const char* code);                      // lang_ja.cc:
 Language mandarinLanguage(const char* code);                      // lang_zh.cc: zh
 Language arabicLanguage(const char* code, int dialect);  // lang_arabic.cc: 0 Egypt (ar, ar-eg), 1 fusha (ar-fus, ar-msa), 2 Levant (ar-lev)
 Language hindiLanguage(const char* code);                // lang_hindi.cc: hi
+Language bantuLanguage(const char* code);        // lang_bantu.cc: sw (Swahili), zu (Zulu), xh (Xhosa), st (Sotho)
+Language westAfricanLanguage(const char* code);  // lang_westafrican.cc: yo (Yoruba), bm (Bambara), wo (Wolof)
 
 }  // namespace puhuja
 

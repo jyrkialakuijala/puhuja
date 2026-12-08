@@ -2812,12 +2812,16 @@ void Synth::pushCodepoint(uint32_t cp) {
       // ɫ: the dark (hard) l: the tongue's back drawn LINE_DARK_L_MIX of the way to ɑ's.
       case 0x26b: { static const float kMix = param("LINE_DARK_L_MIX", 0.5f); shaped(Ph::L, -1.0f, Ph::AA, kMix); return; }
       // Extra-short mark (j̆): the glide before it LINE_SHORT_GLIDE_MS long at LINE_SHORT_GLIDE_LEVEL of its level
-      // (the off-glide a soft consonant's release makes before a o u).
+      // (the off-glide a soft consonant's release makes before a o u). On a fricative (ɬ̆, Zulu and Xhosa): the
+      // fricative short, LINE_LATERAL_SHORT_MS (a lateral click's release).
       case 0x306:
         if (hasPending_ && pending_.ph == Ph::J) {
           static const float kMs = param("LINE_SHORT_GLIDE_MS", 45.0f), kLevel = param("LINE_SHORT_GLIDE_LEVEL", 0.8f);
           pending_.shape.ms = kMs;
           pending_.shape.level *= kLevel;
+        } else if (hasPending_ && info(pending_.ph).cls == Cls::Fricative) {
+          static const float kMs = param("LINE_LATERAL_SHORT_MS", 35.0f);
+          pending_.shape.ms = kMs;
         }
         return;
       // The sounds Japanese and Mandarin add (lang_ja.cc, lang_zh.cc; ported from pajupilli's singer, 2026-12-08).
@@ -2963,12 +2967,17 @@ void Synth::pushCodepoint(uint32_t cp) {
         return;
       // ʰ ʱ (Hindi's aspirated and breathy stops): the breath after the stop, a short h (LINE_ASP_MS,
       // LINE_MURMUR_MS); after a voiced stop the murmured release, approximated: the voice has no breathy closure.
+      // The Bantu languages' ʰ (Zulu ph th kh; IpaReadings::bantuAspiration): h, LINE_BANTU_ASP_MS long, at
+      // LINE_BANTU_ASP_LEVEL of its level.
       case 0x2b0: case 0x2b1: {
         static const float kAsp = param("LINE_ASP_MS", 55.0f), kMurmur = param("LINE_MURMUR_MS", 55.0f);
-        const float ms = cp == 0x2b0 ? kAsp : kMurmur;
+        static const float kBantuMs = param("LINE_BANTU_ASP_MS", 45.0f), kBantuLevel = param("LINE_BANTU_ASP_LEVEL", 0.8f);
+        const bool bantu = ipaReadings_.bantuAspiration && cp == 0x2b0;
+        const float ms = bantu ? kBantuMs : cp == 0x2b0 ? kAsp : kMurmur;
         if (ms <= 0) return;
         Shape s;
         s.ms = ms;
+        if (bantu) s.level = kBantuLevel;
         pushShaped(Ph::H, s);
         return;
       }
@@ -2980,6 +2989,50 @@ void Synth::pushCodepoint(uint32_t cp) {
       case 0x32f: {
         static const float kLen = param("LANG_NONSYL_LEN", 1.0f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;
+        return;
+      }
+      // The sounds the Bantu and West African languages add (lang_bantu.cc, lang_westafrican.cc; ported from
+      // pajupilli's singer, 2026-12-08; ʰ: above, with Hindi's).
+      // ɬ ɮ: the lateral fricatives (Zulu hl, dl): ʃ's / ʒ's hiss made at the ridge (LINE_LATERAL_X) under l's
+      // tongue, weaker than a sibilant (LINE_LATERAL_LEVEL).
+      case 0x26c: case 0x26e: {
+        static const float kX = param("LINE_LATERAL_X", 0.86f), kLevel = param("LINE_LATERAL_LEVEL", 0.65f);
+        shaped(cp == 0x26c ? Ph::SH : Ph::ZH, kX, Ph::L, 1.0f, kLevel);
+        return;
+      }
+      // c ɟ: the palatal stops (Xhosa ty, dy): t / d with the tongue front on the hard palate (LINE_PALATAL_STOP_X)
+      // in j's shape.
+      case 'c': case 0x25f: {
+        static const float kX = param("LINE_PALATAL_STOP_X", 0.72f);
+        shaped(cp == 'c' ? Ph::T : Ph::D, kX, Ph::J);
+        return;
+      }
+      // The clicks ǀ ǃ ǁ (Zulu, Xhosa c q x): a stop's stand-in, a short loud closure (LINE_CLICK_MS, its burst
+      // LINE_CLICK_LEVEL of a plain stop's) released with no breath: the dental one at the teeth (LINE_CLICK_DENTAL_X),
+      // the alveolar one drawn back (LINE_CLICK_BACK_X), the lateral one at t's place (its side release: ɬ̆ after it).
+      case 0x1c0: case 0x1c3: case 0x1c1: {
+        static const float kMs = param("LINE_CLICK_MS", 40.0f), kLevel = param("LINE_CLICK_LEVEL", 1.35f);
+        static const float kDental = param("LINE_CLICK_DENTAL_X", 0.90f), kBack = param("LINE_CLICK_BACK_X", 0.78f);
+        Shape s;
+        s.ms = kMs;
+        s.level = kLevel;
+        s.place = cp == 0x1c0 ? kDental : cp == 0x1c3 ? kBack : -1.0f;
+        pushShaped(Ph::T, s);
+        return;
+      }
+      // Voiced mark (ǀ̬ t̬): the stop before it voiced (t d, p b, k g), its shape kept (Zulu gc gq gx).
+      case 0x32c:
+        if (hasPending_) {
+          Ph& p = pending_.ph;
+          p = p == Ph::T ? Ph::D : p == Ph::P ? Ph::B : p == Ph::K ? Ph::G : p;
+        }
+        return;
+      // ɓ ɗ: the implosives (Zulu b): b / d with a weaker burst (LINE_IMPLOSIVE_LEVEL), the air drawn in.
+      case 0x253: case 0x257: {
+        static const float kLevel = param("LINE_IMPLOSIVE_LEVEL", 0.6f);
+        Shape s;
+        s.level = kLevel;
+        pushShaped(cp == 0x253 ? Ph::B : Ph::D, s);
         return;
       }
       default: break;
@@ -3136,6 +3189,16 @@ void Synth::push(Ph ph, bool wordStart) {
     // A tie bar: a plosive and the fricative after it are one affricate (t͡ʃ d͡ʒ: the table's own ʧ ʤ).
     tieNext_ = false;
     Token& p = pending_;
+    // k͡p ɡ͡b (Yoruba p, gb; Bambara, Wolof): the lips' stop with the tongue body raised to the velum, LINE_LABIOVELAR_MIX
+    // of the way to u's shape (pajupilli's singer).
+    if ((p.ph == Ph::K && ph == Ph::P) || (p.ph == Ph::G && ph == Ph::B)) {
+      static const float kMix = param("LINE_LABIOVELAR_MIX", 0.7f);
+      p.ph = ph;
+      p.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::U));
+      p.shape.shapeMix = kMix;
+      p.stress = std::max(p.stress, stress);
+      return;
+    }
     if (info(p.ph).cls == Cls::Plosive && info(ph).cls == Cls::Fricative && p.shape.affricate == 0) {
       if (p.ph == Ph::T && ph == Ph::SH) p.ph = Ph::CH;
       else if (p.ph == Ph::D && ph == Ph::ZH) p.ph = Ph::JH;
