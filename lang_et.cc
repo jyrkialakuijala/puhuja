@@ -1,8 +1,8 @@
 // Estonian for the text reader (langreader.h): pronunciation by the language's spelling rules (no lexicon), ported
 // from pajupilli's singer (src/lyrics_finnic.cc, 2026-12-08) without its singing parts. The voice is natively a
 // Finnish one: Estonian's a e i o u ä ö ü and most of its consonants are Finnish's own, read with the Finnish
-// reading's settings (p t k without a breath puff, a clear l, frication ET_FRIC_GAIN 1 as the Finnish reading has
-// it), and the length the same way: a doubled letter is one long sound (aa, kk, ll: the second letter joins the
+// reading's settings (p t k without a breath puff, a clear l, the frication gain 1 as the Finnish reading has it),
+// and the length the same way: a doubled letter is one long sound (aa, kk, ll: the second letter joins the
 // first, as the Finnish reading does).
 //   õ: the unrounded mid back vowel ɤ (puhuja.cc: o's tongue and lips drawn half-way to the neutral vowel's).
 //   The three quantity degrees, as the spelling shows them on the stops: b d g short and without voice (b̥ d̥ ɡ̥: a
@@ -11,7 +11,7 @@
 //     long (the spelling does not tell the second degree from the third there).
 //   Palatalisation (ʲ: the tongue front raised toward i's): l n s t d after the word's first vowel before i or j
 //     (through the cluster before it), and in a list of common words whose i is lost (õnn, kass, pall, kott ...).
-//   ng ŋ + ɡ̥, n before k ŋ; š ž ʃ; v ʋ; z s; the stress on the first syllable; small words (ja, on, ma, see ...)
+//   ng ŋ + ɡ̥, n before k ŋ; š ž ʃ; v v (ET_V 0: ʋ); z s; the stress on the first syllable; small words (ja, on, ma, see ...)
 //     without it.
 // The sounds: strict IPA (Synth::setIpaStrict); ɤ, ʲ, the voiceless mark ̥ on b d g and the half-long mark ˑ on a
 // plosive are puhuja.cc's rows for this language.
@@ -63,9 +63,22 @@ const std::set<U>& palatalWords() {
   return s;
 }
 
+int vowelRuns(const U& w) {
+  int n = 0;
+  for (size_t i = 0; i < w.size(); ++i)
+    if (isVowelLetter(w[i]) && (i == 0 || !isVowelLetter(w[i - 1]))) ++n;
+  return n;
+}
+
 std::vector<std::string> estonian(std::string_view word, std::string_view) {
   // ET_PALATAL 0: no palatalisation.
   static const bool kPalatal = param("ET_PALATAL", 1.0f) > 0;
+  // ET_LENIS 0: b d g said voiced (b d ɡ) instead of short and voiceless.
+  static const bool kLenis = param("ET_LENIS", 1.0f) > 0;
+  // ET_V 1: v as the fricative v (0: the approximant ʋ, as Finnish says it; the dictionary words heard it as l:
+  // 35.6 % with ʋ, 39.9 % with v of the 400 most frequent words, benchmarking.md section 5).
+  static const bool kV = param("ET_V", 1.0f) > 0;
+  static const int kOverlong = static_cast<int>(param("ET_OVERLONG", 0.0f));
   U w;
   for (char32_t c : decode(word))
     if (isLetter(c)) w.push_back(c);
@@ -82,6 +95,9 @@ std::vector<std::string> estonian(std::string_view word, std::string_view) {
     const char32_t c = w[i], nx = i + 1 < n ? w[i + 1] : 0, pv = i > 0 ? w[i - 1] : 0;
     if (const char* v = vowelIpa(c)) {
       out.push_back(i == firstVowel ? std::string("ˈ") + v : std::string(v));  // (a doubled vowel: the two join)
+      // (the third degree's overlong vowel: the first syllable's doubled vowel half-long again, in a word of one
+      // syllable (ET_OVERLONG 1: maa, suur, mees, saaks are all of the third degree) or in every word (2))
+      if (kOverlong > 0 && i == firstVowel + 1 && pv == c && (kOverlong > 1 || vowelRuns(w) == 1)) out.back() += "ˑ";
       continue;
     }
     const size_t before = out.size();
@@ -97,9 +113,9 @@ std::vector<std::string> estonian(std::string_view word, std::string_view) {
         out.push_back(s);
         break;
       }
-      case 'b': out.push_back("b̥"); break;
-      case 'd': out.push_back("d̥"); break;
-      case 'g': out.push_back("ɡ̥"); break;
+      case 'b': out.push_back(kLenis ? "b̥" : "b"); break;
+      case 'd': out.push_back(kLenis ? "d̥" : "d"); break;
+      case 'g': out.push_back(kLenis ? "ɡ̥" : "ɡ"); break;
       case 'n': out.push_back(nx == 'k' || nx == 'g' ? "ŋ" : "n"); break;
       case 'm': out.push_back("m"); break;
       case 'l': out.push_back("l"); break;
@@ -108,7 +124,7 @@ std::vector<std::string> estonian(std::string_view word, std::string_view) {
       case kSh: case kZh: out.push_back("ʃ"); break;
       case 'h': out.push_back("h"); break;
       case 'j': out.push_back("j"); break;
-      case 'v': case 'w': out.push_back("ʋ"); break;
+      case 'v': case 'w': out.push_back(kV ? "v" : "ʋ"); break;
       case 'f': out.push_back("f"); break;
       case 'c': out.push_back(nx == 'e' || nx == 'i' || nx == 'y' ? "s" : "k"); break;
       case 'q': out.push_back("k"); break;
@@ -199,8 +215,7 @@ void etSetup(Synth& s) {
   s.setDarkL(false);
   static const float kAsp = param("ET_ASPIRATE", 0.0f);  // 0: p t k unaspirated, as Estonian (and Finnish) have them
   s.setAspiration(kAsp > 0);
-  static const float kFric = param("ET_FRIC_GAIN", 1.0f);  // the frication level the Finnish reading uses
-  s.setFricationGain(kFric);
+  s.setFricationGain(1);  // the Finnish reading's (with the line tract it changed no Estonian render: 4.5 the same)
 }
 
 }  // namespace
