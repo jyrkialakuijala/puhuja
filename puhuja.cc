@@ -2785,6 +2785,7 @@ void Synth::pushCodepoint(uint32_t cp) {
         static const float kMs = param("LINE_TAP_MS", 44.0f);
         Shape s;
         s.trill = 1.0f;
+        s.tap = true;
         s.ms = kMs;
         pushShaped(Ph::R, s);
         return;
@@ -4678,6 +4679,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
   if (tok.shape.trill > 0) {
     e.lineTrill = tok.shape.trill;
     lineTrillSet_ = true;
+    // A tap (ɾ) lets go at its own end: the next sound's event does not always clear the trill (a voiceless stop's
+    // closure, a d before a final vowel), and a tap left on rolled to the end of the phrase.
+    if (tok.shape.tap && tok.shape.ms > 0) {
+      Event off{t0 + tok.shape.ms * ms};
+      off.lineTrill = 0;
+      addEventAt(off);
+    }
   } else if (lineTrillSet_) {
     e.lineTrill = 0;
     lineTrillSet_ = false;
