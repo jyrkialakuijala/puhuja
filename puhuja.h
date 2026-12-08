@@ -416,6 +416,8 @@ class Synth {
     // trill: an r whose tongue tip taps the alveolar ridge in the airflow: each tap closes the line's constriction
     // this deep (1: shut), at the trill's rate (0: the r's opening is only its voicing's amplitude modulation).
     float trill = 0;
+    // tap: a trill of one contact (ɾ): the tongue tip lets go at the end of the sound itself (ms), whatever follows.
+    bool tap = false;
   };
   void shapeNext(const Shape& s) { nextShape_ = s; }
   bool female() const { return female_; }
