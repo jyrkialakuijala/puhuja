@@ -164,3 +164,21 @@ Spanish keeps them unaspirated. Brazilian Portuguese: 42.1 % (male 45.0 / 48.5, 
 PT_ASPIRATE 1 43.1 % (noise). Most of its misses are empty transcriptions of short function words (não, de, e, eu,
 com, ele), as French's were. European Portuguese and Spain's Spanish have not been run (the same rules but for the
 variety's sounds).
+
+Arabic and Hindi (`--lang ar-msa`, `ar`, `hi`; rule readers lang_arabic.cc, lang_hindi.cc), 2026-12-08: `--words`
+on the most frequent letter-only words of hermitdave/FrequencyWords 2018 (ar_50k.txt, hi_full.txt; subtitle words;
+the lists under the worktree's ref/lang_test/), both voices, patches 17 and 23, `--batch 8`, `--procs 3`; noise
+about +-2.5 %. The tool now keeps a heard word's combining marks (Devanagari's matras had split every Hindi word
+into letters). Arabic: the reader's lexicon holds most of the 396 frequent words (unmarked text has no vowels to
+read), so the frequent list flatters it; ranks 3000-3400 (mostly the pattern rules) are the honest number. The
+classical language (ar-msa) 18.8 %, with aspirated t k (AR_ASPIRATE 1, now the default; Arabic's are) 20.4 %; ħ
+from h's breath instead of a low hiss (LINE_PHAR_H_PH 1) 18.2 % (noise, kept 0). Egypt's (ar, pajupilli's default:
+q as ʔ, the jim g, th dh s z) 15.7 %, 17.6 % aspirated. The rarer ranks (ar-msa) 14.9 %. Misses: ħ and x heard as
+ʃ (الحقيقة as ألشيكيكا, أخرى as أفرى: both are hisses at a narrowing), many near misses in spelling (إلى written
+إلاء, الذي ألادي), hallucinated words on some patches. The emphatics' tongue (LINE_EMPH_MIX) is inert: the line
+takes no shapeAs on s t d, so only the dark vowels beside them carry it. Hindi: 15.0 % with pajupilli's sounds
+(ə, no length marks): the inherent a heard as i or u (कम कुम, कर कुर, कल किल) and aa as a (काम कम); ʌ for it
+(HI_SCHWA 1) and ː on aa ii uu (HI_LONG 1) 24.0 % (now the defaults); ɐ 22.5 %; ʌ without the length marks 20.0 %;
+aspiration 80 ms instead of 55 (LINE_ASP_MS) 16.5 % against 15.8 % (noise). Ranks 3000-3400 (loans, names) 7.4 %.
+Misses: a final t heard as ʧ or ʈ, k as t (आपकी as आप्टी), r as l or d. Dental t̪ d̪ and the retroflex ʈ ɖ
+(LINE_DENTAL_X, LINE_RETRO_*) are inert on the stops (the line's plosives keep their own place); ɳ ɽ change.

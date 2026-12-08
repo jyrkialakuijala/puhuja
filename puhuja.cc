@@ -2806,6 +2806,13 @@ void Synth::pushCodepoint(uint32_t cp) {
         s.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::AA));
         s.level = cp == 0x127 ? kHLevel : kAynLevel;
         if (cp == 0x295) s.acScale = kAynWide;
+        // LINE_PHAR_H_PH 1: ħ from h's breath (its noise at the glottis) in ɑ's shape, not a hiss at a narrowing
+        static const float kHPh = param("LINE_PHAR_H_PH", 0.0f);
+        if (cp == 0x127 && kHPh > 0) {
+          s.place = -1.0f;
+          pushShaped(Ph::H, s);
+          return;
+        }
         pushShaped(cp == 0x127 ? Ph::SH : Ph::ZH, s);
         return;
       }

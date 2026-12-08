@@ -15,7 +15,8 @@
 //     says it). r one tap. v the lips' approximant ʋ. c j the affricates ʧ ʤ.
 //   A nasal vowel (chandrabindu, an anusvara before no stop, the loose "main", "nahin", "haan"): the velum open
 //     through the vowel; an anusvara before a stop is the stop's own nasal.
-//   The vowels: i ɪ, u ʊ, aa a, e, o, ai ɛ, au ɔ, the inherent a ə (HI_LONG 1: the long ones with ː).
+//   The vowels: i ɪ, u ʊ, aa aː, ii iː, uu uː (HI_LONG 0: without ː), e, o, ai ɛ, au ɔ, the inherent a ʌ (HI_SCHWA;
+//     the dictionary words 15.8 % with ə, 24.0 % with ʌ, 22.5 % with ɐ; with ʌ and short aa ii uu 20.0 %).
 //   Stress: the word's first long vowel, else its first vowel.
 // The sounds: strict IPA; ʈ ɖ ɳ ɽ ʰ ʱ t̪ d̪ are puhuja.cc's rows for this language.
 #include <cstring>
@@ -348,6 +349,9 @@ const char* consIpa(const std::string& c) {
 }
 
 const char* vowelIpa(const std::string& c) {
+  // HI_SCHWA: the inherent a as 0 ə (pajupilli's), 1 ʌ (lower and further back, as Hindi's is), 2 ɐ
+  static const int kSchwa = static_cast<int>(param("HI_SCHWA", 1.0f));
+  if (c == "a") return kSchwa == 1 ? "ʌ" : kSchwa == 2 ? "ɐ" : "ə";
   return c == "a" ? "ə" : c == "aa" ? "a" : c == "i" ? "ɪ" : c == "ii" ? "i" : c == "u" ? "ʊ" : c == "uu" ? "u"
        : c == "e" ? "e" : c == "ai" ? "ɛ" : c == "o" ? "o" : c == "au" ? "ɔ" : "ə";
 }
@@ -356,7 +360,7 @@ bool longVowel(const std::string& c) {
 }
 
 std::vector<std::string> hiRules(std::string_view word, std::string_view) {
-  static const float kLong = param("HI_LONG", 0.0f);  // 1: the long vowels with ː
+  static const float kLong = param("HI_LONG", 1.0f);  // 1: aa ii uu with ː (0: pajupilli's, none)
   const std::vector<Tok> x = readWord(word);
   // (the stress: the first long vowel, else the first vowel)
   int sv = -1;

@@ -1003,7 +1003,9 @@ void arSetup(Synth& s) {
   s.setSpellingRules(false);  // the rules' phonemes come ready-made
   s.setIpaStrict(true);
   s.setDarkL(false);
-  static const float kAsp = param("AR_ASPIRATE", 0.0f);  // 0: p t k without a breath puff (pajupilli's)
+  // 1: t k released with a breath puff, as Arabic's are (the dictionary words 20.4 % against 18.8 % without, within
+  // the noise; 0: pajupilli's unaspirated ones)
+  static const float kAsp = param("AR_ASPIRATE", 1.0f);
   s.setAspiration(kAsp > 0);
   static const float kFric = param("LANG_FRIC_GAIN", 4.5f);  // the frication level the English reader uses
   s.setFricationGain(kFric);
