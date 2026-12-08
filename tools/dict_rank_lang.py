@@ -170,7 +170,7 @@ def main():
     args = ap.parse_args()
     out = args.out or os.path.join(ROOT, "ref", "lang", args.lang, "dict")
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    freq = [l.split()[0] for l in open(os.path.join(DICT, "freq", f"{args.lang}_50k.txt"), encoding="utf-8") if l.split()]
+    freq = [] if args.words else [l.split()[0] for l in open(os.path.join(DICT, "freq", f"{args.lang.split('-')[0]}_50k.txt"), encoding="utf-8") if l.split()]
     ok_word = re.compile(r"^[^\W\d_]+(?:'[^\W\d_]+)?$")
     ranked = [(i + 1, unicodedata.normalize("NFC", w.lower())) for i, w in enumerate(freq)]
     # (ª º: not letters to the reader; in the lists only in mis-decoded words such as tãªte)
@@ -210,7 +210,7 @@ def main():
     for sex in args.voices:
         for p in sizes:
             audio, starts, chunks = patches(rendered[sex], p, args.gap)
-            heard[(sex, p)] = transcribe(pipe, args.lang, audio, starts, chunks, args.batch)
+            heard[(sex, p)] = transcribe(pipe, args.lang.split("-")[0], audio, starts, chunks, args.batch)
     # Homophones: the heard word pronounced as the target by the reader.
     vocab = set(words)
     for h in heard.values():

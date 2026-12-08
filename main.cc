@@ -6,7 +6,8 @@
 //   ./puhuja -en -r "Hello, how are you?" | aplay -f FLOAT_LE -r 48000 -c 1
 //
 //   -en         read English text (default: Finnish spelling / IPA)
-//   -lang it    read Italian text (fr: French, de: German)
+//   -lang it    read Italian text (fr: French, de: German, es: Spanish, es-es: Spain's, pt / pt-br: Brazil's
+//               Portuguese, pt-pt: Portugal's)
 //   -g2p        print English pronunciations of the words on stdin (with -lang: that language's)
 //   -g2p-raw    the same from the letter-to-sound rules alone
 //   -m planned|damped|spline  motion: planned (default; the sentence planner
@@ -110,7 +111,9 @@ void usage(FILE* f) {
       "       echo text | puhuja [options]\n"
       "\n"
       "  -en           read English text (default: Finnish spelling or IPA)\n"
-      "  -lang xx      read text in language xx: it (Italian), fr (French), de (German)\n"
+      "  -lang xx      read text in language xx: it (Italian), fr (French), de (German),\n"
+      "                es (Spanish, Latin America), es-es (Spain), pt or pt-br (Portuguese, Brazil),\n"
+      "                pt-pt (Portugal)\n"
       "  -ipa          print the IPA the -lang reader says for each line of stdin\n"
       "  -o file       output WAV file (default out.wav)\n"
       "  -r            raw float32 samples to stdout instead of a WAV file\n"

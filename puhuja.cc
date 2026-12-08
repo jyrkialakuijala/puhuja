@@ -2768,6 +2768,30 @@ void Synth::pushCodepoint(uint32_t cp) {
       // Non-syllabic mark (ɪ̯ ʊ̯ ɐ̯ of German diphthongs and the vocalized r): the vowel before it is the glide of
       // its syllable, not a nucleus: a short transit (LANG_NONSYL_LEN of its length) out of the vowel before.
       // Half-long mark ˑ: the vowel before it LANG_HALF_LONG times as long (German phrase-final lengthening).
+      // The sounds Spanish and Portuguese add (lang_iberian.cc; ported from pajupilli's setIpaIberian, 2026-12-08).
+      // β: the lips brought near each other without closing, the voice going on (Spanish b, v after a vowel): the
+      // approximant ʋ made at the lips (LINE_BETA_X).
+      case 0x3b2: { static const float kX = param("LINE_BETA_X", 0.97f); shaped(Ph::V, kX, Ph::Count); return; }
+      // ʝ: ç's voiced partner (Spanish y, ll): the tongue front raised to the hard palate in i's shape, the voice
+      // going on under a weak hiss (LINE_PALATAL_VOICED_LEVEL of ʒ's level).
+      case 0x29d: {
+        static const float kLevel = param("LINE_PALATAL_VOICED_LEVEL", 0.6f);
+        shaped(Ph::ZH, kPalatalX, Ph::I, 1.0f, kLevel);
+        return;
+      }
+      // ɾ: one tap of the tongue tip on the ridge: the trill's closing, the sound only as long as one contact takes
+      // (LINE_TAP_MS: the trill's first contact is over 37 ms into it at 26 taps a second).
+      case 0x27e: {
+        static const float kMs = param("LINE_TAP_MS", 44.0f);
+        Shape s;
+        s.trill = 1.0f;
+        s.ms = kMs;
+        pushShaped(Ph::R, s);
+        return;
+      }
+      // ɨ: the close central vowel (European Portuguese's unstressed e): i's tongue drawn back toward the neutral
+      // vowel's (LINE_BARRED_I_MIX of the way), the lips unrounded.
+      case 0x268: { static const float kMix = param("LINE_BARRED_I_MIX", 0.5f); shaped(Ph::I, -1.0f, Ph::Schwa, kMix); return; }
       case 0x2d1: {
         static const float kLen = param("LANG_HALF_LONG", 1.5f);
         if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;

@@ -151,3 +151,16 @@ the trill everywhere (DE_R_TRILL 1: 41.2 % with the rest) and the approximant v 
 with ɐ fully toward a (LANG_SCHWA_A_MIX 1, LANG_NONSYL_LEN 1) and ü toward i (DE_Y_I_MIX 0.35) 49.6 % of the frequent
 words (male 52.8 %, female 46.4 %; lenient 50.1 %) and 27.6 % of the rarer ones. The variant runs here compare the
 2000 frequent words only (`--rare 0`); knobs reach the renders through GRID_PARAMS (the tool drops PUHUJA_PARAMS). After the merge with French, the coda ʁ as French's lowered ʁ̞ (DE_R_LOWERED 1) took the 2000 frequent words from 47.8 to 50.4 % (4032/8000 draws, every voice and patch size up, about 2 sd).
+
+Spanish and Portuguese (`--lang es`, `--lang pt`; rule readers, lang_iberian.cc), 2026-12-08: there is no
+dict/freq list for them yet, so the test ran with `--words` on the 400 most frequent letter-only words of
+hermitdave/FrequencyWords 2018 (es_50k.txt, pt_br_50k.txt; the lists are under the worktree's ref/lang_test/), both
+voices, patches 17 and 23, `--batch 8`, `--procs 4` (1600 draws a run; noise about +-2.5 %). The tool now reads no
+frequency file with `--words` and passes Whisper the code's language part (`es-es` -> `es`). Spanish (Latin
+America) started at 59.2 % (lenient 60.0): d between vowels heard as l (nada nala, cada cala, verdad belal) and g as r
+(amigo amiro) with the lowered approximants ð̞ ɣ̞; the fricatives ð ɣ (ES_APPROX 0, now the default) gave 66.1 %
+(male 60.5 / 63.8 -> 66.5 / 70.2, female 54.8 / 58.0 -> 61.5 / 66.0; lenient 66.9 %). Aspirated p t k (ES_ASPIRATE 1, with ð̞ ɣ̞) 61.1 %: within the noise, so
+Spanish keeps them unaspirated. Brazilian Portuguese: 42.1 % (male 45.0 / 48.5, female 37.5 / 37.5; lenient 43.9 %),
+PT_ASPIRATE 1 43.1 % (noise). Most of its misses are empty transcriptions of short function words (não, de, e, eu,
+com, ele), as French's were. European Portuguese and Spain's Spanish have not been run (the same rules but for the
+variety's sounds).
