@@ -164,3 +164,16 @@ Spanish keeps them unaspirated. Brazilian Portuguese: 42.1 % (male 45.0 / 48.5, 
 PT_ASPIRATE 1 43.1 % (noise). Most of its misses are empty transcriptions of short function words (não, de, e, eu,
 com, ele), as French's were. European Portuguese and Spain's Spanish have not been run (the same rules but for the
 variety's sounds).
+
+Japanese and Mandarin (`--lang ja`, `--lang zh`; rule readers lang_ja.cc, lang_zh.cc), 2026-12-08, `--words`, both
+voices, `--batch 8`, `--procs 3`. The tool now joins Chinese and Japanese heard words without spaces. Mandarin: the
+400 most frequent all-hanzi words of hermitdave/FrequencyWords 2018 zh_cn_50k.txt (each in the reader's character
+table; right also when heard as another character string with the same reading and tones): 19.1 % with patches 17,
+23 (male 17.5 / 16.2, female 19.8 / 23.0); patches 5, 7 with 0.5 s gaps 15.5 %. The recognizer hallucinates on lists
+of Chinese words (runs of one character, 要要要, 鵝鵝鵝, counting 一二 三四 五六), so the number is a floor, not a
+measure of the sounds. Japanese: hermitdave's ja list is split into single kana, so the test used 249 common words
+of our own in kana (ref/lang_test/ja_words.txt in the worktree: everyday words and katakana loanwords): 26.4 %
+(male 27.3 / 28.5, female 24.9 / 24.9). 181 of the 996 answers are written in kanji, which the reader cannot check
+(安 食べる 優しい 死ぬ: mostly right), and many carry the previous word's last kana (んわかる, りさん); counting a
+heard word right that differs from the target by one kana at its start or end gives 30.9 %. Misses heard as such:
+the word-final ん lost (しんぶ, みか), a final short vowel lost (やす), d heard as t (まと) and ŋ g as k.
