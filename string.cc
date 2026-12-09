@@ -82,7 +82,7 @@ const float kCollision = param("STRING_COLLISION", 2.9585448f);  // collision st
 const float kP1Sup = param("STRING_P1SUP", 0.0f), kP1SupHz = param("STRING_P1SUP_HZ", 10.0f);
 const float kKappa = param("STRING_KAPPA", 0.4002035f) /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 2.24987, then 15 % back toward the earlier 3 (Jyrki: the more trained voice) */;
 // The cords' own sound: surface area times lateral velocity, both folds.
-const float kSurface = param("STRING_SURFACE", 0.08433941f) /* cost 5.3123456789012345 schwa-run2-dB */;
+const float kSurface = param("STRING_SURFACE", 0.08939978f) /* cost 5.3123456789012345 schwa-run2-dB */;
 // The abduction rest area scaled for this model's own amplitude.
 const float kRestScale = param("STRING_REST", 0.019631441f) /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 0.0539805, then 15 % back toward the earlier 0.04671 (Jyrki: the more trained voice) */;
 // Rest width along the cord relative to the mean: front (anterior) against back.
@@ -104,7 +104,7 @@ const float kRhoOver2Cd2 = 0.5f * kRho / (kDischarge * kDischarge);  // rho / (2
 // slow process ... or closing happens over a longer distance, i.e. the
 // frequencies are smeared"; with the line tract the step-like cut-off left
 // soft phrase ends as pure tones).
-const float kRound = param("STRING_ROUND", 0.000130764f) /* cost 852 composite 23.90/26.04 92b-cheap9 */;  // (0.0005 until 2026-11-07, see kInertance)
+const float kRound = param("STRING_ROUND", 0.00012336226f) /* cost 852 composite 23.90/26.04 92b-cheap9 */;  // (0.0005 until 2026-11-07, see kInertance)
 const float kRoundInv = 1.0f / kRound;
 // ... and in time: a lane's heard channel may close no faster than this time
 // constant (ms; 0: at once). It opens at once.
@@ -117,7 +117,7 @@ constexpr int kMembranousEnd = kLast;
 // constants (ms; 0 = off), the forces mix (1 - s) of their own and s of the
 // neighbours' mean; a touching lane's velocity relaxes toward its layer's
 // mean velocity with kClosedSmoothMs.
-const float kSmoothMs = param("STRING_SMOOTHMS", 46.281002f) /* cost 1814 run1-phon_err */, kVSmoothMs = param("STRING_VSMOOTHMS", 47.542745f) /* cost 1814 run1-phon_err */;
+const float kSmoothMs = param("STRING_SMOOTHMS", 43.661322f) /* cost 1814 run1-phon_err */, kVSmoothMs = param("STRING_VSMOOTHMS", 47.542745f) /* cost 1814 run1-phon_err */;
 const float kForceSmooth = param("STRING_FSMOOTH", 0.00101384924f) /* cost 1814 run1-phon_err */, kClosedSmoothMs = param("STRING_CSMOOTHMS", 1.4362795f) /* cost 1814 run1-phon_err */;
 // The other layer's weight in the neighbour mean (the two along the cord weigh 1 each).
 const float kMixLayer = param("STRING_MIXLAYER", 0.007041111f) /* cost 1814 run1-phon_err */;

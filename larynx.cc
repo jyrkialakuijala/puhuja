@@ -25,7 +25,7 @@ constexpr float kFoldRestPressed = -0.15f; // ag 0: pressed shut (vibration stop
 // "hands" where readers are 3-13 dB under or voiceless (INPUT.md
 // 2026-10-31). Real folds stop phonating well before 0.3 cm^2. From
 // kAgBreathy (a voiced h) the rest grows smoothly to this.
-const float kFoldRestOpen = param("kFoldRestOpen", 5.1333594f);  // (1.5 with STRING_REST 0.047 left the folds vibrating in f, a pitch swoop 126 -> 82 Hz through the f of "different", Jyrki: "a swirp", 2026-11-02)
+const float kFoldRestOpen = param("kFoldRestOpen", 5.441361f);  // (1.5 with STRING_REST 0.047 left the folds vibrating in f, a pitch swoop 126 -> 82 Hz through the f of "different", Jyrki: "a swirp", 2026-11-02)
 // f0 of the fold model at tension 1: the tension mapping q = target / this.
 // 155 is the two-mass model's; the string folds (the default source,
 // STRING_F0 105.7) sound at about 128 Hz at q = 1 under the tract's load and
