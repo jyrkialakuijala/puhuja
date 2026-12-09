@@ -80,7 +80,7 @@ const float kCollision = param("STRING_COLLISION", 2.9585448f);  // collision st
 // ~0.8 dB weaker (their P1 no longer helps hold the glottis open) and the
 // vowels after t s ~0.5 dB less aspirated.
 const float kP1Sup = param("STRING_P1SUP", 0.0f), kP1SupHz = param("STRING_P1SUP_HZ", 10.0f);
-const float kKappa = param("STRING_KAPPA", 0.4242157f) /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 2.24987, then 15 % back toward the earlier 3 (Jyrki: the more trained voice) */;
+const float kKappa = param("STRING_KAPPA", 0.4002035f) /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 2.24987, then 15 % back toward the earlier 3 (Jyrki: the more trained voice) */;
 // The cords' own sound: surface area times lateral velocity, both folds.
 const float kSurface = param("STRING_SURFACE", 0.08433941f) /* cost 5.3123456789012345 schwa-run2-dB */;
 // The abduction rest area scaled for this model's own amplitude.

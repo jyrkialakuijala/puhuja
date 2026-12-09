@@ -718,7 +718,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
           // made it worse (162, 150: the nasal deleted). The murmur's own level re the vowel peak is unchanged.
           static const float kPreFinalNgVowel = param("EN_PRE_FINAL_NG_VOWEL", 1.0812f), kPreFinalMVowel = param("EN_PRE_FINAL_M_VOWEL", 1.06f);
           // (FN-PLACE agent27 round Y, lab; 1: as before) EN_PRE_FINAL_N_VOWEL the same before a word-final n.
-          static const float kPreFinalNVowel = param("EN_PRE_FINAL_N_VOWEL", 0.94422201f);
+          static const float kPreFinalNVowel = param("EN_PRE_FINAL_N_VOWEL", 0.8907755f);
           if (i + 2 == tok.size()) prc *= n == "NG" ? kPreFinalNgVowel : n == "M" ? kPreFinalMVowel : n == "N" ? kPreFinalNVowel : 1.0f;
         }
         // (T agent 10 round K, lab; 1: as before) the vowel before a word-final t (also t + s, and with an ɹ l n between:
@@ -3262,7 +3262,7 @@ void EnglishReader::sayPhrase(char end) {
       static const int kErMed = static_cast<int>(param("EN_ER_MED", 3.0f)), kErMedPh = static_cast<int>(param("EN_ER_MED_PH", 2.0f));
       static const float kErMedShare = param("EN_ER_MED_SHARE", -1.0f), kErMedLen = param("EN_ER_MED_LEN", 1.0003866f),
                          kErMedRLen = param("EN_ER_MED_R_LEN", 1.0f), kErMedDb = param("EN_ER_MED_DB", 0.0f),
-                         kErMedRDb = param("EN_ER_MED_R_DB", -4.8782264f), kErMedPitch = param("EN_ER_MED_PITCH", 0.9974227f),
+                         kErMedRDb = param("EN_ER_MED_R_DB", -4.6021004f), kErMedPitch = param("EN_ER_MED_PITCH", 0.9974227f),
                          kErMedPress = param("EN_ER_MED_PRESS", 1.0025773f);
       bool erMed = false;
       if (kErMed > 0 && i > 0 && i + 1 < tokens.size() && s.n == 2 && s.ph[0] == Ph::ER && s.ph[1] == Ph::RR &&
@@ -3860,7 +3860,7 @@ void EnglishReader::sayPhrase(char end) {
         }
         // (PROS2 agent29, lab knob; < 0: as before) an accented stressed vowel in connected speech (2+ words), not a
         // falling one: its pitch anchor at EN_ACC_PITCH_AT of the vowel instead of its centre (the peak comes later).
-        { static const float kAccPitchAt = param(synth_.female() ? "EN_ACC_PITCH_AT_F" : "EN_ACC_PITCH_AT", param("EN_ACC_PITCH_AT", 0.63268776f));  // (MELODY agent34: _F the female's own)
+        { static const float kAccPitchAt = param(synth_.female() ? "EN_ACC_PITCH_AT_F" : "EN_ACC_PITCH_AT", param("EN_ACC_PITCH_AT", 0.59687525f));  // (MELODY agent34: _F the female's own)
           if (kAccPitchAt >= 0 && vowel && phrase_.size() > 1 && phrase_[w].accent && pitchEnd == Synth::kNoPitch) {
             const char* vn = kEnglishTokens[tokens[i] - 0x80];
             if (vn[strlen(vn) - 1] == '1') shape.pitchAt = kAccPitchAt;

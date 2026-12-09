@@ -22,7 +22,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"DUR_CS_P_Y", 1.00090206f},
     {"DUR_CS_P_ZH", 0.999742268f},
     {"LINE_AG_FRIC", 0.307847618f},
-    {"LINE_CAV_0_FL", -0.0586553483f},
+    {"LINE_CAV_0_FL", -0.0621746692f},
     {"LINE_CAV_10_FA", 0.449146883f},
     {"LINE_CAV_10_FL", 0.710911393f},  // force2 (2026-12-06)
     {"LINE_CAV_11_FA", -0.180531219f},
@@ -80,7 +80,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"RED_I_N_LAB", 0.611211369f},
     {"RED_I_N_PAL", 0.965984226f},
     {"RED_I_N_VEL", 0.935625222f},
-    {"RED_I_P_L", 0.99331771f},
+    {"RED_I_P_L", 1.05291677f},
     {"RED_I_P_R", 0.824325213f},
     {"RED_I_P_W", 0.541296661f},
     {"RED_S_N_COR", 0.460182971f},
@@ -133,8 +133,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_4_FL", -0.75516467f},  // run7
     {"LINE_CAV_9_HL", -0.124499895f},  // run7
     {"LINE_CAV_2_FA", 0.612745098f},  // force1 (2026-12-04)
-    {"RED_S_P_L", 0.294117659f},  // force1 (2026-12-04)
-    {"EN_ACC_PITCH_AT_F", 0.632687761f},  // force1 (2026-12-04)
+    {"RED_S_P_L", 0.27746949f},  // force1 (2026-12-04)
+    {"EN_ACC_PITCH_AT_F", 0.596875246f},  // force1 (2026-12-04)
     {"LINE_GAIN", 9.56078433e-06f},  // force1 (2026-12-04)
     {"LINE_CAV_0_HL", 0.638179798f},  // force1 (2026-12-04)
     {"LINE_CAV_16_HL", -1.04545102f},  // force1 (2026-12-04)
