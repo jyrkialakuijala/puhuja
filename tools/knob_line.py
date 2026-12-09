@@ -128,6 +128,8 @@ def main():
     ap.add_argument('--spsa-c', type=float, default=0.03, help='relative perturbation per knob')
     ap.add_argument('--spsa-knobs', default=None, help='file with the knobs to perturb (first column; default the whole pool)')
     ap.add_argument('--spsa-seed', type=int, default=0)
+    ap.add_argument('--small', type=float, default=0.05, help='owner 2026-11-24: "if there is a neutral run, we very likely want to take a small step (like 5 %% of the tested values) that linearly weights success in the values -- just keep moving and keep trusting the gradient": <out>.listen/small.params = base + SMALL x the mean displacement of the tested line points (all along the gradient), weighted by obj_worst - obj')
+    ap.add_argument('--neutral', type=float, default=0, help='owner 2026-11-23: trust the gradient a bit: when no step of the first stage improves, take its smallest step (alpha 0.125, along the gradient) if its objective is at most this much worse and the sound checks pass')
     ap.add_argument('--with-timing', action='store_true', help='let timing knobs (durations, tempo, pauses, kVowelLength*) into the gradient')
     a = ap.parse_args()
     a.bin = a.bin or a.out + '.bin'
@@ -194,6 +196,9 @@ def main():
     obj = lambda m, fe, sm, sf: m + fe + lam * nsd * (sm + sf)
     print('base m %d f %d on %s; %d knobs in the gradient' % (bm, bf, a.seeds, len(g)), flush=True)
 
+    last = {}
+    tested = []   # (params, objective) of every line point, for the small step
+
     def score(params, stage, alpha, nd):
         R.cur = 'line-s%d-a%g' % (stage, alpha)
         sfu = SX.submit(sim_eval, params, R.cur) if S is not None else None
@@ -224,6 +229,9 @@ def main():
         print('stage %d dims %d alpha %g: m %d f %d total %d sim m %.3f f %.3f obj %.1f (best %.1f) %s' % (
             stage, nd, alpha, m, fe, m + fe, sim['m'], sim['f'], obj(m, fe, sim['m'], sim['f']),
             obj(best['m'], best['f'], best['sm'], best['sf']), verdict), flush=True)
+        last['sound'] = sound_ok
+        if sound_ok:
+            tested.append((dict(params), obj(m, fe, sim['m'], sim['f'])))
         return better, m, fe, sim
 
     if a.spsa:
@@ -282,12 +290,41 @@ def main():
                 ok, m, fe, sm = score(point(0.125), stage, 0.125, len(dims))
                 if ok:
                     best.update(params=point(0.125), m=m, f=fe, sm=sm['m'], sf=sm['f']); improved = True
+                elif a.neutral > 0 and stage == 0 and last['sound'] and \
+                        obj(m, fe, sm['m'], sm['f']) <= obj(best['m'], best['f'], best['sm'], best['sf']) + a.neutral:
+                    print('stage 0: no gain, the neutral step alpha 0.125 is taken along the gradient', flush=True)
+                    best.update(params=point(0.125), m=m, f=fe, sm=sm['m'], sf=sm['f']); improved = True
                 break
         if len(dims) <= 2:
             break
         frac = keep[0] if stage == 0 else keep[-1]
         dims = dims[:max(2, int(round(len(dims) * frac)))]
         stage += 1
+
+    # the small step (owner 2026-11-24): a run that is not taken whole still moves a little along what it tested
+    def write_small():
+        os.makedirs(a.out + '.listen', exist_ok=True)
+        base_p = dict(R.bp)
+        if not tested:
+            return
+        worst = max(o for _, o in tested)
+        w = [worst - o + 1e-6 for _, o in tested]
+        sw = sum(w)
+        ks_ = set(base_p)
+        for p_, _ in tested:
+            ks_ |= set(p_)
+        small = {}
+        for k in ks_:
+            v0 = base_p[k] if k in base_p else P.get(k)
+            if v0 is None:  # in a tested point only, and not a pool knob: cannot happen, but do not crash the run
+                continue
+            d = sum(wi * (p_.get(k, v0) - v0) for wi, (p_, _) in zip(w, tested)) / sw
+            small[k] = v0 + a.small * d
+        with open(os.path.join(a.out + '.listen', 'small.params'), 'w') as o:
+            for k in sorted(small):
+                o.write('%s %.9g\n' % (k, small[k]))
+        print('small step: %d tested points, weights %s' % (len(tested), ' '.join('%.0f' % x for x in w)), flush=True)
+    write_small()
 
     # validation on fresh seeds
     vs = [int(s) for s in a.validate.split(',')]

@@ -65,9 +65,15 @@ def main():
                     '(the --screens order is chronological; 0 = plain mean)')
     ap.add_argument('--skip-recent', type=int, default=0, help='leave out of the top the knobs of the last K screens\' '
                     '.only files (they just had their line search)')
+    ap.add_argument('--exclude', default=None, help='file of knob names / fnmatch patterns (# comments) the search must not move')
     a = ap.parse_args()
     P = ks.pool(a.bin, a.out)
     elig = {k for k in P if not (TIMING.search(k) and not TRACT.search(k))}
+    if a.exclude:
+        import fnmatch
+        pats = [l.split('#')[0].strip() for l in open(a.exclude)]
+        pats = [x for x in pats if x]
+        elig = {k for k in elig if not any(fnmatch.fnmatchcase(k, x) for x in pats)}
     tot = {}
     alive = {}
     scr = a.screens.split(',')
