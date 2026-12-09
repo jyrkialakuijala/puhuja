@@ -489,7 +489,7 @@ constexpr float kExclaimDb = 2.0f;    // and louder
 const float kFirstAccent = param("EN_FIRST_ACCENT", 8.880963f);      // first accent above the baseline
 const float kDownstep = param("EN_DOWNSTEP", 0.91902f);         // each further accent: this much of the last
 constexpr float kMinAccent = 5.5f;
-const float kPostAccent = param("EN_POST_ACCENT", 0.19809987f);       // syllable after an accent keeps this share
+const float kPostAccent = param("EN_POST_ACCENT", 0.209985857f);       // syllable after an accent keeps this share
 // Unaccented syllables between two accents: a single quick one sits on the
 // line, a longer run sags into a valley (st per syllable of the run, capped).
 const float kInterAccentSagPerSyl = param("EN_SAG_PER_SYL", 2.1249081f), kInterAccentSagMax = param("EN_SAG_MAX", 5.3236327f);
@@ -1395,7 +1395,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
       // dictionary, unchanged): an unstressed vowel x EN_UNSTR_VOWEL_MW, a sentence-final syllable x EN_SFINAL_SYL_LEN, a
       // comma-final one x EN_CFINAL_SYL_LEN (the sentence-final words ran 1.28x the reference readers' relative length).
       {
-        static const float kUnstrMw = param("EN_UNSTR_VOWEL_MW", 1.372549f), kSfinSyl = param("EN_SFINAL_SYL_LEN", 0.72f),
+        static const float kUnstrMw = param("EN_UNSTR_VOWEL_MW", 1.2948575f), kSfinSyl = param("EN_SFINAL_SYL_LEN", 0.72f),
                            kCfinSyl = param("EN_CFINAL_SYL_LEN", 0.85f);
         if ((kUnstrMw != 1.0f || kSfinSyl != 1.0f || kCfinSyl != 1.0f) && phrase_.size() > 1) {
           if (vowel) {
@@ -1987,7 +1987,7 @@ const float kArcStartDb = param("EN_ARC_START_DB", 0.97094432f), kArcEndDb = par
 static const float kCreakBelow = param("EN_CREAK_BELOW", -6.5f);  // st: statement endings this low get creaky voice (-5: nearly all)
 constexpr float kPressedAccent = 0.9f, kLaxUnstressed = 1.08f, kLaxFinal = 1.12f;  // glottal opening
 const float kAccentDb = param("EN_ACCENT_DB", 1.4829888f), kFunctionWordDb = param("EN_FUNC_WORD_DB", -1.55882353f);
-const float kSecondaryDb = param("kSecondaryDb", -4.0344977f), kUnstressedDb = param("kUnstressedDb", 1.9538567f);
+const float kSecondaryDb = param("kSecondaryDb", -4.2765676f), kUnstressedDb = param("kUnstressedDb", 1.9538567f);
 const float kSecondaryPreDb = param("kSecondaryPreDb", 2.763968f);  // a secondary stress before the primary (see the level rule; Jyrki 2026-11-06: "gen-sp4 is the best, but probably sp3 would be better", then "sp3 is better"; kennedy 788 vs 798)
 const float kSecondaryVowelLength = param("kSecondaryVowelLength", 1.3609469f) /* cost 0.0307218938484690 wobble */ /* 1.19 from the timing search made the secondary-stress syllable as long as the primary */, kInitialRLength = 1.0f;
 // A word-initial ɹ before a vowel ("revolution", "republics", "rights") is a
@@ -2685,8 +2685,8 @@ void EnglishReader::sayPhrase(char end) {
   // place in its planned breath group: env rises from EN_GACC_LO0 at g 0 to 1 at EN_GACC_AT and falls to EN_GACC_LO1 at
   // g 1. The unaccented syllables between accents follow on the line between them (the sag below), so the
   // content-function contrast is not raised. Connected speech only (2+ words; the dictionary unchanged).
-  static const float kGaccMix = param("EN_GACC_MIX", 1.0239433f), kGaccAt = param("EN_GACC_AT", 0.46233938f),
-                     kGaccLo0 = param("EN_GACC_LO0", 0.92620517f), kGaccLo1 = param("EN_GACC_LO1", 0.64526034f),
+  static const float kGaccMix = param("EN_GACC_MIX", 1.08537988f), kGaccAt = param("EN_GACC_AT", 0.46233938f),
+                     kGaccLo0 = param("EN_GACC_LO0", 0.9817775f), kGaccLo1 = param("EN_GACC_LO1", 0.60873617f),
                      kGaccNuc = param("EN_GACC_NUC", 0.927282f), kGaccH = param("EN_GACC_H", 1.17924528f);
   std::vector<float> gaccPos;
   const float gaccH0 = accentHeight;
@@ -3358,7 +3358,7 @@ void EnglishReader::sayPhrase(char end) {
         // aʊ's own split (EN_AW_FIRST_SHARE): Jyrki 2026-11-05, "now" as "naauu",
         // the ʊ part too long (a 203, ʊ 171 ms with 0.6: the short-vowel
         // lengthening below favours the shorter half).
-        static const float kAwFirstShare = param("EN_AW_FIRST_SHARE", 0.55417606f);
+        static const float kAwFirstShare = param("EN_AW_FIRST_SHARE", 0.5874266f);
         // ɔɪ's own split and length (EN_OY_FIRST_SHARE, EN_OY_LEN; OY agent 2026-11-10, lab: 0.6 and 1 = as before).
         static const float kOyFirstShare = param("EN_OY_FIRST_SHARE", 0.627547f), kOyLen = param("EN_OY_LEN", 1.0f);
         const bool oy = s.n == 2 && s.ph[0] == Ph::AO && s.ph[1] == Ph::IH;
@@ -3865,7 +3865,7 @@ void EnglishReader::sayPhrase(char end) {
             const char* vn = kEnglishTokens[tokens[i] - 0x80];
             if (vn[strlen(vn) - 1] == '1') shape.pitchAt = kAccPitchAt;
           } }
-        { static const float kAccDip = param(synth_.female() ? "EN_ACC_DIP_ST_F" : "EN_ACC_DIP_ST", param("EN_ACC_DIP_ST", 6.12f));  // (MELODY agent34: _F)
+        { static const float kAccDip = param(synth_.female() ? "EN_ACC_DIP_ST_F" : "EN_ACC_DIP_ST", param("EN_ACC_DIP_ST", 6.4872f));  // (MELODY agent34: _F)
           if (kAccDip > 0 && vowel && k == 0 && phrase_.size() > 1 && phrase_[w].accent && pitchEnd == Synth::kNoPitch) {
             const char* vn = kEnglishTokens[tokens[i] - 0x80];
             if (vn[strlen(vn) - 1] == '1') shape.pitchDip = kAccDip;

@@ -1225,7 +1225,7 @@ void VocalTractLine::nasalSinuses(float vx1, float vx2, float qx, bool init) {
   // The maxillary pair as two cavities, one LINE_SINUS1_SPLIT times the other's volume (0: one cavity for both).
   // Jyrki 2026-11-10: "make one sinus 12 % larger in volume than the other". Each half gets half the neck, so the
   // pair's mean resonance stays near the single cavity's and the two zeros part by sqrt(split).
-  const float split = param("LINE_SINUS1_SPLIT", 1.09803922f);
+  const float split = param("LINE_SINUS1_SPLIT", 1.1639216f);
   int iL = 0, iR = 0;
   const auto put = [&](TransmissionLine& t, int& i, float atCm, float v, float a, float l) {
     if (init) {
