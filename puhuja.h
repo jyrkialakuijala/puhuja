@@ -311,6 +311,15 @@ class Synth {
   float prosodyPauseMs(int sourceWord) const;
   float baseF0() const { return baseF0_; }
 
+  // The head's resonances: six broad fixed resonances added after the voice (1.9 ... 7.2 kHz; after pajupilli's
+  // singer, where the owner found them "very good" for classical singing; 2026-12-08: "sometimes we don't want to
+  // use so much head resonance in singing (e.g. blues or folk)"). amount: 0 none, 1 the full ring, between and
+  // above scale it linearly; negative: back to the knob HEAD_RES (0 by default, so speech has none). db: the level
+  // of their sum at amount 1 (default -4.5, the singer's; below -900: the knob HEAD_RES_DB). May be called at any
+  // time, per instance; a change glides over about 30 ms, so it can follow a phrase or a note without a click.
+  void setHeadResonance(float amount, float db = -1000.0f) { headRes_ = amount; headResDb_ = db; }
+  float headResonance() const { return headRes_; }
+
   // Part of the source that bypasses the formant cascade, relative to the
   // cascade's low-frequency gain of 1. 0 is a pure cascade; 0.03 keeps the
   // highs about 35 dB down instead of vanishing.
@@ -937,6 +946,12 @@ class Synth {
   Biquad lowCut_;  // and a 2nd-order cut at kLowCutHz
   float nasLp_ = 0, kNasLp_ = 0;  // the nasal murmur's low cut
   float roomLp1_ = 0, roomLp2_ = 0, kRoomLp_ = 0;  // room-tone floor
+  static constexpr int kHeadModes = 6;  // the head's resonances (HEAD_RES)
+  double headA1_[kHeadModes] = {}, headA2_[kHeadModes] = {}, headB_[kHeadModes] = {}, headY1_[kHeadModes] = {}, headY2_[kHeadModes] = {};
+  double headX1_ = 0, headX2_ = 0;
+  bool headResSet_ = false, headTicked_ = false;
+  double headG_ = 0, headGlide_ = 0;  // the gain now, its glide per sample
+  float headRes_ = -1, headResDb_ = -1000;  // setHeadResonance(): the amount (< 0: the knob HEAD_RES) and level (< -900: HEAD_RES_DB)
   Biquad shelf_;  // treble shelf on the voice
   Biquad trebleShelf_;  // per-voice output treble (Voice::treble)
   Biquad polesHigh_[3];  // higher-pole correction (physical source)

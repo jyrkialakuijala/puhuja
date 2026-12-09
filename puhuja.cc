@@ -13755,6 +13755,43 @@ float Synth::tick() {
   }
   float out = lowCut_.process(outHp_.process((gapOutMul_ != 1.0f ? y * gapOutMul_ : y) * kOutGain + cPar));
   if (voice_.treble != 0) out = trebleShelf_.process(out);
+  // The head's resonances, after pajupilli's singer (src/jazzsinger.cc, PJ_SINGER_HEAD: "six broad fixed resonances
+  // after the voice, from the nose's upper ones to the top of the head's"): 1.9, 2.7, 3.4, 4.3, 5.6, 7.2 kHz x
+  // HEAD_RES_F, each a 1/HEAD_RES_Q of its frequency wide (5), their sum added at HEAD_RES_DB (-4.5) x the amount.
+  // The amount: setHeadResonance() (puhuja.h), else HEAD_RES (0, default: off, the output as before; words1000 x 3
+  // draws, both voices, 2026-12-08: 4735 right off, 4728 at 1, no gain for the word test). A change of the amount
+  // glides over about 30 ms. Before the room tone, so the floor keeps its colour.
+  static const float kHeadRes = param("HEAD_RES", 0.0f);
+  const float headAmount = headRes_ >= 0 ? headRes_ : kHeadRes;
+  if (headAmount > 0 || headG_ > 0) {
+    static const double kHeadDbG = std::pow(10.0, param("HEAD_RES_DB", -4.5f) / 20.0);
+    const double target = headAmount * (headResDb_ > -900 ? std::pow(10.0, headResDb_ / 20.0) : kHeadDbG);
+    if (!headResSet_) {
+      static const double kHeadF = param("HEAD_RES_F", 1.0f), kHeadQ = std::max(0.5f, param("HEAD_RES_Q", 5.0f));
+      const double f[kHeadModes] = {1900, 2700, 3400, 4300, 5600, 7200};
+      for (int k = 0; k < kHeadModes; ++k) {
+        const double hz = std::min(f[k] * kHeadF, 0.45 * double(fs_));
+        const double r = std::exp(-double(kPi) * (hz / kHeadQ) / fs_);
+        headA1_[k] = 2 * r * std::cos(2 * double(kPi) * hz / fs_); headA2_[k] = -r * r; headB_[k] = 0.5 * (1 - r * r);
+      }
+      headGlide_ = 1 - std::exp(-1.0 / (0.01 * fs_));
+      headG_ = headTicked_ ? 0 : target;  // (on from the first sample: no fade in; turned on later: glides in from 0)
+      headResSet_ = true;
+    }
+    if (headG_ != target) {
+      headG_ += (target - headG_) * headGlide_;
+      if (std::fabs(headG_ - target) < 1e-6) headG_ = target;
+    }
+    const double x = out, d = x - headX2_;
+    double sum = 0;
+    for (int k = 0; k < kHeadModes; ++k) {
+      const double yk = headB_[k] * d + headA1_[k] * headY1_[k] + headA2_[k] * headY2_[k];
+      headY2_[k] = headY1_[k]; headY1_[k] = yk; sum += yk;
+    }
+    headX2_ = headX1_; headX1_ = x;
+    out = float(x + headG_ * sum);
+  }
+  headTicked_ = true;
   // Room tone: a faint, dark noise floor, so pauses never fall to digital
   // silence (which sounded like the recording switching off).
   roomLp1_ += kRoomLp_ * (noise() - roomLp1_);
