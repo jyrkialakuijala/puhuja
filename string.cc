@@ -92,7 +92,7 @@ constexpr float kRho = 0.00113f;      // air density (g/cm^3)
 // skews and its cut-off sharpens; the voiced spectrum's 9 dB deficit against the reference readings at 1-3 kHz closes to 0 and the
 // brightness is harmonic (HNR up in every band), where the fold-knob fits had made noise (ref/opt/zopt3/
 // ZIMTOHRLI_PROGRESS.md sections 11-13). Jyrki: "p12-i7r.25.wav was the best of these". 4-5 dB louder.
-const float kInertance = param("STRING_INERTANCE", 0.006991633f) /* cost 874 composite 24.40/27.30 94e-inert040 */;  // as folds.cc (a knob since 2026-11-06: it smooths the flow's cut-off, the return phase)
+const float kInertance = param("STRING_INERTANCE", 0.007411131f) /* cost 874 composite 24.40/27.30 94e-inert040 */;  // as folds.cc (a knob since 2026-11-06: it smooths the flow's cut-off, the return phase)
 // Discharge coefficient of the glottal orifice (vena contracta): the flow
 // through a slit of area a is that of an ideal orifice of kDischarge x a.
 // Without it the folds passed ~2x a real glottis's flow and the pressure
@@ -118,7 +118,7 @@ constexpr int kMembranousEnd = kLast;
 // neighbours' mean; a touching lane's velocity relaxes toward its layer's
 // mean velocity with kClosedSmoothMs.
 const float kSmoothMs = param("STRING_SMOOTHMS", 43.661322f) /* cost 1814 run1-phon_err */, kVSmoothMs = param("STRING_VSMOOTHMS", 47.542745f) /* cost 1814 run1-phon_err */;
-const float kForceSmooth = param("STRING_FSMOOTH", 0.00101384924f) /* cost 1814 run1-phon_err */, kClosedSmoothMs = param("STRING_CSMOOTHMS", 1.4362795f) /* cost 1814 run1-phon_err */;
+const float kForceSmooth = param("STRING_FSMOOTH", 0.0010746802f) /* cost 1814 run1-phon_err */, kClosedSmoothMs = param("STRING_CSMOOTHMS", 1.4362795f) /* cost 1814 run1-phon_err */;
 // The other layer's weight in the neighbour mean (the two along the cord weigh 1 each).
 const float kMixLayer = param("STRING_MIXLAYER", 0.007041111f) /* cost 1814 run1-phon_err */;
 

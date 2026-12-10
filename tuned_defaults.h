@@ -28,7 +28,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_11_FA", -0.180531219f},
     {"LINE_CAV_11_FL", -0.549784358f},  // force2 (2026-12-05)
     {"LINE_CAV_11_HA", 0.232067825f},
-    {"LINE_CAV_12_FA", -0.403165375f},
+    {"LINE_CAV_12_FA", -0.380344693f},
     {"LINE_CAV_12_FL", -0.659646676f},
     {"LINE_CAV_12_HA", -0.571167413f},  // force2 (2026-12-05)
     {"LINE_CAV_13_FA", 0.0839737616f},
@@ -69,7 +69,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LIQ_L_APH", 1.03787649f},
     {"LIQ_L_LIPA", 0.954337726f},  // force2 (2026-12-06)
     {"LIQ_L_LIPL", 0.87753688f},
-    {"LIQ_RC_APH", 0.621155101f},
+    {"LIQ_RC_APH", 0.585995378f},
     {"LIQ_RC_LIPA", 0.944742613f},  // force2 (2026-12-05)
     {"LIQ_RC_LIPL", 1.08955974f},
     {"LIQ_R_LIPL", 1.0264461f},
@@ -89,7 +89,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"RED_S_N_V", 1.1031792f},
     {"RED_S_N_VEL", 0.0951722629f},
     {"RED_S_P_COR", 0.286075177f},
-    {"RED_S_P_R", 0.099260569f},
+    {"RED_S_P_R", 0.105216203f},
     {"RED_S_P_V", 0.523298179f},  // force2 (2026-12-06)
     {"RED_S_P_W", 0.639278357f},  // force2 (2026-12-06)
     {"STRING_BULGE_HZ@f", 2400.0f},  // owner 2026-11-29: "for man and woman: new2" (male 1200, string.cc)
