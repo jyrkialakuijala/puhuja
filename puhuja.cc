@@ -9281,6 +9281,19 @@ void Synth::emit(const Token& tok, const Ph* next) {
     q.lineTrill = e.lineTrill;  // ... and the trill's start or end (a trilled r after a stop, "treno"; the vowel after a stop that followed one, "carta")
     addEventAt(q);
   }
+  // A nasal vowel after a plosive (from pajupilli's copy, 2026-12-09): the release's events stand in for the vowel's
+  // and shut the port, so the vowel of French "dans", "temps", Portuguese "pão" after p t k b d g was oral from end to
+  // end. Its port is opened LINE_NASAL_VOWEL_AFTER_PLOSIVE_MS (25) after the vowel's beginning, past the release;
+  // < 0: not, as before.
+  if (prevWasPlosive_ && tract_ == Tract::Line && isVowel(tok.ph) && tok.shape.nasal > 0 && e.an > 0) {
+    static const float kAfterMs = param("LINE_NASAL_VOWEL_AFTER_PLOSIVE_MS", 25.0f);
+    if (kAfterMs >= 0 && dur > 2 * kAfterMs * ms) {
+      Event q{e.t + kAfterMs * ms};
+      q.an = e.an;
+      q.anMs = 30.0f;
+      addEventAt(q);
+    }
+  }
   // f's hiss fades in over LINE_F_RAMP_MS (0: off) in four steps from
   // LINE_F_RAMP0 x its gain: as the lip met the teeth the slit passed the
   // frication's window with the vowel's flow still running, a 3-5 ms burst
