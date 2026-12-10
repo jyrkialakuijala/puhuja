@@ -63,7 +63,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_ROOM_TONE", 0.0399166492f},  // force2 (2026-12-06)
     {"LIQ_J_APH", 0.929209508f},
     {"LIQ_J_LIPL", 0.97281179f},
-    {"LIQ_LC_APH", 0.999849834f},
+    {"LIQ_LC_APH", 0.94325456f},
     {"LIQ_LC_LIPA", 0.913414478f},
     {"LIQ_LC_LIPL", 0.968596991f},
     {"LIQ_L_APH", 1.03787649f},
@@ -129,7 +129,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_10_HL", 0.0901175663f},  // run7
     {"LINE_CAV_11_HL", 0.0319540775f},  // run7
     {"LINE_CAV_1_FA", -0.303965732f},  // run7
-    {"LINE_CAV_2_HA", -0.764355372f},  // run7
+    {"LINE_CAV_2_HA", -0.721089974f},  // run7
     {"LINE_CAV_4_FL", -0.80047455f},  // run7
     {"LINE_CAV_9_HL", -0.124499895f},  // run7
     {"LINE_CAV_2_FA", 0.612745098f},  // force1 (2026-12-04)
