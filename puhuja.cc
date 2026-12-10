@@ -944,7 +944,7 @@ const float kLineHPauseKick = param("LINE_H_PAUSE_KICK", 0.0f);
 const float kLineHVowelAgMs = param("LINE_H_VOWEL_AG_MS", 0.0f);
 // LINE_H_LIP / LINE_H_AC: the h's tract (the next vowel's shape) with its lip opening / tongue constriction area x
 // this (1: the vowel's own); LINE_H_OPEN_MIX: the h's shape mixed this far toward the open a (0: off).
-const float kLineHLip = param("LINE_H_LIP", 0.99871134f), kLineHAc = param("LINE_H_AC", 1.0051546f), kLineHOpenMix = param("LINE_H_OPEN_MIX", 0.35769064f);
+const float kLineHLip = param("LINE_H_LIP", 0.99871134f), kLineHAc = param("LINE_H_AC", 1.0051546f), kLineHOpenMix = param("LINE_H_OPEN_MIX", 0.337444f);
 // LINE_H_APH: the h's pharynx area x this (1: the vowel's own); LINE_H_GFC_F: the female voice's LINE_H_GFC x this
 // (her h's 4.5-7 kHz band stands 6-8 dB over the male's, -29 vs -37 re the word peak; a female reference voice -36).
 const float kLineHAph = param("LINE_H_APH", 1.0f), kLineHGfcF = param("LINE_H_GFC_F", 0.9127238f);
@@ -1425,7 +1425,7 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
         {9, {param("LINE_VQF_9_XC", -0.0033597736f), param("LINE_VQF_9_AC", -0.107102889f), param("LINE_VQF_9_ALIP", -0.3916515f), param("LINE_VQF_9_AOR", 0.06557529f), param("LINE_VQF_9_APH", 0.1901511f), param("LINE_VQF_9_HA", 0.105168626f), param("LINE_VQF_9_HL", 0.07259385f), param("LINE_VQF_9_FA", 0.27334367f), param("LINE_VQF_9_FL", 0.19150943f)}},  // ɪ
         {10, {param("LINE_VQF_10_XC", 0.0043301885f), param("LINE_VQF_10_AC", -0.02785484f), param("LINE_VQF_10_ALIP", -0.06337675f), param("LINE_VQF_10_AOR", 0.082452827f), param("LINE_VQF_10_APH", 0.034841047f), param("LINE_VQF_10_HA", 0.0009458277f), param("LINE_VQF_10_HL", -0.012198467f), param("LINE_VQF_10_FA", 0.028927424f), param("LINE_VQF_10_FL", 0.0232094925f)}},  // ɛ
         {11, {param("LINE_VQF_11_XC", 0.009897993f), param("LINE_VQF_11_AC", 0.22758317f), param("LINE_VQF_11_ALIP", 0.02886804f), param("LINE_VQF_11_AOR", 0.36507647f), param("LINE_VQF_11_APH", 0.36995931f), param("LINE_VQF_11_HA", -0.22049574f), param("LINE_VQF_11_HL", 0.16180905f), param("LINE_VQF_11_FA", 0.32721058f), param("LINE_VQF_11_FL", 0.38391801f)}},  // ʊ
-        {12, {param("LINE_VQF_12_XC", 0.01219016f), param("LINE_VQF_12_AC", 0.006286958f), param("LINE_VQF_12_ALIP", -0.43248f), param("LINE_VQF_12_AOR", 0.200650403f), param("LINE_VQF_12_APH", 0.09728738f), param("LINE_VQF_12_HA", 0.10065283f), param("LINE_VQF_12_HL", 0.0140784517f), param("LINE_VQF_12_FA", 0.041352975f), param("LINE_VQF_12_FL", 0.05012407f)}},  // ɔ
+        {12, {param("LINE_VQF_12_XC", 0.01219016f), param("LINE_VQF_12_AC", 0.006286958f), param("LINE_VQF_12_ALIP", -0.43248f), param("LINE_VQF_12_AOR", 0.21268943f), param("LINE_VQF_12_APH", 0.09728738f), param("LINE_VQF_12_HA", 0.10065283f), param("LINE_VQF_12_HL", 0.0140784517f), param("LINE_VQF_12_FA", 0.041352975f), param("LINE_VQF_12_FL", 0.05012407f)}},  // ɔ
         {13, {param("LINE_VQF_13_XC", -0.0073515109f), param("LINE_VQF_13_AC", 0.03935568f), param("LINE_VQF_13_ALIP", 0.0607941169f), param("LINE_VQF_13_AOR", 0.058784817f), param("LINE_VQF_13_APH", 0.008756604f), param("LINE_VQF_13_HA", 0.11851284f), param("LINE_VQF_13_HL", 0.051924652f), param("LINE_VQF_13_FA", -0.07204957f), param("LINE_VQF_13_FL", -0.11695379f)}},  // ʌ
         {14, {param("LINE_VQF_14_XC", 0.0f), param("LINE_VQF_14_AC", 0.0f), param("LINE_VQF_14_ALIP", 0.0f), param("LINE_VQF_14_AOR", 0.0f), param("LINE_VQF_14_APH", 0.0f), param("LINE_VQF_14_HA", 0.0f), param("LINE_VQF_14_HL", 0.0f), param("LINE_VQF_14_FA", 0.0f), param("LINE_VQF_14_FL", 0.0f)}},  // ɑ
         {16, {param("LINE_VQF_16_XC", 0.0f), param("LINE_VQF_16_AC", 0.0f), param("LINE_VQF_16_ALIP", 0.0f), param("LINE_VQF_16_AOR", 0.0f), param("LINE_VQF_16_APH", 0.0f), param("LINE_VQF_16_HA", 0.0f), param("LINE_VQF_16_HL", 0.0f), param("LINE_VQF_16_FA", 0.0f), param("LINE_VQF_16_FL", 0.0f)}},  // ɜ
@@ -1899,7 +1899,7 @@ constexpr float kInhaleRiseMs = 70, kInhaleFallMs = 120;
 constexpr FricShape kInhaleSnatchShape = {700, 6500, 2500, 3000, 1.0f};
 // Lung pressure eases off as the breath is used up (loudness declination)
 // and falls steeply near empty.
-const float kLungPressureSpent = param("kLungPressureSpent", 0.8207692f);  // relative pressure at kLungRest and below
+const float kLungPressureSpent = param("kLungPressureSpent", 0.7743105f);  // relative pressure at kLungRest and below
 constexpr float kLungEmpty = 150;            // below this the pressure collapses
 constexpr float kVowelLevelRiseMs = 40;  // a vowel's level after a sonorant consonant
 constexpr float kNoiseCrossfadeMs = 4;  // noise fading in from silence
