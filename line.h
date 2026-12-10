@@ -322,6 +322,9 @@ class VocalTractLine {
   float output() const { return out_; }  // the radiated sound, anti-aliased
   const TransmissionLine& oral() const { return oral_; }
   float velumArea() const { return an_; }  // the velum's opening as the nasal branch sees it (cm^2)
+  // The nose trees' unevenness drawn on this seed (0: the fixed one), now if the line is built, else when it is. Not
+  // the frication noise's reseed: a nose is redrawn only between sounds (from pajupilli's copy, 2026-12-07).
+  void setNoseSeed(uint64_t s) { noseSeed_ = s; if (nTree_) ntreeInit(); }
   void reseed(uint64_t s) { rng_ = s | 1; fixedRng_.reseed(s); }  // PUHUJA_SEED: the frication noise starts over from s (never 0)
 
  private:
@@ -430,6 +433,9 @@ class VocalTractLine {
   NTree ntree_[2];  // one per passage (split), else ntree_[0] alone
   int nTree_ = 0;
   void ntreeInit();
+  // 0: the trees' unevenness from the fixed seeds, the same nose for every voice; else from one generator on this
+  // seed, both sides in turn: a voice's own nose (setNoseSeed).
+  uint64_t noseSeed_ = 0;
   void ntreeFlows();
   void ntreePressures();
 };

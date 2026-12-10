@@ -152,6 +152,7 @@ void usage(FILE* f) {
       "  -chunk N      feed the text N bytes at a time (for testing streaming)\n"
       "  PUHUJA_SEED=n the noise and fold jitter start from seed n (not 0), and start over at each\n"
       "                stdin line from n and the line's text (PUHUJA_SEED_LINES=0: only at the start)\n"
+      "  PUHUJA_NOSE=n  the nose's uneven cells drawn on seed n: a speaker's own nose (unset: the fixed one)\n"
       "  -h, --help    this help\n"
       "\n"
       "examples:\n"
@@ -366,6 +367,9 @@ int main(int argc, char** argv) {
   const char* seedLinesEnv = std::getenv("PUHUJA_SEED_LINES");
   const bool seedLines = seed && (!seedLinesEnv || std::atoi(seedLinesEnv) != 0);
   if (seed) synth.seedNoise(seed);
+  // PUHUJA_NOSE=n (n != 0): the nose's uneven cells drawn on n, a speaker's own nose (Synth::seedNose). Unset: the
+  // fixed nose, as before.
+  if (const char* noseEnv = std::getenv("PUHUJA_NOSE")) synth.seedNose(std::strtoull(noseEnv, nullptr, 0));
   if (artPath) synth.recordArticulation(5.0f);
   synth.setLeak(leak);
   FILE* out = raw ? stdout : fopen(outPath, "wb");

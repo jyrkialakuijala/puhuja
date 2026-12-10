@@ -521,6 +521,9 @@ class Synth {
   // noise (rng_, shared) and the line's frication noise, starts from seed instead of the built-in states, so two
   // draws of the same text differ by a seed, not by a nudge to an unrelated knob (review dsp.md 3, evaluation.md).
   void seedNoise(uint64_t seed);
+  // The nose's own draw (LINE_NTREE's uneven cells) on this seed, so that two voices, two speakers, have noses of
+  // their own; 0 (default): the fixed nose, the same for every voice. Before the voice sounds (from pajupilli's copy).
+  void seedNose(uint64_t seed) { line_.setNoseSeed(seed); }
   // ... and starts over at each input line, from the seed and the line (key: a hash of its text), when the line's
   // sounds begin: a word's random numbers no longer depend on the words before it in its shard. Its waveform still
   // does (the folds' state carries over): the same 20 words after two other prefixes, per-word SNR 7-10 dB with or

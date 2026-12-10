@@ -1273,6 +1273,7 @@ void VocalTractLine::ntreeInit() {
   if (!n) return;
   nTree_ = nasSplit_ ? 2 : 1;
   const float rho = TransmissionLine::kRho, c = TransmissionLine::kC;
+  Rng own(noseSeed_);  // (setNoseSeed: both sides drawn in turn from it)
   for (int side = 0; side < nTree_; ++side) {
     NTree& t = ntree_[side];
     t.n = n;
@@ -1280,7 +1281,8 @@ void VocalTractLine::ntreeInit() {
     t.u.assign(n, 0.0f); t.p.assign(n, 0.0f); t.dtOverM.resize(n); t.invDen.resize(n); t.cInv.resize(n);
     const float k = side ? (kAt * nasalScale_ - (nasKb_ + 1) * nasal_.dx()) * nasal_.invDx() : kAt * nasalScale_ * nasal_.invDx();
     t.k = std::max(0, std::min(t.line->sections() - 1, static_cast<int>(k)));
-    Rng rng(0x6e74726565ull + side);
+    Rng fixed(0x6e74726565ull + side);
+    Rng& rng = noseSeed_ ? own : fixed;
     for (int i = 0; i < n; ++i) {
       int l = 0;
       while ((2 << l) <= i + 1) ++l;
