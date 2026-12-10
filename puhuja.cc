@@ -4084,6 +4084,24 @@ void rCodaShape(TractShape* sh) {
 
 void Synth::emit(const Token& tok, const Ph* next) {
   Info in = info(tok.ph);
+  // A pause's event waits after a final voiceless fricative or plosive (LINE_FINAL_FRIC_MS 40, LINE_FINAL_ASP_MS 60)
+  // and then stops the breath over 80 ms. In a pause shorter than that wait it came after the next sound had begun,
+  // and the breath it stopped was not started again: the next syllables were silent (found in pajupilli's singer, a
+  // 45 ms rest, 2026-12-08). When the pause ends, an event still waiting is brought forward to 45 ms before the sound
+  // (the room of the sound's own lead into the pause), not before the pause's beginning. Speech's pauses are longer.
+  if (tok.ph != Ph::Stop && pauseCutT_ >= 0) {
+    const double limit = std::max(pauseCutT0_, timeline_ - 45.0 * fs_ / 1000.0);
+    if (pauseCutT_ > limit)
+      for (auto it = events_.begin(); it != events_.end(); ++it)
+        if (it->t == pauseCutT_ && it->press == 0.0f) {
+          Event moved = *it;
+          events_.erase(it);
+          moved.t = limit;
+          addEventAt(moved);
+          break;
+        }
+    pauseCutT_ = -1;
+  }
   gRedTongueW = gRedLipW = gRedJawW = 1.0f;
   curPh_ = tok.ph;
   const int wordsBefore = wordsSincePause_;  // (a pause token still belongs to the phrase it ends)
@@ -8530,6 +8548,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // so undid the next phrase's breath and voicing queued inside the
         // pause (the initial n of "Name." stayed 45 dB down, 2026-11-04).
         if (prevWasPause_) e.ag = e.an = e.press = e.speech = -1;
+        else if (e.t > timeline_) pauseCutT_ = e.t, pauseCutT0_ = timeline_;  // (it waits: see emit()'s beginning)
         // After a final nasal the velum stays open: the mouth is still shut,
         // and closing the port sealed the airway, cutting the n off within
         // 10 ms ("revolution." ended abruptly, Jyrki 2026-11-03; the readers'

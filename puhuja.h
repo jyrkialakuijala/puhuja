@@ -638,6 +638,9 @@ class Synth {
   float pitchAnchor_ = 1;
   std::deque<Event> events_;  // sorted by time
   double timeline_ = 0;       // where the next phoneme starts (samples)
+  // A pause's event that waits (after a final voiceless fricative or plosive): when it is due and when the pause
+  // began; < 0: none waiting. See emit().
+  double pauseCutT_ = -1, pauseCutT0_ = -1;
 
   // Current segment as cubic polynomials in s in [0,1):
   // p(s) = c0 + c1 s + c2 s^2 + c3 s^3, per parameter.
