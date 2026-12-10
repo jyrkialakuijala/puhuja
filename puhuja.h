@@ -561,7 +561,20 @@ class Synth {
   void recordArticulation(float frameMs) { artFrameMs_ = frameMs; }
   std::vector<ArticulationFrame> articulation() const;
 
+  // The per-token switches (puhuja.cc: the vowel rows' choice, the one-word phrase, connected speech, the reduction
+  // weights, the female switch, the cavity scales) as this voice's own. They live on the thread while the voice
+  // works: its outermost push(), finish() and pull() put them there and take them back, so several voices, on one
+  // thread or several, do not take each other's (from pajupilli's copy, 2026-12-09).
+  struct Switches {
+    int vowWordSel = 0;
+    bool word1 = false, csNow = false, female = false;
+    float redTongue = 1, redLip = 1, redJaw = 1, csScale = 1, fScale = 1;
+  };
+  struct SwitchesHeld;
+
  private:
+  Switches switches_;
+  int switchDepth_ = 0;
   struct Token {
     Ph ph;
     bool isLong;

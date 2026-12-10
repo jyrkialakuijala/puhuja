@@ -10,6 +10,7 @@
 #endif
 
 #include <algorithm>
+#include <mutex>
 #include <cmath>
 
 namespace puhuja {
@@ -290,9 +291,9 @@ static void lineVowelsWord(float mix, LineVowelRow* out) {
 }
 // The rows in use: kLineVowels, or in a single word (vowWordSel 1: male, 2: female; Synth::emit sets it per token)
 // the blended rows.
-int vowWordSel = 0;
+thread_local int vowWordSel = 0;  // (per thread, and each voice's own while it works: Synth::Switches; from pajupilli's copy, 2026-12-09)
 // (VOWDICT agent36) the current token belongs to a phrase of one word (Synth::emit sets it per token; the _W knobs)
-bool gWord1 = false;
+thread_local bool gWord1 = false;
 static const LineVowelRow* lineVowelRows() {
   if (vowWordSel == 0) return kLineVowels;
   static const float kMix = param("VOWW_MIX", 0.0f), kF = param("VOWW_F", 1.0f);
@@ -517,12 +518,12 @@ const float kLineEyGlideFrom = param("LINE_EY_GLIDE_FROM", 0.7748554f);
 const float kLineAyGlideFrom = param("LINE_AY_GLIDE_FROM", 0.9048084f);
 // (VOWEL agent31 round AC, lab) the current token is in connected speech (from a phrase's 2nd word on; Synth::emit), and
 // csv(v, vCs): a diphthong knob's connected-speech value <knob>_CS when set (> -50; default -99: off).
-bool vqCsNow = false;
+thread_local bool vqCsNow = false;
 // (REDUCE agent34 round AF, lab; 1: off) the channel weights of a reduced vowel's demands in connected speech
 // (Synth::emit's RED_* block sets them around its addShapeDemand calls): tongue (place, area, width, strength), lips,
 // jaw (oral + pharynx areas).
-float gRedTongueW = 1.0f, gRedLipW = 1.0f, gRedJawW = 1.0f;
-bool vqFemale = false;  // the voice of this process (Synth::setVoice)
+thread_local float gRedTongueW = 1.0f, gRedLipW = 1.0f, gRedJawW = 1.0f;
+thread_local bool vqFemale = false;  // the voice at hand (Synth::setVoice, Synth::Switches)
 // (FEM agent32 round AD, lab; 0: off) LINE_VQF_ON 1: the connected-speech vowel knobs (the diphthong *_CS values, the F1
 // decline) act in the female voice too, without the male's per-vowel offsets (LINE_VQ_F); LINE_VQ_F_DIPH 0: not her
 // diphthong *_CS values; LINE_VQ_F_DECL 0: not her decline.
@@ -1229,7 +1230,7 @@ float cavityVolume(const TractShape& s, float x0, float x1) {
   for (int i = 0; i < 16; ++i) v += s.area(x0 + (i + 0.5f) * dx);
   return v * dx;
 }
-float cavityLastIndex = 0, cavityLastB = 0;  // (PUHUJA_CAVITY_TRACE)
+thread_local float cavityLastIndex = 0, cavityLastB = 0;  // (PUHUJA_CAVITY_TRACE)
 void cavity(TractShape& s, bool female, float tipX, float tipAc) {
   const CavityKnobs& k = cavityKnobs();
   if (!k.on && !cavityColourOn()) return;
@@ -1359,10 +1360,22 @@ void cavityColour(Ph ph, TractShape* s) {
 // itself (not the consonants that borrow a vowel's row): LINE_VQ_<n>_XC (place, added), _AC / _ALIP / _AOR / _APH (log
 // multipliers of the constriction, lip, mouth and pharynx areas), _HA / _HL / _FA / _FL (added to the cavity colour).
 // LINE_VQ_F scales them for the female voice (0: male only; there is no female reference of this kind).
-float vqCsScale = 1.0f;  // LINE_VQ_CS 1: 0 outside connected speech (Synth::emit sets it per token)
+thread_local float vqCsScale = 1.0f;  // LINE_VQ_CS 1: 0 outside connected speech (Synth::emit sets it per token)
 // (FEMV agent34 round AF, lab; 1: off) the female offsets LINE_VQF_<n>_* x this (Synth::emit: LINE_VQF_X, x LINE_VQF_UNSTR_X
 // in an unstressed syllable, x LINE_VQF_STR_X in a stressed one)
-float vqfScale = 1.0f;
+thread_local float vqfScale = 1.0f;
+
+// The thread's per-token switches as one voice's (Synth::Switches).
+static Synth::Switches threadSwitches() {
+  Synth::Switches s;
+  s.vowWordSel = vowWordSel, s.word1 = gWord1, s.csNow = vqCsNow, s.female = vqFemale;
+  s.redTongue = gRedTongueW, s.redLip = gRedLipW, s.redJaw = gRedJawW, s.csScale = vqCsScale, s.fScale = vqfScale;
+  return s;
+}
+static void setThreadSwitches(const Synth::Switches& s) {
+  vowWordSel = s.vowWordSel, gWord1 = s.word1, vqCsNow = s.csNow, vqFemale = s.female;
+  gRedTongueW = s.redTongue, gRedLipW = s.redLip, gRedJawW = s.redJaw, vqCsScale = s.csScale, vqfScale = s.fScale;
+}
 void vowelQuality(Ph ph, TractShape* s, bool colour) {
   struct T {
     float v[static_cast<int>(Ph::Count)][9] = {};
@@ -2623,7 +2636,11 @@ void Synth::setCarrier(Carrier c) {
 void Synth::setVoice(VoicePreset preset) {
   voice_ = preset == VoicePreset::Female ? kFemaleVoice : kMaleVoice;
   female_ = preset == VoicePreset::Female;
-  vqFemale = female_;
+  // A voice begins from the switches' rest, not from where the voice before it on this thread left them; they are
+  // this voice's own (Synth::Switches), the thread's are changed only inside a call that holds them.
+  switches_ = Switches{};
+  switches_.female = female_;
+  if (switchDepth_ > 0) setThreadSwitches(switches_);
   {  // (GAP agent29 round AA, lab; < 0: the preset's) a posterior glottal chink kept open while voicing (cm^2), per voice
     static const float kChinkM = param("GAP_CHINK_M", -1.0f), kChinkF = param("GAP_CHINK_F", -1.0f);
     const float ch = female_ ? kChinkF : kChinkM;
@@ -3195,7 +3212,22 @@ void Synth::pushShaped(Ph ph, const Shape& s) {
   atWordStart_ = false;
 }
 
+// Holds this voice's switches on the thread for the outermost push(), finish() or pull(), and gives the thread its
+// own back after.
+struct Synth::SwitchesHeld {
+  Synth& s;
+  Switches outer;
+  bool top;
+  explicit SwitchesHeld(Synth& syn) : s(syn), top(syn.switchDepth_++ == 0) {
+    if (top) outer = threadSwitches(), setThreadSwitches(s.switches_);
+  }
+  ~SwitchesHeld() {
+    if (--s.switchDepth_ == 0) s.switches_ = threadSwitches(), setThreadSwitches(outer);
+  }
+};
+
 void Synth::push(Ph ph, bool wordStart) {
+  SwitchesHeld held(*this);
   if (!hasSpoken_ && ph != Ph::Stop) {
     // Breathe in before the first sentence; the marks set for this phoneme
     // wait until after it.
@@ -3350,6 +3382,7 @@ void Synth::lengthen() {
 }
 
 void Synth::finish() {
+  SwitchesHeld held(*this);
   if (hasPending_) {
     nextShape2_ = Shape();
     nextWordStart_ = false;
@@ -7041,8 +7074,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
                        : isVowel(n) ? 7 : -1;
               };
               static float tab[2][2][8];
-              static bool tabInit = false;
-              if (!tabInit) {
+              static std::once_flag tabOnce;  // (filled once, for several voices at once; from pajupilli's copy, 2026-12-09)
+              std::call_once(tabOnce, [&] {
                 static const char* kC[8] = {"COR", "PAL", "LAB", "VEL", "W", "R", "L", "V"};
                 // defaults: the fitted per-class mixes (REDUCE agent34 p2, deployed)
                 static const float kDef[2][2][8] = {{{0.3f, 0.0f, 0.0f, 0.0f, 0.6f, 0.1f, 0.3f, 0.5f}, {0.45f, 0.35f, 0.1f, 0.1f, 0.15f, 0.0f, 1.0f, 1.0f}},
@@ -7053,8 +7086,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
                       const float x = param((std::string("RED_") + (v ? "I_" : "S_") + (d ? "N_" : "P_") + kC[c]).c_str(), kDef[v][d][c]);
                       tab[v][d][c] = x >= 0 ? x : d ? kRedMixN : kRedMixP;
                     }
-                tabInit = true;
-              }
+              });
               auto locus = [](int c, Ph n) {
                 return c == 0 ? Ph::IH : c == 1 || c == 3 ? Ph::I : c == 2 ? Ph::O : c == 4 ? Ph::W : c == 5 ? Ph::RR
                        : c == 6 ? Ph::L : c == 7 ? n : Ph::Count;
@@ -12516,6 +12548,7 @@ float Synth::splineAt(int i, double t) const {
 }
 
 size_t Synth::pull(float* out, size_t n) {
+  SwitchesHeld held(*this);
 #if defined(__SSE__) || defined(_M_X64)
   // Denormals flushed to zero while rendering (decaying filter states in
   // long pauses), whatever the caller has set; restored on return.
@@ -13301,8 +13334,7 @@ float Synth::tick() {
         if (kOffFric != 0) gapFric *= std::pow(10.0f, kOffFric * w / 20.0f);
       }
       if (kFallDb > 0 || kSpan != 1.0f || kOffAsp != 0 || kOffFric != 0) {
-        static bool tracked = false;
-        if (!tracked && kFallDb > 0) line_.setFallTrack(), tracked = true;
+        if (kFallDb > 0) line_.setFallTrack();  // (every voice's own line: a static flag gave it to the process's first voice alone; it only sets a flag)
         if (shFallT_ >= 0 && (t_ - shFallT_) * 1000.0 / fs_ > kFallE) shFallT_ = -1;
         if (kFallDb > 0) line_.setFallLimit(shFallT_ >= 0 ? kFallDb * (shFallCls_ > 1.1f ? kFallSh : 1.0f) : 0.0f, kFallFloor);
         if (kSpan != 1.0f) line_.setSlitSpan(shFallT_ >= 0 ? (shFallCls_ > 1.1f ? 1.0f + (kSpan - 1.0f) * kSpanSh : kSpan) : 1.0f);

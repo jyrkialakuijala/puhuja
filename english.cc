@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 #include <unordered_map>
 
 namespace puhuja {
@@ -1461,6 +1462,8 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
           // ... and per phoneme: DUR_CS_P_<ARPAbet base name> (e.g. DUR_CS_P_D, DUR_CS_P_OW), on top.
           {
             static std::map<std::string, float> perPh;
+            static std::mutex perPhMutex;  // (several voices at once; from pajupilli's copy, 2026-12-09)
+            std::lock_guard<std::mutex> perPhLock(perPhMutex);
             const std::string b = baseName(tok[i]);
             auto it = perPh.find(b);
             if (it == perPh.end()) {
