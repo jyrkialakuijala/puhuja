@@ -512,7 +512,7 @@ constexpr int kClausePauseStops = 18;    // after ; and : at least 270 ms
 const float kPauseVariation = param("EN_PAUSE_VARIATION", 0.15f); // +- share
 const float kFinalLengthSentence = param("kFinalLengthSentence", 1.3f) /* 1.17: the sentence-final word was 1.18x a content word, goog 1.41, reference readings 1.21 */, kFinalLengthPhrase = param("kFinalLengthPhrase", 1.1501482f);  // final lengthening
 constexpr float kFinalLengthClause = 1.25f;  // before ; or :
-const float kFunctionWordVowel = param("kFunctionWordVowel", 0.78431374f);  // vowel length in a function word inside the phrase
+const float kFunctionWordVowel = param("kFunctionWordVowel", 0.83137256f);  // vowel length in a function word inside the phrase
 const float kFinalCodaSonorant = param("EN_FINAL_CODA_SON", 3.5976234f);  // a phrase-final l m n ŋ coda
 const float kFinalCodaFricative = param("EN_FINAL_CODA_FRIC", 2.939886f);  // a phrase-final s ʃ f θ after a vowel or sonorant
 const int kSentencePauseStops = static_cast<int>(param("EN_SENTENCE_PAUSE_STOPS", 10));  // + the breath before the next sentence
@@ -2115,7 +2115,7 @@ float bgStep(float a, float b, float x) {
   const float t = std::clamp((x - a) / std::max(b - a, 1e-3f), 0.0f, 1.0f);
   return t * t * (3.0f - 2.0f * t);
 }
-float bgStartTo() { static const float v = param("EN_BG_START_TO", 0.15244794f); return v; }
+float bgStartTo() { static const float v = param("EN_BG_START_TO", 0.14381881f); return v; }
 float bgFinalFrom() { static const float v = param("EN_BG_FINAL_FROM", 0.74826134f); return v; }
 }  // namespace
 

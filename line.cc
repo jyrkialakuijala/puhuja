@@ -369,7 +369,7 @@ const float kHumpNorm = param("LINE_HUMP_NORM", 1.0285319f);
 const float kHumpFastTo = param("LINE_HUMP_FAST_TO", 2.0f);  // (2.0: off; 0.4 held F2 low through the vowel and affricated the t puff)        // ... after opening fast (6 ms) to this area (cm^2): the acoustic release
 const float kNoiseDx = param("LINE_NOISE_DX", 0.20742375f);  // the turbulence source this far (cm) past the hump's downstream edge
 const float kNasalCavityArea = param("LINE_NASAL_CAVITY_A", 4.004537f);  // the main nasal cavity, both sides (cm^2)
-const float kNasalPortArea = param("LINE_NASAL_PORT_A", 1.5359149f);      // the nasopharynx behind it (cm^2)
+const float kNasalPortArea = param("LINE_NASAL_PORT_A", 1.44897634f);      // the nasopharynx behind it (cm^2)
 const float kNostrilArea = param("LINE_NOSTRIL_A", 1.42411263f) /* cost 1814 run1-phon_err */;  // both nostrils together (cm^2; 1.2 put the n level with the vowel, the readers 9-14 dB under)
 
 void VocalTractLine::setFemale(bool female) {
