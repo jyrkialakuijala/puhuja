@@ -8064,8 +8064,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
           static const float kDipAt = param("EN_ACC_DIP_AT", 0.15568148f);
           // (CHIRP agent33, lab) after a voiceless obstruent the dip at F0_DIP_AT_VL_CS of the vowel (< -50: EN_ACC_DIP_AT;
           // negative: inside the consonant, where the rise is not heard), else the dip x F0_DIP_X_VD_CS (1: as before).
-          static const float kDipAtVl = param(female_ ? "F0_DIP_AT_VL_CS_F" : "F0_DIP_AT_VL_CS", param("F0_DIP_AT_VL_CS", -0.3126536f)),
+          // (Both kept and chosen by this voice: one static chosen by the first voice to come here gave every voice of a process its values, a dialogue's second voice the first's; from pajupilli's copy, 2026-12-09)
+          static const float kDipAtVlM = param("F0_DIP_AT_VL_CS", -0.3126536f), kDipAtVlF = param("F0_DIP_AT_VL_CS_F", kDipAtVlM),
                             kDipXVd = param("F0_DIP_X_VD_CS", 1.0f);
+          const float kDipAtVl = female_ ? kDipAtVlF : kDipAtVlM;
           // (MELODY agent34 round AF, lab) the _F knobs: the female's own values (default: the shared knob's)
           const bool vlBefore = lastPh_ == Ph::P || lastPh_ == Ph::T || lastPh_ == Ph::K || lastPh_ == Ph::CH ||
                                 lastPh_ == Ph::S || lastPh_ == Ph::SH || lastPh_ == Ph::F || lastPh_ == Ph::TH || lastPh_ == Ph::H;
@@ -8073,7 +8075,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
           // (CHIRP agent33, lab; 0: off) F0_DIP_RATE: the dip no deeper than this rise rate (st/s) allows from the dip to
           // the anchor (a short vowel scooped 6 st in 50 ms, an f0 chirp); F0_DIP_X_SHORT: ... and the rest of the depth
           // goes to a dip this share earlier (in the onset consonant), keeping the excursion.
-          static const float kDipRate = param(female_ ? "F0_DIP_RATE_F" : "F0_DIP_RATE", param("F0_DIP_RATE", 45.023196f));
+          static const float kDipRateM = param("F0_DIP_RATE", 45.023196f), kDipRateF = param("F0_DIP_RATE_F", kDipRateM);
+          const float kDipRate = female_ ? kDipRateF : kDipRateM;
           float dipSt = tok.shape.pitchDip;
           if (f0Cs && !vlBefore && kDipXVd != 1.0f) dipSt *= kDipXVd;
           if (kDipRate > 0 && f0Cs) dipSt = std::min(dipSt, static_cast<float>(kDipRate * (tc - td) / fs_));
@@ -8097,8 +8100,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
           // (CHIRP agent33, lab; 1: linear) F0_FALL_SHARP_CS / F0_RISE_SHARP_CS: a fall / rise between two anchors as an
           // S-curve (f^a / (f^a + (1-f)^a)): the pitch holds near the anchors and moves in the middle, faster.
           // F0_SHARP_MAX_ST: only moves up to this size (semitones; bigger ones stay linear, no chirp).
-          { static const float kFallSharp = param(female_ ? "F0_FALL_SHARP_CS_F" : "F0_FALL_SHARP_CS", param("F0_FALL_SHARP_CS", 2.4299983f)),
-                               kRiseSharp = param(female_ ? "F0_RISE_SHARP_CS_F" : "F0_RISE_SHARP_CS", param("F0_RISE_SHARP_CS", 3.2992216f));
+          { static const float kFallSharpM = param("F0_FALL_SHARP_CS", 2.4299983f), kFallSharpF = param("F0_FALL_SHARP_CS_F", kFallSharpM),
+                               kRiseSharpM = param("F0_RISE_SHARP_CS", 3.2992216f), kRiseSharpF = param("F0_RISE_SHARP_CS_F", kRiseSharpM);
+            const float kFallSharp = female_ ? kFallSharpF : kFallSharpM, kRiseSharp = female_ ? kRiseSharpF : kRiseSharpM;
             static const float kSharpMax = param("F0_SHARP_MAX_ST", 2.3463335f);
             static const float kFallMax = param("F0_FALL_MAX_ST", 4.9106865f);  // falls' own limit (< 0: F0_SHARP_MAX_ST)
             const bool fall = target < pitchAnchor_;
@@ -11333,8 +11337,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // (ONSET agent36 round AH, lab; 0: both voices) LINE_TR_D_SEX: the LINE_TR_D_* knobs in 1 the female voice only,
     // 2 the male only (male dɹ with PRESS 1 + SLIT_X 0.83 + FRIC 3: 4 bangs on 58 dɹ words, the female none).
     static const int kTrDSex = static_cast<int>(param("LINE_TR_D_SEX", 0.0f));
-    static const bool kTrDOn = kTrDSex == 0 || (kTrDSex == 1) == female_;
-    static const float kTrDPress = kTrDOn ? param("LINE_TR_D_PRESS", -1.0f) : -1.0f;
+    const bool kTrDOn = kTrDSex == 0 || (kTrDSex == 1) == female_;  // (this voice's; a static was the first voice's)
+    static const float kTrDPressOn = param("LINE_TR_D_PRESS", -1.0f);
+    const float kTrDPress = kTrDOn ? kTrDPressOn : -1.0f;
     const float kVstopPress = trInit && tok.ph == Ph::D && kTrDPress >= 0 ? kTrDPress : vlG && kVlGPress >= 0 ? kVlGPress : tok.ph == Ph::G && tok.shape.gctx == 1 && kGiPress >= 0 ? kGiPress : dInit && kDiPress >= 0 ? kDiPress : dMed && kDmPress >= 0 ? kDmPress : tok.ph == Ph::G && kGPress >= 0 ? kGPress : kVstopPress0;  // (LINE_GI_PRESS)
     if (tract_ == Tract::Line && kVstopPress != 1.0f && pi.voiced && tok.ph != Ph::JH && !unreleased && next && !nextIsPause &&
         info(*next).cls != Cls::Fricative && rel.press < 0) {
@@ -11901,11 +11906,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kTrSlitX = param("LINE_TR_SLIT_X", -1.0f), kTrSlitMs = param("LINE_TR_SLIT_MS", -1.0f),
                      kTrSlitA = param("LINE_TR_SLIT_A", -1.0f), kTrFric = param("LINE_TR_FRIC", -1.0f),
                      kTrJetD = param("LINE_TR_JET_D", -1.0f), kTwSlitX = param("LINE_TW_SLIT_X", -1.0f),
-                     kTrDFric = trDSexOn(female_) ? param("LINE_TR_D_FRIC", -1.0f) : -1.0f,  // (the d's own LINE_TR_FRIC; < 0: LINE_TR_FRIC)
+                     kTrDFricOn = param("LINE_TR_D_FRIC", -1.0f),  // (the d's own LINE_TR_FRIC; < 0: LINE_TR_FRIC)
                      kTwSlitA = param("LINE_TW_SLIT_A", -1.0f),  // (twInit's t slit area, cm^2)
                      kTrSlitAcMs = param("LINE_TR_SLIT_AC_MS", -1.0f),  // (trInit / twInit: the slit's opening time, ms; < 0: 3)
                      kTrOpenMs = param("LINE_TR_OPEN_MS", -1.0f),  // (trInit: the slit's opening on to the ɹ, ms; < 0: the release's)
-                     kTrDSlitX = trDSexOn(female_) ? param("LINE_TR_D_SLIT_X", -1.0f) : -1.0f;  // (the d's own LINE_TR_SLIT_X; < 0: LINE_TR_SLIT_X)
+                     kTrDSlitXOn = param("LINE_TR_D_SLIT_X", -1.0f);  // (the d's own LINE_TR_SLIT_X; < 0: LINE_TR_SLIT_X)
+  // (by this voice, LINE_TR_D_SEX: a static chosen by the first voice to come here gave every voice of a process its values)
+  const float kTrDFric = trDSexOn(female_) ? kTrDFricOn : -1.0f, kTrDSlitX = trDSexOn(female_) ? kTrDSlitXOn : -1.0f;
   // (PTK-PLACE-2 agent26, lab; < 0: as before) tvInit's slit: length LINE_TV_SLIT_MS, area LINE_TV_SLIT_A (cm^2), place
   // LINE_TV_SLIT_X (share of the line), frication gain LINE_TV_SLIT_FRIC, jet LINE_TV_SLIT_JET_D (cm).
   static const float kTvSlitMs = param("LINE_TV_SLIT_MS", -1.0f), kTvSlitA = param("LINE_TV_SLIT_A", -1.0f), kTvSlitX = param("LINE_TV_SLIT_X", -1.0f),

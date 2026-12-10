@@ -3860,12 +3860,15 @@ void EnglishReader::sayPhrase(char end) {
         }
         // (PROS2 agent29, lab knob; < 0: as before) an accented stressed vowel in connected speech (2+ words), not a
         // falling one: its pitch anchor at EN_ACC_PITCH_AT of the vowel instead of its centre (the peak comes later).
-        { static const float kAccPitchAt = param(synth_.female() ? "EN_ACC_PITCH_AT_F" : "EN_ACC_PITCH_AT", param("EN_ACC_PITCH_AT", 0.59687525f));  // (MELODY agent34: _F the female's own)
+        { // (MELODY agent34: _F the female's own) (both kept and chosen by this voice: one static chosen by the first voice to come here gave every voice of a process its values, a dialogue's second voice the first's; from pajupilli's copy, 2026-12-09)
+          static const float kAccPitchAtM = param("EN_ACC_PITCH_AT", 0.59687525f), kAccPitchAtF = param("EN_ACC_PITCH_AT_F", kAccPitchAtM);
+          const float kAccPitchAt = synth_.female() ? kAccPitchAtF : kAccPitchAtM;
           if (kAccPitchAt >= 0 && vowel && phrase_.size() > 1 && phrase_[w].accent && pitchEnd == Synth::kNoPitch) {
             const char* vn = kEnglishTokens[tokens[i] - 0x80];
             if (vn[strlen(vn) - 1] == '1') shape.pitchAt = kAccPitchAt;
           } }
-        { static const float kAccDip = param(synth_.female() ? "EN_ACC_DIP_ST_F" : "EN_ACC_DIP_ST", param("EN_ACC_DIP_ST", 6.4872f));  // (MELODY agent34: _F)
+        { static const float kAccDipM = param("EN_ACC_DIP_ST", 6.4872f), kAccDipF = param("EN_ACC_DIP_ST_F", kAccDipM);  // (MELODY agent34: _F; by this voice)
+          const float kAccDip = synth_.female() ? kAccDipF : kAccDipM;
           if (kAccDip > 0 && vowel && k == 0 && phrase_.size() > 1 && phrase_[w].accent && pitchEnd == Synth::kNoPitch) {
             const char* vn = kEnglishTokens[tokens[i] - 0x80];
             if (vn[strlen(vn) - 1] == '1') shape.pitchDip = kAccDip;
