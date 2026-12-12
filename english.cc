@@ -494,7 +494,7 @@ constexpr size_t kRecentPhrases = 12;
 constexpr float kExclaimLift = 3.0f;  // st on the accents of an exclamation
 constexpr float kExclaimDb = 2.0f;    // and louder
 const float kFirstAccent = param("EN_FIRST_ACCENT", 8.880963f);      // first accent above the baseline
-const float kDownstep = param("EN_DOWNSTEP", 0.91902f);         // each further accent: this much of the last
+const float kDownstep = param("EN_DOWNSTEP", 0.85f);         // each further accent: this much of the last
 constexpr float kMinAccent = 5.5f;
 const float kPostAccent = param("EN_POST_ACCENT", 0.209985857f);       // syllable after an accent keeps this share
 // Unaccented syllables between two accents: a single quick one sits on the
@@ -2972,7 +2972,7 @@ void EnglishReader::sayPhrase(char end) {
     // for a statement, + MEL_CONT_M / MEL_CONT_F st before a comma: puhuja's phrases end 4.5 st under their median,
     // the reference readers' 2.0-3.4, two female reference voices 1.4-1.5.
     { static const float kFinM = param("MEL_FIN_M", 0.0f), kFinF = param("MEL_FIN_F", 0.0f),
-                         kContM = param("MEL_CONT_M", 0.0f), kContF = param("MEL_CONT_F", 0.0f);
+                         kContM = param("MEL_CONT_M", 1.5f), kContF = param("MEL_CONT_F", 1.5f);
       const bool fem = synth_.female();
       const float d = final ? (fem ? kFinF : kFinM) : (fem ? kContF : kContM);
       if (d != 0 && phrase_.size() > 1 && !question) target += d; }

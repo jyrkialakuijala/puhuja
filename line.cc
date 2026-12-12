@@ -382,7 +382,7 @@ void VocalTractLine::setFemale(bool female) {
   // the glottis, tuned to LINE_PIRIFORM_HZ (0: none; _F: the female's, < 0: the male's): its zero makes the trough that
   // real voices have between F3 / F4 and the 5 kHz region (Dang & Honda 1997). deployed156's male LTAS sat 6-9 dB over
   // the reference readings at 3-4 kHz. LINE_PIRIFORM_V: the volume (cm^3, both sides), _A the neck area, _Q the loss.
-  static const float pfHz = param("LINE_PIRIFORM_HZ", 0.0f), pfHzF = param("LINE_PIRIFORM_HZ_F", 0.0f);
+  static const float pfHz = param("LINE_PIRIFORM_HZ", 4300.0f), pfHzF = param("LINE_PIRIFORM_HZ_F", 4800.0f);
   static const float pfV = param("LINE_PIRIFORM_V", 2.0f), pfA = param("LINE_PIRIFORM_A", 1.0f);
   static const float pfQ = param("LINE_PIRIFORM_Q", 4.0f), pfAt = param("LINE_PIRIFORM_AT", 1.5f);
   // ... and the oral walls' damping per voice (LINE_WALL_B x LINE_ORAL_WALL_X; _F the female's, < 0: the male's):
