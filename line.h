@@ -212,6 +212,9 @@ class VocalTractLine {
   void setOralHfMix(float consBw, float openness);  // the oral HF loss between consBw (closed) and the voice's (open)
   float oralHfBw_ = 100.0f;  // the voice's oral HF bandwidth (setFemale)
   bool oralSinus_ = false;  // a piriform side branch on the oral line (LINE_PIRIFORM_HZ)
+  // (pajupilli, singing: CHANGES.md 2026-12-08) The piriform recesses for this voice, in place of LINE_PIRIFORM_*'s:
+  // a side branch of `volume` cm^3 through a neck of `neck` cm^2, `at` cm above the folds, tuned to hz, its loss q. After init.
+  void setPiriform(float hz, float volume, float neck, float q, float at);
   static constexpr int kOralSections = 64, kNasalSections = 40;
   void init(float fs, float nasalScale = 1.0f);  // nasalScale: the nasal line's length x (the female voice, LINE_NASAL_SCALE_F)
   // The vowel shape, with a constriction of area ac (cm^2; >= 1: none) at
@@ -320,6 +323,11 @@ class VocalTractLine {
   void setLungPressure(float ps) { lungPressure_ = ps; }
   float subglottalPressure() const { return pSub_; }
   float output() const { return out_; }  // the radiated sound, anti-aliased
+  // (pajupilli, singing: CHANGES.md 2026-12-12) The chest apart: the trachea's walls' flow, through the tissue's low-pass
+  // at lpHz, differentiated at the output rate as the mouth's is, but not added to output(): chestOutput(), a radiator
+  // of its own under the mouth. Off: nothing computed.
+  void setChestApart(bool on, float lpHz);
+  float chestOutput() const { return chestOut_; }
   const TransmissionLine& oral() const { return oral_; }
   float velumArea() const { return an_; }  // the velum's opening as the nasal branch sees it (cm^2)
   // The nose trees' unevenness drawn on this seed (default 2; 0: the fixed one before 2026-12-10), now if the line is built, else when it is. Not
@@ -439,6 +447,10 @@ class VocalTractLine {
   uint64_t noseSeed_ = 2;
   void ntreeFlows();
   void ntreePressures();
+  // (setChestApart)
+  bool chestApart_ = false;
+  LineLowPass chestLp1_, chestLp2_;
+  float chestAcc_ = 0, chestPrev_ = 0, chestOut_ = 0;
 };
 
 }  // namespace puhuja

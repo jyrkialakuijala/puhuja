@@ -970,6 +970,20 @@ std::vector<std::string> splitIpa(std::string_view ipa) {
 
 bool ipaVowel(std::string_view sound) { return isVowelText(std::string(sound).c_str()); }
 
+void languageSetup(const Language& lang, Synth& synth) { lang.setup(synth); }
+
+std::vector<Synth::Sound> langSounds(const Language& lang, std::string_view word) {
+  // A synth of the language's settings per thread, kept: building one per word would cost more than the word.
+  struct Reading { const Language* lang = nullptr; std::unique_ptr<Synth> synth; };
+  thread_local Reading r;
+  if (r.lang != &lang || !r.synth) {
+    r.synth = std::make_unique<Synth>(48000.0f);
+    r.lang = &lang;
+  }
+  LangReader reader(*r.synth, lang);
+  return r.synth->ipaSounds(reader.ipaOf(word));
+}
+
 bool languagePlanned(std::string_view code) {
   for (const char* c : kPlanned)
     if (c && code == c) return true;

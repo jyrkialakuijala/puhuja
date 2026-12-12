@@ -94,6 +94,10 @@ struct LarynxControl {
   // (pajupilli, singing: CHANGES.md 2026-11-25) the pitch controller's share per cycle and the flow fluctuation it
   // learns from, for this voice; < 0: the speaker's (PITCH_CONTROL, kPitchLearnVib). Synth::setPitchControl.
   float pitchControl = -1, pitchLearnVib = -1;
+  // (pajupilli, singing: CHANGES.md 2026-12-07, the colour by the level) a shelf on the folds' flow as the line tract
+  // receives it: tiltDb above tiltHz, unity below (0: none). A loud note's sharper closure, a soft one's rounder.
+  float tiltDb = 0, tiltHz = 1200;
+  float pitchFlowMin = -1;  // the mean flow from which the pitch controller times cycles (< 0: 5; singing softly: Synth::setPitchFlowMin)
   // (pajupilli, singing: CHANGES.md 2026-11-25) what the singer knows of the tension this pitch takes: x the
   // tension, beside the controller's correction (which then only trims). 1: nothing known. Synth::setTensionMap.
   float tensionPrior = 1;
@@ -108,8 +112,21 @@ struct LarynxControl {
   // feel the drop across them more than the tract's resonance. < 0: as built. Synth::setTractShield.
   float shield = -1, shieldHz = 0;
   // (pajupilli, singing: CHANGES.md 2026-11-29, the collision's thickening) a singer's own share, resonance and
-  // damping of it. bulge < 0: the knobs' (STRING_BULGE). Synth::setFoldBulge.
+  // damping of it. bulge < 0: the knobs' (STRING_BULGE, off). Synth::setFoldBulge.
   float bulge = -1, bulgeHz = 600, bulgeZeta = 0.2f;
+  // (pajupilli, singing: CHANGES.md 2026-11-29, the plain closure) the closure without four of its helpers.
+  // Synth::setPlainClosure.
+  bool plainClosure = false;
+  // (pajupilli, singing: CHANGES.md 2026-12-08, the folds' drive) the share of the air's pressure on the folds'
+  // surfaces that drives them. < 0: the knob's (STRING_KAPPA). Synth::setFoldDrive.
+  float drive = -1;
+  // (pajupilli, singing: CHANGES.md 2026-12-08, the registers) thin: the mechanism, 0 the thick fold (chest, M1: as
+  // built), 1 the thin fold (falsetto and head, M2: less of the fold swings, a stiffer and briefer contact, the
+  // lips a little off the midline; LARYNX_M2_*). squeeze: the vocalis muscle's work, the fold thick and its medial surface
+  // bulged: 0 as built, > 0 the layers coupled more loosely and the contact softer and deeper (a longer closed
+  // phase, a more skewed flow: LARYNX_SQ_*), < 0 the other way and the lips a little apart. Synth::Expr::thin,
+  // Expr::squeeze.
+  float thin = 0, squeeze = 0;
 };
 
 // What the larynx gives back for this sample.
@@ -237,12 +254,13 @@ class FoldLarynx : public Larynx {
   float p1_ = 0;           // acoustic pressure above the folds (feedback)
   float srcLpL_ = 0;  // VQCS agent33: the low shelf's low-pass
   float srcLpLH_ = 0;  // FEMV agent34: the low shelf's DC-blocking low-pass (VQCS_LOW_HP_HZ)
+  float srcLpT_ = 0;  // (LarynxControl::tiltDb: the flow's low-passed part)
   float srcLp_ = 0, srcLp2_ = 0;  // LARYNX_SRC_SHELF*_*: the flow's low-passed parts
   float dipZ1_ = 0, dipZ2_ = 0;  // LARYNX_SRC_DIP_*: the peaking filter's state (round AA VQ2)
   // The source filters' gains and coefficients, recomputed only when their argument changes (the same expressions,
   // so bit-identical; per oversampled step they cost two pow and four exp).
   struct Memo { float in = std::numeric_limits<float>::quiet_NaN(), out = 0; };
-  Memo mG1_, mG2_, mA1_, mA2_, mDipA_, mAL_, mAH_, mCsL_;
+  Memo mG1_, mG2_, mA1_, mA2_, mDipA_, mAL_, mAH_, mCsL_, mTG_, mTA_;
   float dipW0In_ = std::numeric_limits<float>::quiet_NaN(), dipCs_ = 0, dipSn_ = 0;
   VocalTractLine* line_ = nullptr;  // the line tract, if attached (p1 comes from it)
   float prevFlow_ = 0;     // glottal flow one sample ago

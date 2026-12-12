@@ -2,6 +2,7 @@
 #include "prosody.h"
 #include "params.h"
 
+#include <mutex>
 #include <cstdio>
 #include <cstdlib>
 
@@ -1168,6 +1169,25 @@ void epilarynx(TractShape& s, bool female) {
   if (fm > 1.0f) {
     s.mFront = fm;
     s.lFront = female && kFrontLenF >= 0 ? kFrontLenF : kFrontLen;
+  }
+}
+
+// (pajupilli, singing: CHANGES.md 2026-12-08, the trained singer's throat) Synth::setSingTract's throat laid on a
+// shape, after epilarynx(): the larynx tube's area and length, the space above it, the tongue's root off the back wall.
+void singThroat(TractShape& s, const Synth::SingTract& k) {
+  if (k.epiArea > 0) s.aLarynx = k.epiArea;
+  if (k.epiLen > 0) s.lLarynx = k.epiLen;
+  if (k.hypoArea > 0) {
+    s.aHypo = std::max(s.aHypo, k.hypoArea);
+    s.lHypo = std::max(s.lHypo, k.hypoLen > 0 ? k.hypoLen : 2.0f);
+  } else if (k.hypoLen > 0 && s.lHypo > 0) {
+    s.lHypo = std::max(s.lHypo, k.hypoLen);
+  }
+  if (k.rootArea > 0) {
+    s.aPharynx = std::max(s.aPharynx, k.rootArea);
+    // (the vowel's narrowing: all of it where it lies in the pharynx, none from a tenth of the tract past the velum on)
+    const float w = std::clamp((s.xVelum + 0.10f - s.xc) / 0.15f, 0.0f, 1.0f);
+    if (s.ac < k.rootArea) s.ac += w * (k.rootArea - s.ac);
   }
 }
 
@@ -2624,6 +2644,14 @@ void Synth::setTract(Tract t) {
   }
 }
 
+// (pajupilli, singing: CHANGES.md 2026-12-08, the trained singer's throat; puhuja.h) After setTract.
+void Synth::setSingTract(const SingTract& s) {
+  sing_ = s;
+  singOn_ = s.epiArea > 0 || s.epiLen > 0 || s.hypoArea > 0 || s.hypoLen > 0 || s.rootArea > 0 || s.velum > 0;
+  singVelum_ = s.velum / std::max(param("LINE_VELUM", 6.5493828f), 1e-3f);
+  if (tract_ == Tract::Line && s.piriHz > 0) line_.setPiriform(s.piriHz, s.piriCm3, s.piriNeck, s.piriQ, s.piriAt);
+}
+
 void Synth::setCarrier(Carrier c) {
   carrier_ = c;
   larynx_ = makeLarynx(c);
@@ -2707,6 +2735,23 @@ void Synth::setVoiceBlend(float woman) {
 // ---------------------------------------------------------------------------
 // Input: UTF-8 text -> phonemes.
 
+std::vector<Synth::Sound> Synth::ipaSounds(std::string_view ipa) {
+  std::vector<Sound> out;
+  // The reading state is set aside and put back: the sounds of the text alone, from a word's start.
+  const bool hadPending = hasPending_, spoke = hasSpoken_, wordStart = atWordStart_, tie = tieNext_;
+  const Token pending = pending_;
+  const uint8_t mark = stressMark_;
+  const Shape next = nextShape_;
+  hasPending_ = false, hasSpoken_ = true, atWordStart_ = true, tieNext_ = false, stressMark_ = 0, nextShape_ = Shape();
+  capture_ = &out;
+  pushText(ipa);
+  if (hasPending_) emit(pending_, nullptr);
+  capture_ = nullptr;
+  hasPending_ = hadPending, hasSpoken_ = spoke, atWordStart_ = wordStart, tieNext_ = tie, pending_ = pending;
+  stressMark_ = mark, nextShape_ = next;
+  return out;
+}
+
 void Synth::pushText(std::string_view text) {
   for (unsigned char c : text) {
     if (utf8Need_ > 0) {
@@ -2756,7 +2801,33 @@ void Synth::pushCodepoint(uint32_t cp) {
   // The hard palate (the tongue front against it): between ʃ's place and the glide j's tongue body.
   static const float kPalatalX = param("LINE_PALATAL_X", 0.70f);
   // The soft palate just behind k's place, and the uvula further back.
-  constexpr float kVelarX = 0.62f, kUvularX = 0.54f;
+  constexpr float kVelarX = 0.62f;
+  static const float kUvularX = param("LINE_UVULAR_X", 0.54f);
+  // (pajupilli, singing: CHANGES.md 2026-12-08) The sounds Spanish and Portuguese add (setIpaIberian).
+  if (ipaIberian_) {
+    switch (cp) {
+      // β: the lips brought near each other without closing, the voice going on (Spanish b, v between vowels):
+      // the approximant ʋ made at the lips.
+      case 0x3b2: { static const float kX = param("LINE_BETA_X", 0.97f); shaped(Ph::V, kX, Ph::Count); return; }
+      // ʝ: ç's voiced partner (Spanish y, ll): the tongue front raised to the hard palate in i's shape, the voice
+      // going on under a weak hiss.
+      case 0x29d: { static const float kLevel = param("LINE_PALATAL_VOICED_LEVEL", 0.6f); shaped(Ph::ZH, kPalatalX, Ph::I, 1.0f, kLevel); return; }
+      // ɾ: one tap of the tongue tip on the ridge: the trill's closing, the sound only as long as one contact
+      // takes (LINE_TAP_MS: the trill's first contact is over 37 ms into it at 26 taps a second).
+      case 0x27e: {
+        static const float kMs = param("LINE_TAP_MS", 44.0f);
+        Shape s;
+        s.trill = 1.0f;
+        s.ms = kMs;
+        pushShaped(Ph::R, s);
+        return;
+      }
+      // ɨ: the close central vowel (European Portuguese's unstressed e): i's tongue drawn back toward the neutral
+      // vowel's (LINE_BARRED_I_MIX of the way), the lips unrounded.
+      case 0x268: { static const float kMix = param("LINE_BARRED_I_MIX", 0.5f); shaped(Ph::I, -1.0f, Ph::Schwa, kMix); return; }
+      default: break;
+    }
+  }
   if (ipaStrict_) {
     switch (cp) {
       case 'z': ph(Ph::Z); return;
@@ -3038,7 +3109,7 @@ void Synth::pushCodepoint(uint32_t cp) {
         return;
       case 0x32f: {
         static const float kLen = param("LANG_NONSYL_LEN", 1.0f);
-        if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen;
+        if (hasPending_ && isVowel(pending_.ph)) pending_.shape.length *= kLen, pending_.shape.nonSyllabic = true;
         return;
       }
       // The sounds the Bantu and West African languages add (lang_bantu.cc, lang_westafrican.cc; ported from
@@ -3353,6 +3424,12 @@ float Synth::drainScale() const {
   return drainScale_ < 0 ? kDrainScale0 : drainScale_;
 }
 
+void Synth::setFirstBreath(float ms, float cm3, float holdMs) {
+  firstBreathMs_ = ms;
+  firstBreathHoldMs_ = std::max(holdMs, 0.0f);
+  planVolume_ = lungVolume_ = std::max(kLungMax - std::max(cm3, 0.0f), kLungEmpty + 100.0f);
+}
+
 void Synth::breathPoint(bool sentence, bool paragraph, bool snatched, bool planned) {
   if (!sentence && !planned && planVolume_ > kCommaBreathBelow) return;
   if (hasSpoken_ && !spokeSinceBreath_) return;  // "...": one breath is enough
@@ -3361,14 +3438,16 @@ void Synth::breathPoint(bool sentence, bool paragraph, bool snatched, bool plann
   const float ms = std::clamp(deficit / kInhaleRate * 1000.0f, kInhaleMinMs,
                               sentence ? kInhaleMaxMs : kCatchInhaleMaxMs) *
                    (paragraph ? kParagraphBreathScale : sentence ? kSentenceBreathScale : kCatchBreathScale);
-  nextInhaleMs_ = ms;
+  nextInhaleMs_ = !hasSpoken_ && firstBreathMs_ >= 0 ? firstBreathMs_ : ms;
   nextInhaleSnatched_ = snatched;
   // Debug: PUHUJA_BREATH_TRACE=file writes every breath taken (timeline s, ms, kind, the planned air before it).
   static FILE* btrace = std::getenv("PUHUJA_BREATH_TRACE") ? std::fopen(std::getenv("PUHUJA_BREATH_TRACE"), "w") : nullptr;
   if (btrace) std::fprintf(btrace, "%.4f\t%.0f\t%d\t%.0f\n", timeline_ / fs_, ms, paragraph ? 2 : sentence ? 1 : 0, planVolume_), std::fflush(btrace);
   // ... and a short silent hold after it before the first sound (the inhale
   // ran up to it: its noise just before a vowel was heard as ð, "a" -> "the").
-  const int stops = static_cast<int>(std::ceil(ms / 15.0f)) + kBreathHoldStops;
+  // (the first breath's hold, setFirstBreath: whole stops, silent after the inhale)
+  const float held = !hasSpoken_ && firstBreathMs_ >= 0 ? firstBreathHoldMs_ : 0.0f;
+  const int stops = static_cast<int>(std::ceil(ms / 15.0f)) + kBreathHoldStops + static_cast<int>(std::lround(held / 15.0f));
   for (int i = 0; i < stops; ++i) push(Ph::Stop);
   atWordStart_ = true;
   planVolume_ = kLungMax;
@@ -3435,6 +3514,22 @@ void Synth::resolveF1(float target, double tTarget) {
 }
 
 void Synth::addKeyframe(const Params& p, double t, bool vowel) {
+  // (a sung vowel's pitch left at pendingKnotT_: its knot between the vowel's last keyframe and this one)
+  if (pendingKnotT_ >= 0) {
+    if (!k_.empty() && t > pendingKnotT_ + 1 && pendingKnotT_ > k_.back().t + 1) {
+      const Keyframe& a = k_.back();
+      const float s = static_cast<float>((pendingKnotT_ - a.t) / (t - a.t));
+      Keyframe kf = a;
+      for (int i = 0; i < kNumParams; ++i) kf.p[i] = a.p[i] + s * (p[i] - a.p[i]);
+      kf.p[kF0Mul] = pendingKnotF0_;
+      kf.t = pendingKnotT_;
+      kf.vowel = false;
+      kf.edge = true;
+      kf.f0Mod = 1;
+      k_.push_back(kf);
+    }
+    pendingKnotT_ = -1;
+  }
   if (f1Transparent_) f1Pending_.push_back({t, f1MinShare_});
   if (rangeTok_) rangePending_.push_back({t, rangeTok_->ph, {p[kF1], p[kF2], p[kF3]}, f1Transparent_});
   // The very first keyframe is doubled so the first segment has a predecessor.
@@ -3442,6 +3537,29 @@ void Synth::addKeyframe(const Params& p, double t, bool vowel) {
   k_.push_back({p, t, vowel});
   k_.back().ph = curPh_;
   if (k_.size() == 2) k_.front().ph = curPh_;
+}
+
+// A sung note's pitch is anchored where it is reached (Shape::sungAt) and left (sungEndAt), but the pitch line passes
+// only through keyframes: with the vowel's first and last at a quarter of it from its ends, a note's pitch was taken
+// from three quarters of one vowel to a quarter of the next, 150 to 250 ms between two notes of half a second to
+// one, the same for a tone as for a fifth (the owner, 2026-12-09: "sometimes it sounds a bit sluggish or too slow in
+// portamento-intonation"). A knot at the anchor: the pitch there, the other parameters on the straight line between
+// the keyframes either side of it, and no formant point (edge). SUNG_PITCH_KNOTS=0: none, as before.
+void Synth::insertKnot(double t) {
+  size_t i = 0;
+  while (i < k_.size() && k_[i].t <= t) ++i;
+  if (i == 0 || i >= k_.size()) return;
+  const Keyframe& a = k_[i - 1];
+  const Keyframe& b = k_[i];
+  if (t - a.t < 1 || b.t - t < 1) return;  // (a keyframe there already)
+  const float s = static_cast<float>((t - a.t) / (b.t - a.t));
+  Keyframe kf = a;
+  for (int j = 0; j < kNumParams; ++j) kf.p[j] = a.p[j] + s * (b.p[j] - a.p[j]);
+  kf.t = t;
+  kf.vowel = false;
+  kf.edge = true;
+  kf.f0Mod = 1;
+  k_.insert(k_.begin() + static_cast<std::ptrdiff_t>(i), kf);
 }
 
 // A target held from a to b (shares of the phoneme's duration): the edge
@@ -3613,6 +3731,7 @@ const char* symbolOf(Ph ph) {
 // planned length and a vowel's two pitches; anything it does not have keeps
 // puhuja's own.
 void Synth::prosodyOverride(Token* tok) {
+  if (capture_) return;  // (ipaSounds: the tokens as read)
   if (!prosodyGuide_) return;
   if (tok->ph == Ph::Stop) {
     if (!prosodyGuide_->hasWords()) return;
@@ -4083,6 +4202,10 @@ void rCodaShape(TractShape* sh) {
 }  // namespace
 
 void Synth::emit(const Token& tok, const Ph* next) {
+  if (capture_) {  // (ipaSounds)
+    if (tok.ph != Ph::Stop) capture_->push_back(Sound{tok.ph, tok.shape, tok.isLong, tok.stress, tok.wordStart});
+    return;
+  }
   Info in = info(tok.ph);
   // A pause's event waits after a final voiceless fricative or plosive (LINE_FINAL_FRIC_MS 40, LINE_FINAL_ASP_MS 60)
   // and then stops the breath over 80 ms. In a pause shorter than that wait it came after the next sound had begun,
@@ -7668,11 +7791,42 @@ void Synth::emit(const Token& tok, const Ph* next) {
     static const float kNasalVowelPort = param("LINE_NASAL_VOWEL_PORT", 1.0f);
     e.an = kAnNasal * kNasalVowelPort * tok.shape.nasal;
     e.anMs = 30.0f;
+    // (pajupilli's copy, CHANGES.md 2026-12-09: a classical singer's nasal vowel, the velum high through the vowel and
+    // lowered only at its end: Shape::nasalHold, nasalLateMs. The defaults leave the speaker's as it is.)
+    if (tok.shape.nasalHold < 1.0f) {
+      const float full = e.an, lead = tok.shape.nasalLateMs * static_cast<float>(ms);
+      e.an = full * std::max(0.0f, tok.shape.nasalHold);
+      if (tok.shape.nasalLateMs > 0 && dur > lead) {
+        Event late{e.t + dur - lead};
+        late.an = full;
+        late.anMs = tok.shape.nasalLateMs;
+        addEventAt(late);
+      } else if (tok.shape.nasalLateMs > 0) {
+        e.an = full;  // (too short a vowel to wait: nasal from its beginning, as spoken)
+      }
+    }
   }
   // English nasalizes a vowel before a nasal through most of it: the velum
   // opens part way during the vowel ("man", "and", "on"); on the line the
   // port was shut until the nasal's own event (2026-11-02; set after the aero default, which had overwritten it).
-  if (tract_ == Tract::Line && isVowel(tok.ph) && next && info(*next).cls == Cls::Nasal) {
+  // (pajupilli's copy: sung, setSungNasalLead: the velum stays shut through the vowel and opens to that share only
+  // over the last sungNasalLeadMs_ before the nasal; a nasal vowel's own port is left as it is. The shares of the
+  // vowel's length below are speech's: a vowel held 1.6 s was nasal, and 7 to 10 dB weaker, for most of a second.)
+  if (sungNasalLeadMs_ > 0 && tract_ == Tract::Line && isVowel(tok.ph) && next && info(*next).cls == Cls::Nasal && tok.shape.nasal <= 0) {
+    const float lead = sungNasalLeadMs_ * static_cast<float>(ms);
+    if (dur > lead) {
+      Event late{e.t + dur - lead};
+      late.an = kAnNasal * kLineAnticipNasal;
+      late.anMs = sungNasalLeadMs_;
+      addEventAt(late);
+      e.an = aero.an;
+      e.anMs = kBoundaryMs;
+    } else {
+      e.an = kAnNasal * kLineAnticipNasal;
+      e.anMs = static_cast<float>(dur / ms);
+    }
+  }
+  if (sungNasalLeadMs_ <= 0 && tract_ == Tract::Line && isVowel(tok.ph) && next && info(*next).cls == Cls::Nasal) {
     // (before ŋ: LINE_NG_ANTICIP instead, lab knob 2026-11-11, NG agent 3; < 0: LINE_ANTICIP_NASAL)
     static const float kLineNgAnticip = param("LINE_NG_ANTICIP", -1.0f);
     e.an = kAnNasal * (*next == Ph::NG && kLineNgAnticip >= 0 ? kLineNgAnticip : kLineAnticipNasal);
@@ -8070,6 +8224,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
             if (voicedBefore && kOnVdCs > -50) onset[kF0Mul] = p[kF0Mul] * std::exp2(kOnVdCs / 12.0f);
             if (kOnAtCs != 0.05f) onAt = kOnAtCs;  // (0.05f is not the double 0.05: the default stays bit-exact)
           }
+          // (pajupilli, singing: a sung note, Shape::sungAt set) the consonant's pitch only on the way into the note:
+          // its keyframe half way to where the note's pitch is reached. At a share of the vowel it stood 170 ms into a
+          // 3.4 s note, 0.5 st under it (0.8 st over after a voiceless one) until the vowel's keyframe at a quarter:
+          // the pitch sank 50 to 110 cents after reaching the note and came back over most of a second (the owner:
+          // "sometimes in intonation the singing goes too low and needs to recover, often slowly"). Speech never sets
+          // sungAt. SUNG_ONSET_AT_REACH=0: as before.
+          static const bool kSungOnsetAtReach = param("SUNG_ONSET_AT_REACH", 1.0f) > 0;
+          if (kSungOnsetAtReach && pitched && tok.pitchEnd != kNoPitch && tok.shape.sungAt >= 0) onAt = std::min(onAt, 0.5 * tok.shape.sungAt);
           addKeyframe(onset, t0 + onAt * dur, true);
           k_.back().f0Mod = onset[kF0Mul] / p[kF0Mul];
           k_.back().edge = kFormantPointTargets;  // pitch only: not a formant point
@@ -8092,7 +8254,31 @@ void Synth::emit(const Token& tok, const Ph* next) {
         }
       }
       // Targets over the middle half (formants: a point at the centre).
-      addHeld(p, t0, dur, 0.25, 0.75, true);
+      if (tok.shape.heldFrom >= 0 || tok.shape.heldTo >= 0)  // (Shape::heldFrom, heldTo: a sung flip; else the middle half, as before)
+      {
+        // (as addHeld, with a second keyframe 10 ms inside each end that was moved: two keyframes at one value keep
+        // the line through them from swinging out before a leap and past it after)
+        const double a = tok.shape.heldFrom >= 0 ? std::min(tok.shape.heldFrom, 0.25f) : 0.25, b = tok.shape.heldTo >= 0 ? std::max(tok.shape.heldTo, 0.75f) : 0.75;
+        const double c = 0.5 * (a + b), w = 0.5 * (b - a) * kVowelPointSpread, in = std::min(0.010 * fs_ / std::max(dur, 1.0), 0.1);
+        addKeyframe(p, t0 + a * dur, true);
+        k_.back().edge = kFormantPointTargets;
+        if (tok.shape.heldFrom >= 0) addKeyframe(p, t0 + (a + in) * dur, true);
+        if (kFormantPointTargets) {
+          addKeyframe(p, t0 + (c - w) * dur, true);
+          addKeyframe(p, t0 + (c + w) * dur, true);
+        } else {
+          addKeyframe(p, t0 + c * dur, true);
+        }
+        if (tok.shape.heldTo >= 0) addKeyframe(p, t0 + (b - in) * dur, true);
+        addKeyframe(p, t0 + b * dur, true);
+        k_.back().edge = kFormantPointTargets;
+      }
+      else
+        addHeld(p, t0, dur, 0.25, 0.75, true);
+      // (a sung note: its pitch reached at sungAt, a knot there; see insertKnot. Not where a flip or a melisma's step
+      // placed the vowel's first keyframe itself, Shape::heldFrom.)
+      static const bool kSungKnots = param("SUNG_PITCH_KNOTS", 1.0f) > 0;
+      if (kSungKnots && pitched && tok.pitchEnd != kNoPitch && tok.shape.sungAt >= 0 && tok.shape.heldFrom < 0) insertKnot(t0 + tok.shape.sungAt * dur);
       f1Prev_ = p[kF1];
       f1PrevT_ = t0 + 0.75 * dur;
       for (int k = 0; k < 3; ++k) rangePrevF_[k] = p[kF1 + k];
@@ -8185,6 +8371,18 @@ void Synth::emit(const Token& tok, const Ph* next) {
           p[kF0Mul] = end;  // what the next sound (a pause) starts from: last_ = p below
           pitchAnchorT_ = te;
           pitchAnchor_ = end;
+          // (a sung note: its pitch left at sungEndAt, a knot there, put in with the next sound's first keyframe, or
+          // now if the vowel's keyframes reach past it; not where Shape::heldTo placed the last keyframe itself)
+          if (kSungKnots && tok.shape.sungEndAt >= 0 && tok.shape.heldTo < 0) {
+            if (!k_.empty() && te < k_.back().t) {
+              insertKnot(te);
+              for (Keyframe& kf : k_)
+                if (kf.t == te) kf.p[kF0Mul] = end;
+            } else {
+              pendingKnotT_ = te;
+              pendingKnotF0_ = end;
+            }
+          }
         }
       } else {
         pitchAnchorT_ = -1;
@@ -12560,13 +12758,32 @@ float Synth::splineAt(int i, double t) const {
   const double h = std::max(k2.t - k1.t, 1.0);
   const float s = static_cast<float>((t - k1.t) / h);
   const float p1 = k1.p[i], p2 = k2.p[i];
-  const float m1 = static_cast<float>((k2.p[i] - k0.p[i]) / std::max(k2.t - k0.t, 1.0) * h);
-  const float m2 = static_cast<float>((k3.p[i] - k1.p[i]) / std::max(k3.t - k1.t, 1.0) * h);
+  float m1 = static_cast<float>((k2.p[i] - k0.p[i]) / std::max(k2.t - k0.t, 1.0) * h);
+  float m2 = static_cast<float>((k3.p[i] - k1.p[i]) / std::max(k3.t - k1.t, 1.0) * h);
+  // (pajupilli, singing: setPitchSmoothing set, which only the singer does) a sung pitch line never swings past its keyframes: each one's slope
+  // flat where the line turns there or stands still on either side, and no steeper than three times the slope on
+  // either side (Fritsch-Carlson). A note's pitch is reached at a knot just after the leap (insertKnot); the leap's
+  // slope carried through it, the line went on past the note and came back only at the vowel's next keyframe: the
+  // last note of Après un rêve, a fifth down, sank 115 cents under its pitch and took 0.7 s to come up (the owner:
+  // "sometimes in intonation the singing goes too low and needs to recover, often slowly"). Speech is unchanged.
+  // SUNG_PITCH_MONOTONE=0: as before.
+  static const bool kSungMonotone = param("SUNG_PITCH_MONOTONE", 1.0f) > 0;
+  if (kSungMonotone && i == kF0Mul && planPitchEps_ >= 0) {
+    const double d0 = k1.t > k0.t ? (k1.p[i] - k0.p[i]) / (k1.t - k0.t) * h : 0.0, d1 = p2 - p1,
+                 d2 = k3.t > k2.t ? (k3.p[i] - k2.p[i]) / (k3.t - k2.t) * h : 0.0;
+    const auto limit = [](float m, double a, double b) {
+      if (a * b <= 0) return 0.0f;
+      const double most = 3 * std::min(std::fabs(a), std::fabs(b));
+      return static_cast<float>(std::clamp(static_cast<double>(m), -most, most));
+    };
+    m1 = limit(m1, &k0 == &k1 ? d1 : d0, d1);
+    m2 = limit(m2, d1, &k3 == &k2 ? d1 : d2);
+  }
   const float c2 = -3 * p1 + 3 * p2 - 2 * m1 - m2, c3 = 2 * p1 - 2 * p2 + m1 + m2;
   return p1 + s * (m1 + s * (c2 + s * c3));
 }
 
-size_t Synth::pull(float* out, size_t n) {
+size_t Synth::pull(float* out, size_t n, float* chest) {
   SwitchesHeld held(*this);
 #if defined(__SSE__) || defined(_M_X64)
   // Denormals flushed to zero while rendering (decaying filter states in
@@ -12591,7 +12808,10 @@ size_t Synth::pull(float* out, size_t n) {
     if (!finished_ && (k_.empty() || k_.back().t < t_ + kLookAheadSamples_ + 1)) break;
     // The planned line renders a phrase once it is planned.
     if (!finished_ && motion_ == FormantMotion::Planned && tract_ == Tract::Line && t_ + 1 > shapePlanEnd_) break;
-    out[i++] = tick();
+    if (chest) chest[i] = 0;
+    out[i] = tick();
+    if (chest && chestGain_ > 0) chest[i] = lastChest_;
+    ++i;
     t_ += 1;
   }
   return i;
@@ -13155,12 +13375,13 @@ float Synth::tick() {
           b.lLip += lineExtra_; b.length += lineExtra_ - larynxRaiseX_ * lineRaise_ + larynxLow_;
           epilarynx(a, female_);
           epilarynx(b, female_);
+          if (singOn_) singThroat(a, sing_), singThroat(b, sing_);  // (setSingTract)
           cavity(a, female_, lineX_, ac);
           cavity(b, female_, lineX_, ac);
           const int n = line_.oral().sections();
           std::vector<float> va = a.sections(n), vb = b.sections(n);
           for (int k = 0; k < n; ++k) va[k] = std::exp(std::log(va[k]) + (std::log(vb[k]) - std::log(va[k])) * w);
-          line_.setShapeAreas(std::move(va), a.length + (b.length - a.length) * w, lineX_, ac, an);
+          line_.setShapeAreas(std::move(va), a.length + (b.length - a.length) * w, lineX_, ac, singOn_ ? std::max(an, singVelum_ * std::clamp((ac - 0.3f) / 0.7f, 0.0f, 1.0f)) : an);
           goto lineShapeDone;
         }
         sh = lineShapeMix(lineKeys_[0].s, lineKeys_[1].s, w);
@@ -13178,9 +13399,33 @@ float Synth::tick() {
         const float len = sh.length;
         sh = lineShapeMix(sh, kAh, 0.7f * o);
         sh.length = len + (kAh.length - len) * 0.7f * o;
-        sh.aLip *= 1.0f + 1.5f * o;
-        sh.lLip *= 1.0f - 0.5f * o;
+        // (with setExpression's tall the lips do not flare: the mouth's corners stay in)
+        const float flare = 1.0f - std::min(std::max(exprTall_, 0.0f), 1.0f);
+        sh.aLip *= 1.0f + 1.5f * o * (0.4f + 0.6f * flare);
+        sh.lLip *= 1.0f - 0.5f * o * flare;
         sh.aOral *= 1.0f + 0.5f * o;
+      }
+      if (exprTall_ > 0.001f) {
+        // (singing, setExpression's tall: the jaw dropped with the mouth's corners kept in, a tall narrow opening and
+        // not a wide one. The vowel stays what it is (no move towards "ah"): the mouth's cavity behind the teeth
+        // grows, the lips' opening grows only a little and their tube is a little longer, so more of the wave turns
+        // back at the teeth towards the throat than with a flared mouth. At 1: the cavity x LINE_TALL_ORAL (1.6), the
+        // lips' opening x LINE_TALL_LIP (1.25), their tube x LINE_TALL_LEN (1.15).)
+        static const float kO = param("LINE_TALL_ORAL", 1.6f), kL = param("LINE_TALL_LIP", 1.25f), kT = param("LINE_TALL_LEN", 1.15f);
+        const float o = std::min(exprTall_, 1.0f);
+        sh.aOral *= 1.0f + (kO - 1.0f) * o;
+        sh.aLip *= 1.0f + (kL - 1.0f) * o;
+        sh.lLip *= 1.0f + (kT - 1.0f) * o;
+      }
+      if (exprCover_ > 0.001f) {
+        // (singing, setExpression's cover: the vowel closed and rounded, the larynx let down (below): the lips'
+        // opening x LINE_COVER_LIP (0.5) and their tube x LINE_COVER_LEN (1.4) at 1, the mouth's cavity x
+        // LINE_COVER_ORAL (0.85). The tract's first resonance falls, the vowel darkens towards "oo"/"oh".)
+        static const float kL = param("LINE_COVER_LIP", 0.5f), kT = param("LINE_COVER_LEN", 1.4f), kO = param("LINE_COVER_ORAL", 0.85f);
+        const float o = std::min(exprCover_, 1.0f);
+        sh.aLip *= 1.0f + (kL - 1.0f) * o;
+        sh.lLip *= 1.0f + (kT - 1.0f) * o;
+        sh.aOral *= 1.0f + (kO - 1.0f) * o;
       }
       if (std::fabs(exprFront_) > 0.001f) {
         // (singing, setExpression's front: the tongue's body moved forward (> 0) or back (< 0) with the jaw where
@@ -13196,7 +13441,12 @@ float Synth::tick() {
       // The female voice: a shorter tract in place of the formant multipliers.
       sh.length /= (voice_.formant[0] + voice_.formant[1] + voice_.formant[2]) / 3.0f;
       sh.lLip += lineExtra_; sh.length += lineExtra_ - larynxRaiseX_ * lineRaise_ + larynxLow_;  // (as above; the larynx raised: LINE_RAISE_*; setLarynx)
+      if (exprCover_ > 0.001f) {  // (setExpression's cover: the larynx LINE_COVER_LOW cm, 0.6, lower at 1)
+        static const float kCoverLow = param("LINE_COVER_LOW", 0.6f);
+        sh.length += kCoverLow * std::min(exprCover_, 1.0f);
+      }
       epilarynx(sh, female_);
+      if (singOn_) singThroat(sh, sing_);  // (setSingTract)
       cavity(sh, female_, lineX_, ac);
       static const bool kCavTrace = std::getenv("PUHUJA_CAVITY_TRACE") != nullptr;
       if (kCavTrace && (lineCount_ % 160) == 1) {  // every 10 ms: t, index, b, the spaces, the areas
@@ -13205,7 +13455,11 @@ float Synth::tick() {
         for (float a : sh.sections(44)) std::fprintf(stderr, " %.2f", a);
         std::fprintf(stderr, "\n");
       }
-      line_.setShape(sh, lineX_, ac, an);
+      if (shapeProbe_ && (lineCount_ % 160) == 1) {  // (setShapeProbe: reads only)
+        shapeProbe_->t.push_back(static_cast<float>(t_ / fs_)), shapeProbe_->len.push_back(sh.length), shapeProbe_->areas.push_back(sh.sections(44));
+      }
+      // (setSingTract's velum: the port left a little open through the vowels, shut where the mouth narrows for a consonant)
+      line_.setShape(sh, lineX_, ac, singOn_ ? std::max(an, singVelum_ * std::clamp((ac - 0.3f) / 0.7f, 0.0f, 1.0f)) : an);
     lineShapeDone:;
     }
     // PUHUJA_ENERGY_TRACE=file: per output sample the acoustic energy stored in the oral line (reads only):
@@ -13449,12 +13703,23 @@ float Synth::tick() {
       exprAdduct_ = a.adduct + x * (b.adduct - a.adduct);
       exprNeutral_ = a.neutral + x * (b.neutral - a.neutral);
       exprFront_ = a.front + x * (b.front - a.front);
+      exprTall_ = a.tall + x * (b.tall - a.tall);
+      exprTilt_ = a.tilt + x * (b.tilt - a.tilt);
+      exprShield_ = a.shield < 0 || b.shield < 0 ? std::max(a.shield, b.shield) : a.shield + x * (b.shield - a.shield);
+      exprPrior_ = a.prior + x * (b.prior - a.prior);
+      exprThin_ = a.thin + x * (b.thin - a.thin), exprSqueeze_ = a.squeeze + x * (b.squeeze - a.squeeze);
+      exprCover_ = a.cover + x * (b.cover - a.cover);
+      exprFry_ = a.fry + x * (b.fry - a.fry);
       const float off = a.cents + x * (b.cents - a.cents);
       if (off != 0.0f) lc.f0 *= 1.0f + 5.7762265e-4f * off;
     }
+    lc.tiltDb = expr_.empty() ? 0.0f : exprTilt_, lc.tiltHz = tiltHz_;  // (Expr::tilt)
     lc.restX = adduction_ * (expr_.empty() ? 1.0f : exprAdduct_);  // (setAdduction, Expr::adduct)
-    lc.shield = shield_, lc.shieldHz = shieldHz_;  // (setTractShield)
+    lc.shield = !expr_.empty() && exprShield_ >= 0 ? std::max(shield_, exprShield_) : shield_, lc.shieldHz = shieldHz_;  // (setTractShield; Expr::shield over it)
     lc.bulge = bulge_, lc.bulgeHz = bulgeHz_, lc.bulgeZeta = bulgeZeta_;  // (setFoldBulge)
+    lc.plainClosure = plainClosure_;  // (setPlainClosure)
+    lc.drive = foldDrive_;  // (setFoldDrive)
+    if (!expr_.empty()) lc.thin = exprThin_, lc.squeeze = exprSqueeze_;  // (Expr::thin, Expr::squeeze: the registers)
     {  // (setFoldMass)
       float m = 1.0f;
       if (foldKneeHz_ > 0 && foldKnee2Hz_ <= 0) {
@@ -13469,11 +13734,13 @@ float Synth::tick() {
       lc.foldMass = foldMass_ * m;
     }
     lc.pitchControl = pitchControl_;
+    lc.pitchFlowMin = pitchFlowMin_;
     if (!tensionMap_.empty()) {  // (singing: the tension known for this pitch)
       const float at = std::clamp(12.0f * std::log2(std::max(lc.f0, 1.0f) / tensionLoHz_), 0.0f, static_cast<float>(tensionMap_.size() - 1));
       const size_t i = std::min(static_cast<size_t>(at), tensionMap_.size() - 1), j = std::min(i + 1, tensionMap_.size() - 1);
       lc.tensionPrior = tensionMap_[i] + (at - static_cast<float>(i)) * (tensionMap_[j] - tensionMap_[i]);
     }
+    if (!expr_.empty() && exprPrior_ != 0.0f) lc.tensionPrior *= std::exp2(exprPrior_ / 1200.0f);  // (Expr::prior)
     lc.pitchLearnVib = pitchLearnVib_;
     lc.f0Wave = f0;
     lc.phase = phase_;
@@ -13530,6 +13797,20 @@ float Synth::tick() {
       lc.diplo = kCrEndDiplo * endE_;
     }
     if (diploX_ > 0) lc.diplo = std::max(lc.diplo, diploX_);  // (setDiplo: a singer's faint subharmonic)
+    if (!expr_.empty() && exprFry_ > 0.001f) {  // (Expr::fry: the creaky mechanism, M0; CHANGES.md 2026-12-10)
+      // LINE_FRY_IRR: x the creak's irregularity; _DIPLO: the alternate cycles' pressure +-; _JIT, _SHIM: per-cycle
+      // tension and pressure deviations; _PS: the breath x (1 - _PS fry); _SQ: + the medial squeeze (a long closed
+      // phase); the thin mechanism let go.
+      static const float kIrr = param("LINE_FRY_IRR", 1.5f), kDip = param("LINE_FRY_DIPLO", 0.35f);
+      static const float kJit = param("LINE_FRY_JIT", 0.04f), kShim = param("LINE_FRY_SHIM", 0.15f);
+      static const float kPs = param("LINE_FRY_PS", 0.45f), kSq = param("LINE_FRY_SQ", 0.8f);
+      const float f = std::min(exprFry_, 1.0f);
+      lc.irregular += kCreakJitter * kIrr * f;
+      lc.diplo = std::max(lc.diplo, kDip * f);
+      lc.creakJ += kJit * f, lc.creakS += kShim * f;
+      lc.ps *= std::max(0.0f, 1.0f - kPs * f);
+      lc.squeeze += kSq * f, lc.thin *= 1.0f - f;
+    }
     // (VQCS agent33 round AE, lab; 0: off) connected-speech voice quality, x the eased amount (VQCS_ON): the posterior chink
     // + VQCS_GAP cm^2, the lung pressure x (1 + VQCS_PS), the abduction x (1 + VQCS_AG), per-cycle jitter / shimmer
     // + VQCS_JIT / VQCS_SHIM (as the creak's). _F: the female's (< -900: the male's). The shelves / rest: larynx.cc.
@@ -13872,6 +14153,7 @@ float Synth::tick() {
   // I'll listen to it if it gives 100+ words")
   static const float kRoomToneK = param("LINE_ROOM_TONE", kRoomTone);
   out += kRoomToneK * roomLp2_;
+  if (chestGain_ > 0) lastChest_ = tract_ == Tract::Line ? kMasterGain * voice_.gain * kOutGain * kLineGain * chestGain_ * chestHp_.process(line_.chestOutput()) : 0.0f;
   return kMasterGain * voice_.gain * out;
 }
 
@@ -14173,7 +14455,7 @@ void Synth::planSentence() {
         }
       }
     }
-    const double vmaxF = W.vmax[c] * h;  // oct per frame
+    const double vmaxF = (c == 3 && planPitchVmax_ >= 0 ? planPitchVmax_ : W.vmax[c]) * h;  // oct per frame (setPitchSpeed: a singer's flips)
     for (int round = 0; round < W.rounds; ++round) {
       std::vector<double> d(n, 0), e(n, 0), f(n, 0), b(n, 0);
       // Smoothness, everywhere.

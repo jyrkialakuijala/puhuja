@@ -85,6 +85,13 @@ const Language* findLanguage(std::string_view code);
 // Whether the code names a language puhuja knows of but cannot read yet ("fr", "de" before their data exists).
 bool languagePlanned(std::string_view code);
 
+// (pajupilli, singing: CHANGES.md 2026-12-07) The language's settings on a synth (as LangReader's constructor puts
+// them): a singer's own synth, singing the language's words.
+void languageSetup(const Language& lang, Synth& synth);
+// One word's sounds as the reader says it alone (its IPA, LangReader::ipaOf, in a synth with the language's
+// settings, Synth::ipaSounds): the phoneme, its articulation, the stress. Numbers and abbreviations read out.
+std::vector<Synth::Sound> langSounds(const Language& lang, std::string_view word);
+
 // Pronunciation tokens of one word (lower or upper case UTF-8): IPA phonemes, a stressed vowel with its mark
 // ("ˈa"). rulesOnly: the letter rules' candidate, before the stored corrections.
 // prev: the word before it in the phrase (a rule-based language's cue; "" none).

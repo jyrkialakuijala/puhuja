@@ -51,7 +51,7 @@ const float kShearRel = param("STRING_SHEAR", 6.5084907f) /* cost 852 composite 
 // Damping ratios while open per layer; extra while touching the wall.
 constexpr float kZeta[L] = {0.1f, 0.4f};
 const float kZetaClosed = param("STRING_ZCLOSED", 0.07893083f) /* cost 5.3123456789012345 schwa-run2-dB */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 0.207612, then 15 % back toward the earlier 0.1868 (Jyrki: the more trained voice) */;
-// The collision's thickening (on since 2026-11-29, not run at 0; the author: "when the voice cords hit together,
+// The collision's thickening (a prototype, off at 0; the author 2026-11-29: "when the voice cords hit together,
 // perhaps they could move the energy to thickening and then this thickening could release energy for getting out
 // of the closed situation"). The tissue does not compress: pressed on the midline it gives way upward and
 // downward. Each lane of each layer has a second coordinate q (cm of the squeeze taken up) with the lane's own
@@ -251,6 +251,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     const float meanMass = layerMass * kMovingInv;
     kString[j] = (1.0f - kWallShare) * meanMass * w0 * w0 * stiff / (4.0f * s1 * s1);
     kShear[j] = kShearRel * kWallShare * meanMass * w0 * w0 * stiff;
+    if (in.shear != 1.0f) kShear[j] *= in.shear;  // (Input::shear: the layers moving as one edge)
     for (int l = 0; l < N; ++l) {
       kWall[j][l] = kWallShare * mass[j][l] * w0 * w0 * stiff;
       damp[j][l] = 2 * mass[j][l] * w0 * sqrt_stiff;  // x zeta: critical for the lane's total stiffness
@@ -262,6 +263,10 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   alignas(64) float g[L][N];
   for (int j = 0; j < L; ++j)
     for (int l = 0; l < N; ++l) g[j][l] = restW_[l] + 2.0f * x_[j][l];
+  // (Input::restLow, restTop: the layers' own rest widths, the registers; 0: the slit as before, bit for bit)
+  const bool ownRest = in.restLow != 0.0f || in.restTop != 0.0f;
+  if (ownRest)
+    for (int l = kFirst; l <= kLast; ++l) g[0][l] += in.restLow, g[1][l] += in.restTop;
   // Areas before the step: each lane channel's narrowest layer.
   alignas(64) float aMin[N];
   const I16 moving = innerLanes() > 0, membranous = membranousLanes() > 0;
@@ -272,12 +277,17 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   const float aOld = membranousArea(loadRow(aMin), membranous);
   area_ = aOld;
   const float drive = in.ps - in.p1;
+  // (Input::plain: the closure without its helpers)
+  const bool plain = in.plain;
+  const float zetaClosed = plain ? 0.0f : kZetaClosed;
   // (Input::bulge: a singer's own thickening; the knobs' otherwise)
   const float bulge = in.bulge >= 0 ? in.bulge : kBulge, bulgeHz = in.bulge >= 0 ? in.bulgeHz : kBulgeHz, bulgeZeta = in.bulge >= 0 ? in.bulgeZeta : kBulgeZeta;
   const float supHz = in.shield >= 0 ? in.shieldHz : kP1SupHz;  // (Input::shield: a singer's own share and corner)
   if (h != p1LpH_ || supHz != p1LpHz_) p1LpH_ = h, p1LpHz_ = supHz, p1LpA_ = 1.0f - std::exp(-2.0f * kPi * supHz * h);
   p1Lp_ += p1LpA_ * (in.p1 - p1Lp_);
   const float pRef = (in.shield >= 0 ? in.shield : kP1Sup) * p1Lp_;  // (0 by default: the layers' pressures as before, bit for bit)
+  float kappa = in.drive >= 0 ? in.drive : kKappa;  // (Input::drive: a singer's own; the knob's otherwise)
+  if (in.depth != 1.0f) kappa *= in.depth;  // (Input::depth: less of the medial surface for the air to act on)
   // Flow per lane channel: implicit step of Lg du/dt = drive - rho/2 u^2 / a^2
   // (u >= 0), each channel with kMoving times the glottal inertance (in
   // parallel they add up to it). The heard flow goes through the rounded area.
@@ -310,7 +320,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     // 2026-11-02; shifted by its value at zero a shut lane passes nothing)
     const float z = std::min(std::max(a, 0.0f), aRound) * kRoundInv;
     const float sp = std::max(kRound * (z + fastLog1pUnit(fastExp(-z)) - kLn2), 0.0f);
-    float af = a > aRound ? a : open ? sp : 0.0f;
+    float af = a > aRound || (plain && open) ? a : open ? sp : 0.0f;  // (Input::plain: the area as it is)
     // The heard channel closes no faster than kCloseMs (it opens at once):
     // the area lags, so the flow still answers the pressure instantly (a lag
     // on the flow itself ran away against the sealed tract of a b, 2026-11-01).
@@ -357,7 +367,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const V16 pBelow = ps - 0.5f * kRho * vel * vel;
       const V16 pOpen = j == 0 ? pBelow : (oneNarrower ? pBelow : p1);  // up to the narrowest layer, then the tract's
       const V16 p = shut ? pShut : pOpen;
-      storeRow(fAir[j], (moving ? p - pRef : V16{}) * kSeg * kLayer * kKappa);
+      storeRow(fAir[j], (moving ? p - pRef : V16{}) * kSeg * kLayer * kappa);
     }
   }
   // Forces, lane by lane: the wall spring, the string tension to the two
@@ -372,17 +382,18 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const float kS = kString[j], kSh = kShear[j];
       const I16 touching = gap < 0;
       const V16 kTotal = kW + 4.0f * kS * s1 * s1;  // the lane's share of the lowest mode's stiffness
-      V16 coll = -kCollision * kTotal * (0.0f < gap ? V16{} : gap) * 0.5f;  // (std::min(gap, 0.0f))
+      const float kColl = in.collision != 1.0f ? kCollision * in.collision : kCollision;  // (Input::collision: the contact softer or stiffer)
+      V16 coll = -kColl * kTotal * (0.0f < gap ? V16{} : gap) * 0.5f;  // (std::min(gap, 0.0f))
       if (bulge > 0) {
         const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
         const V16 squeeze = -0.5f * (0.0f < gap ? V16{} : gap) - bulge * q;
-        coll = kCollision * kTotal * (squeeze > 0 ? squeeze : V16{});
+        coll = kColl * kTotal * (squeeze > 0 ? squeeze : V16{});
         const float w = 6.2831853f * bulgeHz;
         const V16 qvNew = qv + h * (bulge * coll * im - w * w * q - 2.0f * bulgeZeta * w * qv);
         storeRow(qv_[j], qvNew);
         storeRow(q_[j], q + h * qvNew);
       }
-      const V16 zeta = touching ? V16{} + (kZeta[j] + kZetaClosed * 1.0f) : V16{} + (kZeta[j] + kZetaClosed * 0.0f);
+      const V16 zeta = touching ? V16{} + (kZeta[j] + zetaClosed * 1.0f) : V16{} + (kZeta[j] + zetaClosed * 0.0f);
       const V16 f = loadRow(fAir[j]) + coll - kW * x - zeta * loadRow(damp[j]) * loadRow(v_[j]) +
                     kS * (fromLeft(x) - 2 * x + fromRight(x)) + kSh * (xo - x);
       storeRow(force[j], f);
@@ -390,7 +401,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   }
   zeroAnchors(force);
   // Continuity of the forces.
-  if (kForceSmooth > 0) {
+  if (kForceSmooth > 0 && !plain) {
     alignas(64) float mean[L][N];
     neighbourMean(force, mean);
     const float keep = 1.0f - kForceSmooth;
@@ -408,7 +419,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       for (int l = 0; l < N; ++l) v_[j][l] += mix * (mean[j][l] - v_[j][l]);
   }
   // Closed lanes share their layer's velocity.
-  if (kClosedSmoothMs > 0) {
+  if (kClosedSmoothMs > 0 && !plain) {
     const float mix = relaxShare(h, kClosedSmoothMs);
     for (int j = 0; j < L; ++j) {
       const float m = sumLanes(moving ? loadRow(v_[j]) : V16{}) * kMovingInv;
@@ -437,7 +448,9 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   // The membranous area after the step.
   float aNew;
   {
-    const V16 r = loadRow(restW_), w0 = r + 2.0f * loadRow(x_[0]), w1 = r + 2.0f * loadRow(x_[1]);
+    const V16 r = loadRow(restW_);
+    V16 w0 = r + 2.0f * loadRow(x_[0]), w1 = r + 2.0f * loadRow(x_[1]);
+    if (ownRest) w0 += moving ? V16{} + in.restLow : V16{}, w1 += moving ? V16{} + in.restTop : V16{};
     aNew = membranousArea(kSeg * (w1 < w0 ? w1 : w0), membranous);
   }
   // Debug: STRING_TRACE=file writes, once per output sample (every 4th step),

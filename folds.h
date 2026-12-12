@@ -32,6 +32,20 @@ class VocalFolds {
     float shield = -1, shieldHz = 0;
     // (pajupilli, singing: CHANGES.md 2026-11-29) the collision's thickening for this voice; bulge < 0: the knobs'.
     float bulge = -1, bulgeHz = 600, bulgeZeta = 0.2f;
+    // (pajupilli, singing: CHANGES.md 2026-11-29) the closure plain: no extra damping while touching, no shared
+    // velocity of the closed lanes, no rounding of the heard area, no smoothing of the forces along the cord.
+    bool plain = false;
+    // (pajupilli, singing: CHANGES.md 2026-12-08) the share of the air's pressure on the folds' surfaces that drives
+    // them, for this voice (the string folds); < 0: STRING_KAPPA, as built.
+    float drive = -1;
+    // (pajupilli, singing: CHANGES.md 2026-12-08, the registers) the folds' shape and thickness as the laryngeal
+    // muscles set them (the string folds). restLow, restTop: added to the rest width of the slit at the lower and the
+    // upper layer (cm; > 0: drawn back, the thin fold's lips off the midline). depth: x the medial surface's depth
+    // the air acts on. shear: x the coupling of the two layers (< 1: a thick, slack fold whose upper edge follows the
+    // lower late, the mucosal wave: the slit is shut from the lower lips' meeting to the upper lips' parting; > 1: a
+    // thin stretched fold moving as one edge). collision: x the contact's stiffness (< 1: thick lips meeting softly
+    // and deep, a long contact; > 1: a thin edge's short one). 0, 0, 1, 1, 1: as built.
+    float restLow = 0, restTop = 0, depth = 1, shear = 1, collision = 1;
   };
 
   void reset();

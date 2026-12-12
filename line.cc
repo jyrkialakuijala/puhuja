@@ -404,6 +404,15 @@ void VocalTractLine::setFemale(bool female) {
   }
 }
 
+void VocalTractLine::setPiriform(float hz, float volume, float neck, float q, float at) {  // (line.h)
+  oral_.clearSinuses();
+  oralSinus_ = hz > 0 && volume > 0 && neck > 0;
+  if (!oralSinus_) return;
+  const float w0 = 2.0f * 3.14159265f * hz;
+  const float len = TransmissionLine::kC * TransmissionLine::kC * neck / (volume * w0 * w0);  // w0^2 = c^2 A / (V L)
+  oral_.addSinus(std::max(1, std::min(oral_.sections() - 2, static_cast<int>(at / oral_.dx()))), volume, neck, len, q);
+}
+
 void VocalTractLine::setOralHfMix(float consBw, float openness) {  // (round AB VQ3: LINE_HF_BW_CONS)
   oral_.setHfLoss(consBw + (oralHfBw_ - consBw) * openness, kHfCorner);
 }
@@ -1166,10 +1175,17 @@ float VocalTractLine::substep(float u0) {
   }
   if (wallLpHz_ > 0) wall = wallLp_.process(wall);
   uAcc_ += aa2_.process(aa1_.process(oral_.lipFlow() + (nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow()) + wall));
+  if (chestApart_) chestAcc_ += chestLp2_.process(chestLp1_.process(sub_.wallFlow()));
   if (++subCount_ == TransmissionLine::kSubsteps) {
     const float mean = uAcc_ / TransmissionLine::kSubsteps;
     out_ = (mean - prevMean_) * fs_;
     prevMean_ = mean;
+    if (chestApart_) {
+      const float c = chestAcc_ / TransmissionLine::kSubsteps;
+      chestOut_ = (c - chestPrev_) * fs_;
+      chestPrev_ = c;
+      chestAcc_ = 0;
+    }
     uAcc_ = 0;
     subCount_ = 0;
   }
@@ -1258,6 +1274,14 @@ void VocalTractLine::nasalSinuses(float vx1, float vx2, float qx, bool init) {
 // m = rho c^2 / (w^2 V): the neck's length drops out. The resistance from its Q. LINE_NTREE_JIT: each node's frequency
 // moved by up to this many octaves (rng.h, a fixed seed per side: the same nose every run, the two sides unlike), the
 // regular grid made uneven. Split (LINE_NASAL_SPLIT): a tree on each passage, at the same place; else one.
+void VocalTractLine::setChestApart(bool on, float lpHz) {
+  chestApart_ = on;
+  const float fsSub = TransmissionLine::kSubsteps * fs_;
+  chestLp1_.set(std::max(50.0f, lpHz), fsSub, 0.7071f);
+  chestLp2_ = chestLp1_;
+  chestAcc_ = chestPrev_ = chestOut_ = 0;
+}
+
 void VocalTractLine::ntreeInit() {
   // The owner's pick by ear (2026-12-06, "let's go for new2"): per side 4 levels, 8 small cells (the ethmoid labyrinth
   // and the frontal recess, draining into the middle meatus at 7 cm): the root 2 cm^3, x0.6 a level (the cells about

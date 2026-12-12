@@ -3,6 +3,7 @@
 
 #include "filters.h"
 
+#include <mutex>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
