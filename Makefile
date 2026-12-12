@@ -37,15 +37,12 @@ test: puhuja
 	python3 -I tools/test_english.py
 	@$(MAKE) -s chunktest
 
-# Chunk invariance: Kennedy's last two paragraphs read as whole lines and fed 7 bytes at a time must be the same
-# samples, both voices, with no render-time state in the plan (PLAN_INVARIANT 1, the breath planner's air scale fixed
-# at the 0.5 it learned). It caught the learned scale (pauses 45-255 ms apart) and the reader holding a sentence's last
-# word back from the breath planner (review cpp.md B2, 2026-11-11). PUHUJA_PARAMS=/dev/null: no puhuja.params.
-CHUNKTEST = env PUHUJA_PARAMS=/dev/null PLAN_INVARIANT=1 SYNTH_DRAIN_SCALE=0.5 ./puhuja -en -r
+# Chunk invariance (tools/chunktest.sh): Kennedy's last two paragraphs and tests/finnish.txt read whole and fed in
+# pieces of 1, 3, 7, 64 bytes and random sizes (-chunk-seed) must be the same samples, both voices, with no render-time
+# state in the plan. It caught the learned air scale and the reader holding a sentence's last word back (2026-11-11);
+# Finnish is a known failure (the script's header), reported but not fatal.
 chunktest: puhuja
-	@a=$$(sed -n 13,15p kennedy.txt | $(CHUNKTEST) | md5sum) && b=$$(sed -n 13,15p kennedy.txt | $(CHUNKTEST) -chunk 7 | md5sum) && \
-	 c=$$(sed -n 13,15p kennedy.txt | $(CHUNKTEST) -female | md5sum) && d=$$(sed -n 13,15p kennedy.txt | $(CHUNKTEST) -female -chunk 7 | md5sum) && \
-	 if [ "$$a" = "$$b" ] && [ "$$c" = "$$d" ]; then echo "chunk invariance: ok"; else echo "chunk invariance: FAILED (male $$a / $$b, female $$c / $$d)"; exit 1; fi
+	@tools/chunktest.sh
 
 # How close the string folds' glottal airflow is to the LF model in relaxed speech (a report).
 lftest: puhuja
@@ -67,6 +64,11 @@ chirptest: puhuja
 	tools/venv/bin/python -I tools/chirps.py --check
 chirpbase: puhuja
 	tools/venv/bin/python -I tools/chirps.py --update
+
+# Low thumps in silent closures at the places in tests/pops.tsv (tools/closure_pops.py): fails when a place's step is
+# over its allowed maximum.
+poptest: puhuja
+	tools/venv/bin/python -I tools/closure_pops.py --check
 
 # Are the samples those of a reference binary (default: the newest ref/opt/blend/puhuja-deployedNN)? For changes meant
 # to keep the sound (refactoring): "same" = no gate needed; "different" = a new sound, gate it (TUNING.md section 4).
@@ -91,3 +93,10 @@ asan: puhuja-asan
 	  ( $(ASAN) $$v < tests/finnish.txt > /dev/null && echo "asan fi [$$v]: ok" || { echo "asan fi [$$v]: FAILED"; exit 1; } ) & pids="$$pids $$!"; done; \
 	( tr -cs "A-Za-z'" '\n' < kennedy.txt | PUHUJA_PARAMS=/dev/null ./puhuja-asan -g2p > /dev/null && echo "asan -g2p: ok" || { echo "asan -g2p: FAILED"; exit 1; } ) & pids="$$pids $$!"; \
 	bad=0; for p in $$pids; do wait $$p || bad=1; done; exit $$bad
+
+# Every check in one table (tools/check.sh; ideas 277, 283), keeping going after a failure; logs in ref/check/.
+# quick: under a minute, for every edit. check: minutes, before a deploy or a push of sound changes.
+quick: puhuja
+	@tools/check.sh test bitcheck
+check: puhuja
+	@tools/check.sh test bitcheck snaptest chirptest poptest asan

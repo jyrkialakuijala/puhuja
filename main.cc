@@ -32,6 +32,7 @@
 
 #include <unistd.h>
 
+#include "rng.h"
 #include "prosody.h"
 
 #include "english.h"
@@ -154,6 +155,7 @@ void usage(FILE* f) {
       "  -g2p          print English pronunciations of the words on stdin (after -lang: that language's)\n"
       "  -g2p-raw      the candidate before the stored corrections (letter rules, prefixes)\n"
       "  -chunk N      feed the text N bytes at a time (for testing streaming)\n"
+      "  -chunk-seed S feed the text in pieces of 1-16 bytes drawn from seed S (testing streaming)\n"
       "  PUHUJA_SEED=n the noise and fold jitter start from seed n (not 0), and start over at each\n"
       "                stdin line from n and the line's text (PUHUJA_SEED_LINES=0: only at the start)\n"
       "  PUHUJA_NOSE=n  the nose's uneven cells drawn on seed n: a speaker's own nose (unset: 2; 0: the old fixed one)\n"
@@ -224,6 +226,7 @@ int main(int argc, char** argv) {
   // little slower than the voice-over reference it is fitted to.
   float rate = 0.95f;
   size_t chunk = 0;  // -chunk N: feed the text N bytes at a time (testing streaming)
+  uint64_t chunkSeed = 0;  // -chunk-seed S: pieces of 1-16 bytes drawn from the project's Rng (0: off)
   puhuja::FormantMotion motion = puhuja::FormantMotion::Planned;  // (Jyrki 2026-11-03)
   puhuja::Tract tract = puhuja::Tract::Line;
   for (int i = 1; i < argc; ++i) {
@@ -237,7 +240,7 @@ int main(int argc, char** argv) {
         strcmp(argv[i], "-l") && strcmp(argv[i], "-a") && strcmp(argv[i], "-words") && strcmp(argv[i], "-leak") && strcmp(argv[i], "-m") && strcmp(argv[i], "-t") &&
         strcmp(argv[i], "-room") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
         strcmp(argv[i], "-g2p") && strcmp(argv[i], "-g2p-raw") && strcmp(argv[i], "-female") && strcmp(argv[i], "-duet") &&
-        strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
+        strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-chunk-seed") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
       fprintf(stderr, "puhuja: unknown option %s\n\n", argv[i]);
       usage(stderr);
       return 2;
@@ -300,6 +303,8 @@ int main(int argc, char** argv) {
         printf("%s", lr.ipaOf(line).c_str());
       }
       return 0;
+    } else if (!strcmp(argv[i], "-chunk-seed") && i + 1 < argc) {
+      chunkSeed = strtoull(argv[++i], nullptr, 10);  // testing: random piece sizes
     } else if (!strcmp(argv[i], "-chunk") && i + 1 < argc) {
       chunk = static_cast<size_t>(atoi(argv[++i]));  // testing: feed the text in pieces
     } else if (!strcmp(argv[i], "-g2p") || !strcmp(argv[i], "-g2p-raw")) {
@@ -470,7 +475,16 @@ int main(int argc, char** argv) {
       if (!english && !langReader)  // the readers use line ends (headings, paragraphs)
         for (char* p = line; *p; ++p)
           if (*p == '\n') *p = ' ';
-      if (chunk > 0) {
+      if (chunkSeed > 0) {  // random piece sizes: streaming must not depend on where the text is cut
+        static puhuja::Rng pieces(chunkSeed);
+        for (size_t k = 0, n = strlen(line); k < n;) {
+          const size_t len = std::min<size_t>(1 + pieces.next() % 16, n - k);
+          const std::string piece(line + k, len);
+          feed(piece.c_str());
+          drain();
+          k += len;
+        }
+      } else if (chunk > 0) {
         for (size_t k = 0, n = strlen(line); k < n; k += chunk) {
           const std::string piece(line + k, std::min(chunk, n - k));
           feed(piece.c_str());
