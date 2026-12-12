@@ -42,7 +42,8 @@ inline std::string liveParamFile() {
 
 // The voice of this process for per-voice knob values ("NAME@f" / "NAME@m" in a params file or in tuned_defaults.h):
 // female when the command line has -female (VOWDICT agent36, 2026-11-17). Knobs are read once, many at static
-// initialisation before main(), so the command line is the one place the voice is known that early.
+// initialisation before main(), so the command line is the one place the voice is known that early. A knob with a
+// value per voice is read as a VoiceKnob (below), which holds both: the voice of each Synth chooses.
 inline bool paramVoiceFemale() {
   static const bool female = [] {
     bool f = false;
@@ -66,19 +67,20 @@ inline bool paramVoiceFemale() {
   return female;
 }
 
-inline const std::map<std::string, float>& paramFile() {
-  static const std::map<std::string, float> m = [] {
-    std::map<std::string, float> out;
+// The params files' lines: "NAME value" in plain; "NAME@f value" / "NAME@m value" (VOWDICT agent36, lab) for one
+// voice only, which win over a plain line for that voice.
+struct ParamFiles {
+  std::map<std::string, float> plain, voice[2];  // voice[0] male, voice[1] female
+};
+inline const ParamFiles& paramFiles() {
+  static const ParamFiles m = [] {
+    ParamFiles out;
     std::string files[2];
     int n = 0;
     for (const char* env : {"GRID_PARAMS", "PUHUJA_PARAMS"}) {
       if (const char* f = std::getenv(env)) files[n++] = f;
     }
     if (n == 0) files[n++] = liveParamFile();
-    // (VOWDICT agent36, lab) "NAME@f value" / "NAME@m value": only for the female / male voice (the process's
-    // command line has -female or not); these win over a plain "NAME value" line.
-    std::map<std::string, float> sexed;
-    const bool female = paramVoiceFemale();
     for (int i = 0; i < n; ++i) {
       if (files[i].empty()) continue;
       if (FILE* fp = std::fopen(files[i].c_str(), "r")) {
@@ -89,29 +91,40 @@ inline const std::map<std::string, float>& paramFile() {
           if (std::sscanf(line, "%63s %lf", name, &v) == 2) {
             std::string s(name);
             const size_t at = s.size() > 2 ? s.size() - 2 : 0;
-            if (at > 0 && s[at] == '@' && (s[at + 1] == 'f' || s[at + 1] == 'm')) {
-              if ((s[at + 1] == 'f') == female) sexed[s.substr(0, at)] = static_cast<float>(v);
-            } else {
-              out[s] = static_cast<float>(v);
-            }
+            if (at > 0 && s[at] == '@' && (s[at + 1] == 'f' || s[at + 1] == 'm'))
+              out.voice[s[at + 1] == 'f'][s.substr(0, at)] = static_cast<float>(v);
+            else
+              out.plain[s] = static_cast<float>(v);
           }
         }
         std::fclose(fp);
       }
     }
-    for (const auto& kv : sexed) out[kv.first] = kv.second;
     return out;
   }();
   return m;
 }
 
-// The default in effect: tuned_defaults.h's "NAME@f" / "NAME@m" for this voice, else its "NAME", else the code's.
-inline float tunedDefault(const char* name, float def) {
+// The params files' lines for the process's voice (plain, its own "@" lines winning): for knobs found by name
+// (grid.cc's per-mass table, english.cc's DUR_CS_P_ family).
+inline const std::map<std::string, float>& paramFile() {
+  static const std::map<std::string, float> m = [] {
+    const ParamFiles& pf = paramFiles();
+    std::map<std::string, float> out = pf.plain;
+    for (const auto& kv : pf.voice[paramVoiceFemale()]) out[kv.first] = kv.second;
+    return out;
+  }();
+  return m;
+}
+
+// The default in effect for a voice: tuned_defaults.h's "NAME@f" / "NAME@m", else its "NAME", else the code's.
+inline float tunedDefault(const char* name, float def, bool female) {
   const auto& td = tunedDefaults();
-  auto t = td.find(std::string(name) + (paramVoiceFemale() ? "@f" : "@m"));
+  auto t = td.find(std::string(name) + (female ? "@f" : "@m"));
   if (t == td.end()) t = td.find(name);
   return t != td.end() ? t->second : def;
 }
+inline float tunedDefault(const char* name, float def) { return tunedDefault(name, def, paramVoiceFemale()); }
 
 // PUHUJA_PARAM_LOG=file: append "NAME default" for each knob the first time it is read (tools/knob_search.py
 // finds the knobs a text touches this way; the audio does not change).
@@ -122,16 +135,33 @@ inline void paramLog(const char* name, float def) {
   if (seen.insert(name).second) std::fprintf(f, "%s %.9g\n", name, def), std::fflush(f);
 }
 
-inline float param(const char* name, float def) {
-  {
-    paramLog(name, tunedDefault(name, def));  // the default in effect (tuned_defaults.h first)
-  }
-  const auto& pf = paramFile();
-  const auto it = pf.find(name);
-  if (it != pf.end()) return it->second;
-  const char* v = std::getenv(name);
-  if (v) return std::strtof(v, nullptr);
-  return tunedDefault(name, def);
+// A knob's value for one voice: the params file's line for that voice, its plain line, NAME=value in the
+// environment, tuned_defaults.h (for that voice, then plain), the code's default.
+inline float param(const char* name, float def, bool female) {
+  paramLog(name, tunedDefault(name, def, female));  // the default in effect (tuned_defaults.h first)
+  const ParamFiles& pf = paramFiles();
+  auto it = pf.voice[female].find(name);
+  if (it != pf.voice[female].end()) return it->second;
+  it = pf.plain.find(name);
+  if (it != pf.plain.end()) return it->second;
+  if (const char* v = std::getenv(name)) return std::strtof(v, nullptr);
+  return tunedDefault(name, def, female);
 }
+
+// A knob for the process's voice (paramVoiceFemale: -female on the command line). Most knobs have one value for
+// both voices; one that has a value per voice (an "@f" / "@m" entry) is read as a VoiceKnob instead, so that two voices
+// in one process (a duet: Synth objects of either voice side by side) each get their own.
+inline float param(const char* name, float def) { return param(name, def, paramVoiceFemale()); }
+
+// A knob with a value per voice, both read once: static const VoiceKnob kX("NAME", def); ... kX(female_).
+struct VoiceKnob {
+  float m = 0, f = 0;
+  VoiceKnob(const char* name, float def) {  // (the process's voice read first: PUHUJA_PARAM_LOG logs its default)
+    const bool pf = paramVoiceFemale();
+    (pf ? f : m) = param(name, def, pf);
+    (pf ? m : f) = param(name, def, !pf);
+  }
+  float operator()(bool female) const { return female ? f : m; }
+};
 
 #endif  // PUHUJA_PARAMS_H_

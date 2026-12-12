@@ -27,6 +27,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <unistd.h>
@@ -130,6 +131,9 @@ void usage(FILE* f) {
       "  -o file       output WAV file (default out.wav)\n"
       "  -r            raw float32 samples to stdout instead of a WAV file\n"
       "  -female       female voice\n"
+      "  -duet TEXT    the other voice (female; with -female the male) says TEXT at the same time, in\n"
+      "                the same language: two voices in one process, each on its own thread, mixed\n"
+      "                (-l, -a, -words: the first voice's)\n"
       "  -f0 Hz        base pitch (default 105 Hz male, 166 Hz female)\n"
       "  -prosody FILE a reference reading's profile (JSON, tools/prosody_extract.py or\n"
       "                prosody_from_ref.py --json) guides rhythm, pitch and level: Kokoro mode\n"
@@ -205,6 +209,7 @@ int main(int argc, char** argv) {
   std::string prosodyPath;
   int prosodyLayers = puhuja::ProsodyGuide::kAll;
   bool female = false;  // -female: female voice preset
+  const char* duetText = nullptr;  // -duet TEXT: the other voice says TEXT at the same time
   const char* labelPath = nullptr;  // -l file: phoneme timings (start end symbol)
   const char* artPath = nullptr;    // -a file: the articulation (Synth::articulation), every 5 ms
   const char* wordsPath = nullptr;  // -words file: word timings (start end number)
@@ -231,7 +236,7 @@ int main(int argc, char** argv) {
         strcmp(argv[i], "-o") && strcmp(argv[i], "-r") && strcmp(argv[i], "-w") &&
         strcmp(argv[i], "-l") && strcmp(argv[i], "-a") && strcmp(argv[i], "-words") && strcmp(argv[i], "-leak") && strcmp(argv[i], "-m") && strcmp(argv[i], "-t") &&
         strcmp(argv[i], "-room") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
-        strcmp(argv[i], "-g2p") && strcmp(argv[i], "-g2p-raw") && strcmp(argv[i], "-female") &&
+        strcmp(argv[i], "-g2p") && strcmp(argv[i], "-g2p-raw") && strcmp(argv[i], "-female") && strcmp(argv[i], "-duet") &&
         strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
       fprintf(stderr, "puhuja: unknown option %s\n\n", argv[i]);
       usage(stderr);
@@ -310,6 +315,8 @@ int main(int argc, char** argv) {
       return 0;
     } else if (!strcmp(argv[i], "-female")) {
       female = true;
+    } else if (!strcmp(argv[i], "-duet") && i + 1 < argc) {
+      duetText = argv[++i];
     } else if (!strcmp(argv[i], "-f0") && i + 1 < argc) {
       f0 = atof(argv[++i]);
     } else if (!strcmp(argv[i], "-prosody") && i + 1 < argc) {
@@ -356,20 +363,26 @@ int main(int argc, char** argv) {
     }
     synth.setProsodyGuide(prosodyGuide.get());
   }
-  synth.setCarrier(carrier);
-  synth.setFormantMotion(motion);
-  synth.setTract(tract);
+  // PUHUJA_SEED / PUHUJA_SEED_LINES / PUHUJA_NOSE: see below.
+  const char* seedEnv = std::getenv("PUHUJA_SEED");
+  const uint64_t seed = seedEnv ? std::strtoull(seedEnv, nullptr, 0) : 0;
+  const char* noseEnv = std::getenv("PUHUJA_NOSE");
+  // The settings every voice of this run shares (the -duet voice too).
+  auto configure = [&](puhuja::Synth& s) {
+    s.setCarrier(carrier);
+    s.setFormantMotion(motion);
+    s.setTract(tract);
+    if (seed) s.seedNoise(seed);
+    if (noseEnv) s.seedNose(std::strtoull(noseEnv, nullptr, 0));
+  };
+  configure(synth);
   // PUHUJA_SEED=n (n != 0): the render's noise and fold jitter start from n, and (PUHUJA_SEED_LINES, default 1)
   // start over at each line of stdin from n and the line's text: the same word draws the same random numbers
   // wherever it stands in a word list (Synth::markInputLine). Unset: the built-in states, as before.
-  const char* seedEnv = std::getenv("PUHUJA_SEED");
-  const uint64_t seed = seedEnv ? std::strtoull(seedEnv, nullptr, 0) : 0;
   const char* seedLinesEnv = std::getenv("PUHUJA_SEED_LINES");
   const bool seedLines = seed && (!seedLinesEnv || std::atoi(seedLinesEnv) != 0);
-  if (seed) synth.seedNoise(seed);
   // PUHUJA_NOSE=n: the nose's uneven cells drawn on n, a speaker's own nose (Synth::seedNose; 0: the fixed nose
   // before 2026-12-10). Unset: the default nose, 2.
-  if (const char* noseEnv = std::getenv("PUHUJA_NOSE")) synth.seedNose(std::strtoull(noseEnv, nullptr, 0));
   if (artPath) synth.recordArticulation(5.0f);
   synth.setLeak(leak);
   FILE* out = raw ? stdout : fopen(outPath, "wb");
@@ -382,15 +395,47 @@ int main(int argc, char** argv) {
   uint64_t total = 0;
   std::unique_ptr<Room> room;
   if (useRoom) room = std::make_unique<Room>(48000.0f);
+  auto emit = [&](float* b, size_t n) {
+    for (size_t k = 0; k < n; ++k) b[k] = denan(b[k]);
+    if (room)
+      for (size_t k = 0; k < n; ++k) b[k] = denan(room->process(b[k]));
+    fwrite(b, sizeof(float), n, out);
+    total += n;
+  };
+  // -duet: the other voice, its own Synth and reader on its own thread, while this one speaks; both are kept and
+  // mixed at the end.
+  std::vector<float> firstOut, duetOut;
+  std::thread duetThread;
+  if (duetText) {
+    duetThread = std::thread([&] {
+      puhuja::Synth s2(48000);
+      s2.setVoice(female ? puhuja::VoicePreset::Male : puhuja::VoicePreset::Female);
+      configure(s2);
+      s2.setLeak(leak);
+      puhuja::EnglishReader r2(s2);
+      r2.setRate(rate);
+      if (!english) {
+        s2.setSpellingRules(true);
+        s2.setFricationGain(1);
+      }
+      std::unique_ptr<puhuja::LangReader> l2;
+      if (lang && !english) l2.reset(new puhuja::LangReader(s2, *lang));
+      s2.pushText(" ");
+      if (english) r2.push(duetText), r2.flush();
+      else if (l2) l2->push(duetText), l2->flush();
+      else s2.pushText(duetText);
+      s2.pushText(" ");
+      s2.finish();
+      float b[1024];
+      for (size_t n; (n = s2.pull(b, 1024)) > 0;) duetOut.insert(duetOut.end(), b, b + n);
+    });
+  }
   float buf[1024];
   auto drain = [&] {
     size_t n;
     while ((n = synth.pull(buf, 1024)) > 0) {
-      for (size_t k = 0; k < n; ++k) buf[k] = denan(buf[k]);
-      if (room)
-        for (size_t k = 0; k < n; ++k) buf[k] = denan(room->process(buf[k]));
-      fwrite(buf, sizeof(float), n, out);
-      total += n;
+      if (duetText) firstOut.insert(firstOut.end(), buf, buf + n);
+      else emit(buf, n);
     }
     fflush(out);
   };
@@ -442,6 +487,13 @@ int main(int argc, char** argv) {
   synth.pushText(" ");  // let the last vowel fade out
   synth.finish();
   drain();
+  if (duetText) {  // the two voices summed, as two speakers in one place
+    duetThread.join();
+    firstOut.resize(std::max(firstOut.size(), duetOut.size()), 0.0f);
+    for (size_t k = 0; k < duetOut.size(); ++k) firstOut[k] += duetOut[k];
+    for (size_t k = 0; k < firstOut.size(); k += 1024) emit(firstOut.data() + k, std::min<size_t>(1024, firstOut.size() - k));
+    fflush(out);
+  }
   if (room) {  // let the room's tail ring out
     for (int k = 0; k < 48000 / 3; ++k) {
       const float y = denan(room->process(0.0f));

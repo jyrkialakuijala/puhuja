@@ -32,6 +32,7 @@ class VocalFolds {
     float shield = -1, shieldHz = 0;
     // (pajupilli, singing: CHANGES.md 2026-11-29) the collision's thickening for this voice; bulge < 0: the knobs'.
     float bulge = -1, bulgeHz = 600, bulgeZeta = 0.2f;
+    bool female = false;  // the voice, for the knobs with a value per voice (VoiceKnob: STRING_BULGE_HZ)
   };
 
   void reset();

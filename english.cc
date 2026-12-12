@@ -728,7 +728,8 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
         // with d (Mate 280 / Made 420 ms), puhuja's 0.80-0.91 (435 / 510): the clipping above acts on the vowel's
         // variable part only, and not at all across an ɹ l n.
         {
-          static const float kPreFinalTVowel = param("EN_PRE_FINAL_T_VOWEL", 1.011598f);
+          static const VoiceKnob kPreFinalTVowelV("EN_PRE_FINAL_T_VOWEL", 1.011598f);  // (per voice: a duet's voices each their own)
+          const float kPreFinalTVowel = kPreFinalTVowelV(synth_.female());
           if (kPreFinalTVowel != 1.0f) {
             size_t j = i + 1;
             if (j < tok.size() && (baseName(tok[j]) == "R" || baseName(tok[j]) == "L" || baseName(tok[j]) == "N")) ++j;
@@ -1381,9 +1382,11 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
       // syllables 1.4x. EN_UNACC_WORD_LEN / EN_ACC_WORD_LEN scale every phone of an unaccented / accented word that is
       // not phrase-final, EN_UNACC_CONS_LEN only an unaccented word's consonants, EN_LONG_WORD_LEN words of 3+ vowels.
       {
-        static const float kUnaccW = param("EN_UNACC_WORD_LEN", 1.000902f), kAccW = param("EN_ACC_WORD_LEN", 1.0003866f),
-                           kUnaccC = param("EN_UNACC_CONS_LEN", 1.0015464f), kLongW = param("EN_LONG_WORD_LEN", 1.0011598f),
-                           kVowelW = param("EN_VOWEL_LEN", 1.0f);  // every vowel (vowels were 57 % of the phone time, reference readings 46 %)
+        static const VoiceKnob kUnaccWV("EN_UNACC_WORD_LEN", 1.000902f), kAccWV("EN_ACC_WORD_LEN", 1.0003866f),
+                               kUnaccCV("EN_UNACC_CONS_LEN", 1.0015464f), kLongWV("EN_LONG_WORD_LEN", 1.0011598f);  // (per voice)
+        const bool fem = synth_.female();
+        const float kUnaccW = kUnaccWV(fem), kAccW = kAccWV(fem), kUnaccC = kUnaccCV(fem), kLongW = kLongWV(fem);
+        static const float kVowelW = param("EN_VOWEL_LEN", 1.0f);  // every vowel (vowels were 57 % of the phone time, reference readings 46 %)
         if (kUnaccW != 1.0f || kAccW != 1.0f || kUnaccC != 1.0f || kLongW != 1.0f || kVowelW != 1.0f) {
           if (vowel) out[w][i] *= kVowelW;
           const bool finalWord = static_cast<int>(w) == lastWordWithVowel;
@@ -1425,11 +1428,11 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
                            kDVdS = param("DUR_CS_VDSTOP", 1.489f), kDVlF = param("DUR_CS_VLFRIC", 1.147739f),
                            kDVdF = param("DUR_CS_VDFRIC", 1.389f), kDLiq = param("DUR_CS_LIQ", 1.321f),
                            kDGl = param("DUR_CS_GLIDE", 1.61633199f), kDFem = param("DUR_CS_F", 1.0f), kDMale = param("DUR_CS_M", 0.9989691f),
-                           kDFuncV = param("DUR_CS_FUNC_V", 1.0f), kDFrom = param("DUR_CS_FROM_W", 0.0f),
-                           kDH = param("DUR_CS_H", 1.0016753f);
+                           kDFuncV = param("DUR_CS_FUNC_V", 1.0f), kDFrom = param("DUR_CS_FROM_W", 0.0f);
+        static const VoiceKnob kDHV("DUR_CS_H", 1.0016753f), kDFuncV2("DUR_CS_FUNC", 1.0015464f);  // (per voice: a duet's voices each their own)
         static const bool kDOn = kDV1 != 1.0f || kDV0 != 1.0f || kDNas != 1.0f || kDVlS != 1.0f || kDVdS != 1.0f ||
                                  kDVlF != 1.0f || kDVdF != 1.0f || kDLiq != 1.0f || kDGl != 1.0f || kDFuncV != 1.0f ||
-                                 kDH >= 0 || param("DUR_CS_FUNC", 1.0015464f) != 1.0f || param("DUR_CS_LONGW", 1.0f) != 1.0f ||
+                                 kDHV.m >= 0 || kDHV.f >= 0 || kDFuncV2.m != 1.0f || kDFuncV2.f != 1.0f || param("DUR_CS_LONGW", 1.0f) != 1.0f ||
                                  param("DUR_CS_W2", 1.0f) != 1.0f || param("DUR_CS_VDSTOP_FINAL", 1.217f) >= 0 || [] {
                                    for (const auto& kv : paramFile())
                                      if (kv.first.compare(0, 9, "DUR_CS_P_") == 0 && kv.second != 1.0f) return true;
@@ -1453,7 +1456,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
               m = kDVdSFin >= 0 && i + 1 == tok.size() ? kDVdSFin : kDVdS;
               dcls = 5;
             }
-            else if (b == "HH") { m = kDH >= 0 ? kDH : kDVlF; dcls = 8; }
+            else if (b == "HH") { const float dh = kDHV(synth_.female()); m = dh >= 0 ? dh : kDVlF; dcls = 8; }
             else if (b == "F" || b == "TH" || b == "S" || b == "SH") { m = kDVlF; dcls = 6; }
             else if (b == "V" || b == "DH" || b == "Z" || b == "ZH") { m = kDVdF; dcls = 7; }
             else if (b == "L" || b == "R") { m = kDLiq; dcls = 9; }
@@ -1476,7 +1479,8 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
           // whole words: an unaccented word's every phone x DUR_CS_FUNC, a word of 3+ vowels x DUR_CS_LONGW, of 2 x
           // DUR_CS_W2 (the phrase-final word excluded: its own rules).
           {
-            static const float kDFunc = param("DUR_CS_FUNC", 1.0015464f), kDLongW = param("DUR_CS_LONGW", 1.0f),
+            const float kDFunc = kDFuncV2(synth_.female());
+            static const float kDLongW = param("DUR_CS_LONGW", 1.0f),
                                kDW2 = param("DUR_CS_W2", 1.0f);
             const bool finalWord = static_cast<int>(w) == lastWordWithVowel;
             if (!phrase_[w].accent && !finalWord) m *= kDFunc;
@@ -2998,15 +3002,21 @@ void EnglishReader::sayPhrase(char end) {
   //    many st inside itself (a peak and a fall, H* L; it then has no L+H* dip); MEL_HL_NUC_* the same on the nucleus.
   {
     const bool fem = synth_.female();
-    auto kv = [&](const char* m, const char* f) { return param(fem ? f : m, fem ? 1e30f : 1e30f); };
-    static const float kRange = [&] { float v = kv("MEL_RANGE_M", "MEL_RANGE_F"); return v > 1e29f ? 1.0f : v; }();
-    static const float kStart = [&] { float v = kv("MEL_START_M", "MEL_START_F"); return v > 1e29f ? 0.0f : v; }();
-    static const float kAcc = [&] { float v = kv("MEL_ACC_M", "MEL_ACC_F"); return v > 1e29f ? (fem ? 0.0f : 1.5f) : v; /* male 1.5: deployed */ }();
-    static const float kLead = [&] { float v = kv("MEL_LEAD_M", "MEL_LEAD_F"); return v > 1e29f ? (fem ? 0.0f : -2.0f) : v; /* male -2: deployed */ }();
-    static const float kTrail = [&] { float v = kv("MEL_TRAIL_M", "MEL_TRAIL_F"); return v > 1e29f ? 0.0f : v; }();
-    static const float kDecl = [&] { float v = kv("MEL_DECL_M", "MEL_DECL_F"); return v > 1e29f ? 0.0f : v; }();
-    static const float kHl = [&] { float v = kv("MEL_HL_M", "MEL_HL_F"); return v > 1e29f ? 0.0f : v; }();
-    static const float kHlNuc = [&] { float v = kv("MEL_HL_NUC_M", "MEL_HL_NUC_F"); return v > 1e29f ? 0.0f : v; }();
+    // Both voices' values, read once ([0] male, [1] female; unset: the default given): one static chosen by the
+    // first voice to come here gave every voice of a process its values, a duet's second voice the first's.
+    struct MelKnob {
+      float v[2];
+      MelKnob(const char* m, const char* f, float dm, float df) {
+        const float x = param(m, 1e30f), y = param(f, 1e30f);
+        v[0] = x > 1e29f ? dm : x, v[1] = y > 1e29f ? df : y;
+      }
+    };
+    static const MelKnob kRangeV("MEL_RANGE_M", "MEL_RANGE_F", 1.0f, 1.0f), kStartV("MEL_START_M", "MEL_START_F", 0.0f, 0.0f),
+        kAccV("MEL_ACC_M", "MEL_ACC_F", 1.5f, 0.0f) /* male 1.5: deployed */, kLeadV("MEL_LEAD_M", "MEL_LEAD_F", -2.0f, 0.0f) /* male -2: deployed */,
+        kTrailV("MEL_TRAIL_M", "MEL_TRAIL_F", 0.0f, 0.0f), kDeclV("MEL_DECL_M", "MEL_DECL_F", 0.0f, 0.0f),
+        kHlV("MEL_HL_M", "MEL_HL_F", 0.0f, 0.0f), kHlNucV("MEL_HL_NUC_M", "MEL_HL_NUC_F", 0.0f, 0.0f);
+    const float kRange = kRangeV.v[fem], kStart = kStartV.v[fem], kAcc = kAccV.v[fem], kLead = kLeadV.v[fem],
+                kTrail = kTrailV.v[fem], kDecl = kDeclV.v[fem], kHl = kHlV.v[fem], kHlNuc = kHlNucV.v[fem];
     if (phrase_.size() > 1 && !syl.empty()) {
       if (kRange != 1.0f) {
         float mean = 0;
@@ -3465,7 +3475,9 @@ void EnglishReader::sayPhrase(char end) {
         }
         // The standalone ɪ x EN_IH_LEN, in a one-syllable word x EN_IH_MONO_LEN as well (IH agent 2026-11-11 lab knobs; 1 / 1:
         // as before; "fill" 234 ms, "big" 250 ms on the male voice, near "feel"'s iː 247: a tense-vowel length).
-        static const float kIhLen = param("EN_IH_LEN", 1.0003866f), kIhMonoLen = param("EN_IH_MONO_LEN", 1.0f);
+        static const VoiceKnob kIhLenV("EN_IH_LEN", 1.0003866f);  // (per voice: a duet's voices each their own)
+        const float kIhLen = kIhLenV(synth_.female());
+        static const float kIhMonoLen = param("EN_IH_MONO_LEN", 1.0f);
         if (s.n == 1 && s.ph[0] == Ph::IH && (kIhLen != 1.0f || kIhMonoLen != 1.0f)) {
           int vowels = 0;
           for (size_t q = 0; q < tokens.size(); ++q) vowels += isVowelToken(tokens[q]);
