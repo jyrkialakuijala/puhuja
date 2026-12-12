@@ -483,6 +483,7 @@ void VocalTractLine::init(float fs, float nasalScale) {
   aaNoise_ = 1.0f - std::exp(kM2PiL * kNoiseLp /* 2026-11-04: the search had 2265 (s heard as f); 6000: initial s 3 -> 8 of 10 (word test), 4000 matched the readers' s level; Jyrki: 5000 */ * dt_);  // the readers' s peaks at 8-12 kHz (goog "house"); at 5.5 kHz the line's s had its energy at 4-6 kHz
   aaNoiseDef_ = aaNoise_;
   out_ = uNasal_ = an_ = 0;
+  anT_ = -1, anStep_ = 0, subSinceShape_ = 0;
 }
 
 void VocalTractLine::setNoiseLp(float hz, bool asDefault) {
@@ -595,21 +596,23 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
   if (!(x >= 0 && depth > 0)) oral_.setSectionLoss(0, 0, 1.0f);
   oral_.setAreas(a);
   velumK_ = std::min(oral_.sections() - 2, static_cast<int>(0.55f * oral_.sections()));
-  // LINE_VELUM_GLIDE (0: off, the port's area steps at every call; 2026-12-09): the port glides to its new area over the
-  // 16 substeps to the next call, as the oral areas do. Stepped every 4th sample against a pressurised mouth (a t or d
-  // released through the nose, a nasal closing into a stop or a fricative), the port's flow was a staircase at 12 kHz:
-  // the 12 kHz tone bursts LINE_LEN_GLIDE leaves (with both: none in the Kennedy text, either voice).
-  static const bool kVelumGlide = param("LINE_VELUM_GLIDE", 0.0f) > 0;
-  const float anNew = std::max(an * kVelumScale, 1e-3f);  // never shut by a switch: the orifice loss closes it
-  if (kVelumGlide && an_ > 0) {
-    anTarget_ = anNew;
-    anStep_ = (anNew - an_) * (1.0f / TransmissionLine::kGlideSteps);
-    anLeft_ = TransmissionLine::kGlideSteps;
+  // The port's area: never shut by a switch, the orifice loss closes it. It glides to the new value over the substeps
+  // until the next call (LINE_VELUM_GLIDE 1; 0: a step at each call, as before 2026-12-11). Stepped every 4th sample,
+  // a closing port (whose loss grows as 1 / an^2) modulated the nasal flow at 12 kHz: in the female "and today" the
+  // velum's last 3 ms put 6x the energy above 8 kHz into the d's first pulse, the closure's largest sample step (0.24),
+  // and where the pulse fell against the closing moved it from 0.08 to 0.30 with any timing change.
+  static const bool kVelumGlide = param("LINE_VELUM_GLIDE", 1.0f) != 0;
+  const float anT = std::max(an * kVelumScale, 1e-3f);
+  if (kVelumGlide && anT_ >= 0 && subSinceShape_ > 0) {
+    anT_ = anT;
+    anStep_ = (anT - an_) / static_cast<float>(subSinceShape_);
   } else {
-    an_ = anNew;
+    an_ = anT_ = anT;
+    anStep_ = 0;
     velarG_ = dt_ * an_ * (1.0f / TransmissionLine::kRho) * nasal_.invDx();
     velarInv2A2_ = 1.0f / (2.0f * an_ * an_);
   }
+  subSinceShape_ = 0;
   static int calls = 0;
   static const bool kShapeTrace = std::getenv("PUHUJA_LINE_TRACE") != nullptr;  // (read once: this runs every 4th sample)
   if (kShapeTrace && (calls++ % 50) == 0) {
@@ -632,8 +635,10 @@ float VocalTractLine::substep(float u0) {
   // port at 329 Hz (the cowbell on every nasal before a voiceless sound,
   // Jyrki 2026-11-01). The loss grows as 1/an^2, so a closing port shuts
   // itself; no switch.
-  if (anLeft_ > 0) {  // (LINE_VELUM_GLIDE)
-    an_ = --anLeft_ > 0 ? an_ + anStep_ : anTarget_;
+  ++subSinceShape_;
+  if (anStep_ != 0) {  // (LINE_VELUM_GLIDE)
+    an_ += anStep_;
+    if ((anStep_ > 0) == (an_ >= anT_)) an_ = anT_, anStep_ = 0;
     velarG_ = dt_ * an_ * (1.0f / TransmissionLine::kRho) * nasal_.invDx();
     velarInv2A2_ = 1.0f / (2.0f * an_ * an_);
   }

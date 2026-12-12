@@ -364,6 +364,10 @@ class VocalTractLine {
   float nasKf_ = -1.0f, nasKfT_ = -1.0f, nasKStep_ = 0.0f, nasKw_ = 0.0f;  // NASAL2 agent33: the coupling point (sections; < 0: off)
   int nasK0_ = 0;
   float velarG_ = 0, velarInv2A2_ = 0;  // dt an / (rho dx_nasal) and 1 / (2 an^2), set with an_
+  // LINE_VELUM_GLIDE: the port's area glides to setShape()'s value over the substeps until the next setShape() (the
+  // interval before), instead of stepping at each (every 4th sample)
+  float anT_ = -1, anStep_ = 0;
+  int subSinceShape_ = 0;
   float fricGain_ = 0, aspGain_ = 0, glotArea_ = 0.05f;
   int lastNoiseK_ = -1, moveFromK_ = -1; float moveW_ = 0;
   float reLp_ = 0;  // LINE_NOISE_RE_MS: the jet's Reynolds number, low-passed
@@ -442,7 +446,6 @@ class VocalTractLine {
   uint64_t noseSeed_ = 2;
   void ntreeFlows();
   void ntreePressures();
-  float anTarget_ = 0, anStep_ = 0; int anLeft_ = 0;  // LINE_VELUM_GLIDE: the port on its way to the area of the last call
 };
 
 }  // namespace puhuja
