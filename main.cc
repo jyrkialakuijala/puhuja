@@ -152,6 +152,8 @@ void usage(FILE* f) {
       "                tools/word_opt.py keeps its best state there)\n"
       "  -m motion     motion: planned (default; tract shapes and pitch planned per phrase), damped or spline\n"
       "  -leak x       part of the source that bypasses the formants (default 0.03)\n"
+      "  -dict FILE    English pronunciations of your own: lines word<TAB>[[ARPAbet]] or word<TAB>respelling\n"
+      "                (give it before -g2p); in the text itself [[HH AH0 L OW1]] is a word in ARPAbet\n"
       "  -g2p          print English pronunciations of the words on stdin (after -lang: that language's)\n"
       "  -g2p-raw      the candidate before the stored corrections (letter rules, prefixes)\n"
       "  -chunk N      feed the text N bytes at a time (for testing streaming)\n"
@@ -240,7 +242,7 @@ int main(int argc, char** argv) {
         strcmp(argv[i], "-l") && strcmp(argv[i], "-a") && strcmp(argv[i], "-words") && strcmp(argv[i], "-leak") && strcmp(argv[i], "-m") && strcmp(argv[i], "-t") &&
         strcmp(argv[i], "-room") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
         strcmp(argv[i], "-g2p") && strcmp(argv[i], "-g2p-raw") && strcmp(argv[i], "-female") && strcmp(argv[i], "-duet") &&
-        strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-chunk-seed") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
+        strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-chunk-seed") && strcmp(argv[i], "-dict") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
       fprintf(stderr, "puhuja: unknown option %s\n\n", argv[i]);
       usage(stderr);
       return 2;
@@ -307,6 +309,12 @@ int main(int argc, char** argv) {
       chunkSeed = strtoull(argv[++i], nullptr, 10);  // testing: random piece sizes
     } else if (!strcmp(argv[i], "-chunk") && i + 1 < argc) {
       chunk = static_cast<size_t>(atoi(argv[++i]));  // testing: feed the text in pieces
+    } else if (!strcmp(argv[i], "-dict") && i + 1 < argc) {
+      std::string error;
+      if (!puhuja::loadEnglishDictionary(argv[++i], &error)) {
+        fprintf(stderr, "puhuja: -dict: %s\n", error.c_str());
+        return 1;
+      }
     } else if (!strcmp(argv[i], "-g2p") || !strcmp(argv[i], "-g2p-raw")) {
       const bool raw = !strcmp(argv[i], "-g2p-raw");
       char line[256];

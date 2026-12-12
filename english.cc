@@ -2,6 +2,7 @@
 #include "inflate.h"
 #include "params.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <algorithm>
 #include <cctype>
@@ -382,8 +383,13 @@ std::vector<std::string> englishRules(std::string_view word) {
   return names(candidate(lower(word)));
 }
 
+bool userPronunciation(const std::string& word, std::vector<uint8_t>* out);  // (below: -dict entries and [[...]])
+
 std::vector<std::string> englishPronounce(std::string_view word) {
-  return names(pronounce(lower(word)));
+  const std::string w = lower(word);
+  std::vector<uint8_t> t;
+  if (userPronunciation(w, &t)) return names(t);
+  return names(pronounce(w));
 }
 
 // Hiss of fricatives and bursts: an English voice-over reference
@@ -1682,7 +1688,9 @@ void EnglishReader::addWord(const std::string& raw) {
   // Respellings: "puhuja" is read as "puhuyah" (Jyrki 2026-11-10: "Puhuja will be pronounced better if puhuja tries to
   // pronounce 'puhuyah'"; the letter rules gave P UW1 HH UW2 Y AH0).
   if (w == "puhuja") w = "puhuyah";
-  std::vector<uint8_t> t = pronounce(w);
+  std::vector<uint8_t> t;
+  const bool given = userPronunciation(w, &t);  // [[ARPAbet]] in the text or a -dict entry
+  if (!given) t = pronounce(w);
   // Long phrases are split at a seam (before a conjunction, a relative word
   // or a preposition) once they have kSplitSyllables syllables, and at
   // kForceSplitWords words anyway: a light break with a continuation pitch.
@@ -1756,6 +1764,17 @@ void EnglishReader::addWord(const std::string& raw) {
       // (not at a contrast: the user asked for a small pause there)
       if (!contrast && synth_.plannedAir() < kSeamBreathAir) synth_.breathPoint(false);
     }
+  }
+  if (given) {  // as the user gave it: no homograph, reading or acronym rule
+    lastWord_ = w;
+    bool primary = false;
+    for (uint8_t tok : t) primary = primary || kEnglishTokens[tok - 0x80][strlen(kEnglishTokens[tok - 0x80]) - 1] == '1';
+    const bool inlined = w.compare(0, 2, "[[") == 0;
+    if (!t.empty()) {
+      phrase_.push_back({std::move(t), inlined ? primary : !isFunctionWord(w), w});
+      phrase_.back().source = sourceWord_;
+    }
+    return;
   }
   const std::string prev = phrase_.empty() ? lastWord_ : phrase_.back().text;
   for (const Homograph& h : kHomographs) {
@@ -1942,6 +1961,87 @@ std::vector<uint8_t> arpaTokens(const char* arpa) {
     p = q + 1;
   }
   return t;
+}
+
+// Pronunciations given by the user (ideas 171 / 172): inline phonemes in the text, "[[HH AH0 L OW1]]", and a
+// dictionary file (-dict FILE) of "word<TAB>[[ARPAbet]]" or "word<TAB>respelling" lines ('#' starts a comment). Both
+// bypass the letter rules, the stored edits, the homograph and reading overrides and the spelling of acronyms; a
+// respelling is read by the rules as if it were written instead ("puhuja" -> "puhuyah").
+namespace {
+struct UserEntry {
+  std::vector<uint8_t> tokens;  // ARPAbet given
+  std::string respelling;       // or a spelling to read instead
+};
+std::unordered_map<std::string, UserEntry>& userDictionary() {
+  static std::unordered_map<std::string, UserEntry> d;
+  return d;
+}
+}  // namespace
+
+// ARPAbet names separated by spaces, any case ("hh ah0 l ow1"); an unknown name is reported on stderr and skipped.
+std::vector<uint8_t> inlineTokens(std::string_view arpa) {
+  std::vector<uint8_t> t;
+  for (size_t p = 0; p < arpa.size();) {
+    while (p < arpa.size() && arpa[p] == ' ') ++p;
+    size_t q = arpa.find(' ', p);
+    if (q == std::string_view::npos) q = arpa.size();
+    if (q > p) {
+      std::string name(arpa.substr(p, q - p));
+      for (char& c : name) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+      if (uint8_t tok = arpaToken(name.c_str())) t.push_back(tok);
+      else fprintf(stderr, "puhuja: unknown phoneme %s in [[%.*s]]\n", name.c_str(), static_cast<int>(arpa.size()), arpa.data());
+    }
+    p = q;
+  }
+  return t;
+}
+
+// The user's pronunciation of a word (lower case): "[[...]]" inline, or a -dict entry. False: none given.
+bool userPronunciation(const std::string& word, std::vector<uint8_t>* out) {
+  if (word.size() > 4 && word.compare(0, 2, "[[") == 0 && word.compare(word.size() - 2, 2, "]]") == 0) {
+    *out = inlineTokens(std::string_view(word).substr(2, word.size() - 4));
+    return true;
+  }
+  const auto& d = userDictionary();
+  if (d.empty()) return false;
+  const auto it = d.find(word);
+  if (it == d.end()) return false;
+  *out = it->second.respelling.empty() ? it->second.tokens : pronounce(it->second.respelling);
+  return true;
+}
+
+bool loadEnglishDictionary(const std::string& path, std::string* error) {
+  FILE* f = fopen(path.c_str(), "r");
+  if (!f) {
+    if (error) *error = "cannot open " + path;
+    return false;
+  }
+  char line[1024];
+  int n = 0;
+  while (fgets(line, sizeof line, f)) {
+    ++n;
+    std::string s(line);
+    if (const size_t hash = s.find('#'); hash != std::string::npos) s.resize(hash);
+    while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ' || s.back() == '\t')) s.pop_back();
+    if (s.empty()) continue;
+    const size_t tab = s.find('\t');
+    if (tab == std::string::npos) {
+      if (error) *error = path + ":" + std::to_string(n) + ": expected word<TAB>[[ARPAbet]] or word<TAB>respelling";
+      fclose(f);
+      return false;
+    }
+    const std::string word = lower(s.substr(0, tab));
+    std::string value = s.substr(tab + 1);
+    value.erase(0, value.find_first_not_of(" \t"));
+    UserEntry e;
+    if (value.size() > 4 && value.compare(0, 2, "[[") == 0 && value.compare(value.size() - 2, 2, "]]") == 0)
+      e.tokens = inlineTokens(std::string_view(value).substr(2, value.size() - 4));
+    else
+      e.respelling = lower(value);
+    userDictionary()[word] = std::move(e);
+  }
+  fclose(f);
+  return true;
 }
 
 struct WeakForm {
@@ -4171,6 +4271,13 @@ void EnglishReader::push(std::string_view input) {
   // The unfinished last word waits for the next call (or flush): the rules
   // below look one character ahead and back ("21st", "1,000", "$3.50",
   // "--"), and a word split between two calls was read in two pieces.
+  if (!flushing_) {  // an inline [[...]] not yet closed waits too (it has spaces inside)
+    const size_t open = text.rfind("[[");
+    if (open != std::string_view::npos && text.find("]]", open) == std::string_view::npos && text.size() - open < kMaxHeldBack) {
+      pending_ = std::string(text.substr(open)) + pending_;
+      text = text.substr(0, open);
+    }
+  }
   if (!flushing_) {
     const size_t ws = text.find_last_of(" \t\n\r");
     const size_t keep = ws == std::string_view::npos ? 0 : ws + 1;
@@ -4183,6 +4290,17 @@ void EnglishReader::push(std::string_view input) {
   for (size_t i = 0; i < text.size(); ++i) {
     lookPos_ = i;
     unsigned char c = static_cast<unsigned char>(text[i]);
+    // [[HH AH0 L OW1]]: a word in ARPAbet, as given (idea 171).
+    if (c == '[' && i + 1 < text.size() && text[i + 1] == '[') {
+      const size_t close = text.find("]]", i + 2);
+      if (close != std::string_view::npos) {
+        endWord();
+        ++sourceWord_;
+        addWord("[[" + std::string(text.substr(i + 2, close - i - 2)) + "]]");
+        i = close + 1;
+        continue;
+      }
+    }
     // £ and €: currencies like $; °, °C, °F: degrees.
     if (c == 0xc2 && i + 1 < text.size() && static_cast<unsigned char>(text[i + 1]) == 0xa3) {
       endWord();
