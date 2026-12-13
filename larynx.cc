@@ -154,10 +154,21 @@ void FoldLarynx::init(float fs, float baseF0, Rng* rng) {
   // settled under kLungPressure, the grid's pressed folds sprang back when
   // the pressure vanished at the first step, a 500 Hz thump before the
   // speech (Jyrki: "a blimb before it starts", 2026-10-30).
+  settle();
+}
+
+void FoldLarynx::settle() {
   core_->reset();
-  for (int i = 0; i < static_cast<int>(0.05f * fs_); ++i)
-    core_->step(1.0f / fs_, {0, 0, 0.7f, kFoldRestPressed});
+  VocalFolds::Input in{0, 0, 0.7f, kFoldRestPressed};
+  in.female = female_;
+  for (int i = 0; i < static_cast<int>(0.05f * fs_); ++i) core_->step(1.0f / fs_, in);
   prevFlow_ = core_->flow();
+}
+
+void FoldLarynx::setFemale(bool female) {
+  if (female == female_) return;
+  female_ = female;
+  settle();
 }
 
 std::vector<Larynx::Param> FoldLarynx::controls() const {
@@ -188,7 +199,7 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
   }
   in.mass = foldMass_;
   in.shield = c.shield, in.shieldHz = c.shieldHz;
-  in.bulge = c.bulge, in.bulgeHz = c.bulgeHz, in.bulgeZeta = c.bulgeZeta;
+  in.bulge = c.bulge, in.bulgeHz = c.bulgeHz, in.bulgeZeta = c.bulgeZeta, in.female = c.female;
   in.plain = c.plainClosure;
   in.drive = c.drive;
   if (c.thin != 0.0f || c.squeeze != 0.0f) {  // (pajupilli, singing: LarynxControl::thin, squeeze; else the folds as built)

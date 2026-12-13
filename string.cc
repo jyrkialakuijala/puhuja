@@ -59,7 +59,7 @@ const float kZetaClosed = param("STRING_ZCLOSED", 0.07893083f) /* cost 5.3123456
 // spring feels the squeeze less STRING_BULGE q, and pushes q with STRING_BULGE times its force: the energy of
 // the impact goes into q and comes back through the same spring while the fold is leaving the midline.
 const float kBulge = param("STRING_BULGE", 1.0f);  // 0 until 2026-11-29 (owner: "for man and woman: new2")
-const float kBulgeHz = param("STRING_BULGE_HZ", 1200.0f);  // the male voice; the female 2400 (tuned_defaults.h): above the sung or spoken pitch
+const VoiceKnob kBulgeHz("STRING_BULGE_HZ", 1200.0f);  // the male voice; the female 2400 (tuned_defaults.h): above the sung or spoken pitch; per voice
 const float kBulgeZeta = param("STRING_BULGE_ZETA", 0.2f);
 const float kCollision = param("STRING_COLLISION", 2.9585448f);  // collision stiffness / the lane's total stiffness (a knob since 2026-11-07: the closing phase)
 // The share of the air pressure on the surface that drives it.
@@ -281,7 +281,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   const bool plain = in.plain;
   const float zetaClosed = plain ? 0.0f : kZetaClosed;
   // (Input::bulge: a singer's own thickening; the knobs' otherwise)
-  const float bulge = in.bulge >= 0 ? in.bulge : kBulge, bulgeHz = in.bulge >= 0 ? in.bulgeHz : kBulgeHz, bulgeZeta = in.bulge >= 0 ? in.bulgeZeta : kBulgeZeta;
+  const float bulge = in.bulge >= 0 ? in.bulge : kBulge, bulgeHz = in.bulge >= 0 ? in.bulgeHz : kBulgeHz(in.female), bulgeZeta = in.bulge >= 0 ? in.bulgeZeta : kBulgeZeta;
   const float supHz = in.shield >= 0 ? in.shieldHz : kP1SupHz;  // (Input::shield: a singer's own share and corner)
   if (h != p1LpH_ || supHz != p1LpHz_) p1LpH_ = h, p1LpHz_ = supHz, p1LpA_ = 1.0f - std::exp(-2.0f * kPi * supHz * h);
   p1Lp_ += p1LpA_ * (in.p1 - p1Lp_);

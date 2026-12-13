@@ -20,6 +20,8 @@ namespace puhuja {
 // ARPAbet-style tokens ("K", "AH0", ...), as in CMUdict.
 std::vector<std::string> englishRules(std::string_view word);       // rules only
 std::vector<std::string> englishPronounce(std::string_view word);   // rules + edits
+// A user dictionary (-dict FILE): lines "word<TAB>[[ARPAbet]]" or "word<TAB>respelling"; false and *error on a bad file.
+bool loadEnglishDictionary(const std::string& path, std::string* error);
 
 // Streams English text into a Synth, one phrase at a time (up to , ; : . ! ?
 // or a line break): words are pronounced, numbers read out, and the phrase

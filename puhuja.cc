@@ -1606,7 +1606,7 @@ static bool trDSexOn(bool female) {
   return sex == 0 || (sex == 1) == female;
 }
 float lineKPlace(Ph ph, Ph vowel) {
-  static const float front = param("LINE_K_X_FRONT", 0.66243018f), back = param("LINE_K_X_BACK", -1.0f);
+  static const float front = param("LINE_K_X_FRONT", 0.72f), back = param("LINE_K_X_BACK", -1.0f);
   static const float tFront = param("LINE_T_X_FRONT", -1.0f), tBack = param("LINE_T_X_BACK", -1.0f);  // (t's by vowel, T agent 3; < 0: LINE_T_X)
   if (ph == Ph::T) {
     switch (vowel) {
@@ -2656,6 +2656,7 @@ void Synth::setCarrier(Carrier c) {
   carrier_ = c;
   larynx_ = makeLarynx(c);
   larynx_->init(fs_, voice_.f0, &rng_);
+  larynx_->setFemale(female_);
   larynx_->setBaseF0(voice_.f0);
   larynx_->setPulse(*pulse_);
   if (tract_ == Tract::Line) larynx_->attachLine(&line_);
@@ -2684,6 +2685,7 @@ void Synth::setVoice(VoicePreset preset) {
   }
   pulse_ = preset == VoicePreset::Female ? &kFemalePulse : &kMalePulse;
   baseF0_ = voice_.f0;
+  if (t_ == 0) larynx_->setFemale(female_);  // the folds settled for this voice, before the first sample (later: live)
   larynx_->setBaseF0(voice_.f0);
   larynx_->setPulse(*pulse_);
   trebleShelf_.highShelf(kTrebleShelfHz, voice_.treble, fs_);
@@ -3620,6 +3622,7 @@ static uint64_t eventFields(const Event& e) {
   bit(e.lineJetD >= 0); bit(e.lineX >= 0); bit(e.aspBurst); bit(e.creak >= 0); bit(e.expand >= 0);
   bit(e.inhaleMs > 0); bit(e.speech >= 0); bit(e.lineFricReSmooth >= 0); bit(e.lineHumpNorm > -1.5f);
   bit(e.lineExpandLp > -1.5f);
+  bit(e.lineExpOffFric >= 0);
   bit(e.lineNoiseLp >= 0);
   bit(e.gapOn > 0);
   bit(e.liqShelf >= 0);
@@ -4147,7 +4150,7 @@ void ahShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool afterPau
 // and lips x LINE_UH_F_AC, _F_APH, _F_LIPA, and LINE_UH_F_MIX_U more of uː; after a labial (p b f v m w) a further
 // LINE_UH_LAB_MIX_U of uː.
 void uhShape(TractShape* sh, Ph prev, const Ph* next, bool female) {
-  static const float kU = param("LINE_UH_MIX_U", 0.0f), kSw = param("LINE_UH_MIX_SCHWA", 0.0f), kIh = param("LINE_UH_MIX_IH", 0.0f),
+  static const float kU = param("LINE_UH_MIX_U", 0.3f), kSw = param("LINE_UH_MIX_SCHWA", 0.0f), kIh = param("LINE_UH_MIX_IH", 0.0f),
                      kAo = param("LINE_UH_MIX_AO", 0.0f), kDx = param("LINE_UH_DX", 0.0f), kAc = param("LINE_UH_AC", 1.0f),
                      kWc = param("LINE_UH_WC", 0.9896907f), kAph = param("LINE_UH_APH", 0.9858438f), kAor = param("LINE_UH_AOR", 0.7737794f),
                      kLipA = param("LINE_UH_LIPA", 0.956064f), kLipL = param("LINE_UH_LIPL", 0.9948454f), kAlar = param("LINE_UH_ALAR", 0.93724289f),
@@ -5435,7 +5438,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // errors of 280 (base 88), FRONT 0.4 / 0.5 / 0.6 74 / 76 / 76, 1.0 96 (d t), seed 5: FRONT 0.5 78 vs 98; words1000 +6.
     // LINE_DH_FRONT_I 1: the iː's tongue instead of the ɪ's; LINE_DH_SHAPE_ANY 1: a ð with no vowel next ("smooth",
     // "rhythm", "bathe") takes the ə's shape (else none, as before).
-    static const float kLineDhShape = param("LINE_DH_SHAPE", 0.0f), kLineDhFront = param("LINE_DH_FRONT", 0.0f),
+    static const float kLineDhShape = param("LINE_DH_SHAPE", 1.0f), kLineDhFront = param("LINE_DH_FRONT", 0.5f),
                        kLineDhFrontI = param("LINE_DH_FRONT_I", 0.0f), kLineDhShapeAny = param("LINE_DH_SHAPE_ANY", 0.0f);
     if (!have && tok.ph == Ph::DH && kLineDhShape > 0 && ((next && isVowel(*next)) || kLineDhShapeAny > 0)) {
       have = lineShapeOf(next && isVowel(*next) ? *next : Ph::Schwa, &sh);
@@ -6416,8 +6419,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // (TRANS3 agent30 round AB, lab; < 0: as before) after a vowel the last shape is held only to TRANS_PAUSE_HOLD of
         // the pause and the neutral demand starts at TRANS_PAUSE_REL_AT (0.6), weight x TRANS_PAUSE_REL_W (CS bit 16: in
         // connected speech only): a reference reading's phrase-final vowel ends 17 cents of F2 off its middle, puhuja's 2.
-        static const float kPHold = param("TRANS_PAUSE_HOLD", -1.0f), kPRelAt = param("TRANS_PAUSE_REL_AT", -1.0f),
-                           kPRelW = param("TRANS_PAUSE_REL_W", 0.99909794f);
+        static const float kPHold = param("TRANS_PAUSE_HOLD", -1.0f), kPRelAt = param("TRANS_PAUSE_REL_AT", -1.0f);
+        static const VoiceKnob kPRelWV("TRANS_PAUSE_REL_W", 0.99909794f);  // (per voice: a duet's voices each their own)
+        const float kPRelW = kPRelWV(female_);
         const bool pRel = isVowel(lastPh_) && csOk(16) && (kPHold >= 0 || kPRelAt >= 0 || kPRelW != 1.0f);
         if (pRel && kPHold >= 0) pHold = kPHold;
         const double relAt = pRel && kPRelAt >= 0 ? std::max<double>(kPRelAt, pHold) : 0.6;
@@ -6609,7 +6613,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // rises (576/2006: the tensed American æ of "bank"; "bent" -> bank, "tend" -> tank, 71 of the 150 ɛn errors).
         // Lab: LINE_EH_N_OFF_MIX 0.5: "ten" end 638/2113 -> 570/1950 Hz, ɛ errors 82 -> 71, words 386 -> 408, no veto;
         // with LINE_EH_W 2: 62 / 412, words1000 1409 -> 1397, VETO fspeed +1.0σ, bright +1.1σ.
-        static const float kEhOffMix = param("LINE_EH_OFF_MIX", 0.0f), kEhNOffMix = param("LINE_EH_N_OFF_MIX", -1.0f),
+        static const float kEhOffMix = param("LINE_EH_OFF_MIX", 0.0f), kEhNOffMix = param("LINE_EH_N_OFF_MIX", 0.5f),
                            kEhLOffMix = param("LINE_EH_L_OFF_MIX", 0.0f), kEhNOffIh = param("LINE_EH_N_OFF_IH", 0.0f);
         if (tok.ph == Ph::EH) {
           const bool nas = next && info(*next).cls == Cls::Nasal;
@@ -6927,8 +6931,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // (round I EH agent, lab; -1 / -1 / 1 / 0: as before) the same for ɛ: LINE_EH_FROM, _TO, _W, _PLACE_W. Lab
             // (300 one-syllable / stressed two-syllable ɛ words, 2 voices, 2 draws): _W 2: ɛ errors 82 -> 67, words right
             // 386 -> 406, words1000 1409 -> 1402, no hybrid veto, guards clean (base placebos 67 / 86: noise is wide).
-            static const float kEhFrom = param("LINE_EH_FROM", -1.0f), kEhTo = param("LINE_EH_TO", -1.0f), kEhW = param("LINE_EH_W", 0.9909794f),
+            static const float kEhFrom = param("LINE_EH_FROM", -1.0f), kEhTo = param("LINE_EH_TO", -1.0f),
                                kEhPlaceW = param("LINE_EH_PLACE_W", 0.0f);
+            static const VoiceKnob kEhWV("LINE_EH_W", 2.0f);  // (per voice: a duet's voices each their own)
+            const float kEhW = kEhWV(female_);
             // (round-I ʌ agent, lab; -1 / -1 / 1 / 0: as before) the same for the stressed ʌ: LINE_AH_FROM, _TO, _W, _PLACE_W
             // (a lax vowel: does the planner reach it, or should it leave earlier?).
             static const float kAhFrom = param("LINE_AH_FROM", -1.0f), kAhTo = param("LINE_AH_TO", -1.0f), kAhW = param("LINE_AH_W", 3.2515117f),
@@ -6949,8 +6955,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // (round-J ə agent 9, lab; -1 / -1 / 1 / 0 / 0: as before) the same for the ə: LINE_SCHWA_FROM, _TO, _W, _PLACE_W,
             // and a word-initial ə's shape asked for LINE_SCHWA_PAUSE_LEAD_MS before its voice after a pause (it glided out
             // of the pause's own ə shape: the reference's "about", "again" start at F1 460-520 Hz, puhuja's at 330-350).
-            static const float kSwFrom = param("LINE_SCHWA_FROM", -1.0f), kSwTo = param("LINE_SCHWA_TO", -1.0f), kSwW = param("LINE_SCHWA_W", 1.0128866f),
+            static const float kSwFrom = param("LINE_SCHWA_FROM", -1.0f), kSwTo = param("LINE_SCHWA_TO", -1.0f),
                                kSwPlaceW = param("LINE_SCHWA_PLACE_W", 0.0f), kSwPauseLeadMs = param("LINE_SCHWA_PAUSE_LEAD_MS", 60.015464f);
+            static const VoiceKnob kSwWV("LINE_SCHWA_W", 1.0128866f);  // (per voice: a duet's voices each their own)
+            const float kSwW = kSwWV(female_);
             const bool swD = tok.ph == Ph::Schwa && (kSwFrom >= 0 || kSwTo >= 0 || kSwW != 1.0f || kSwPlaceW != 0.0f);
             if (tok.ph == Ph::Schwa && prevWasPause_ && kSwPauseLeadMs > 0) preMs = kSwPauseLeadMs;
             // (LINE_VON_PRE_MS; its demand's weight x LINE_VON_PRE_W)
@@ -7098,7 +7106,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // shifted by TRANS_V_SHIFT of the vowel, scaled by TRANS_V_SCALE around its middle, started TRANS_V_LEAD_MS
             // before the vowel (anticipation through the consonant before it), weight x TRANS_V_W.
             static const float kTVShift = param("TRANS_V_SHIFT", 0.0f), kTVScale = param("TRANS_V_SCALE", 0.9479269f),
-                               kTVLeadMs = param("TRANS_V_LEAD_MS", 0.0f), kTVW = param("TRANS_V_W", 0.99871134f);
+                               kTVLeadMs = param("TRANS_V_LEAD_MS", 0.0f);
+            static const VoiceKnob kTVWV("TRANS_V_W", 0.99871134f);  // (per voice: a duet's voices each their own)
+            const float kTVW = kTVWV(female_);
             // (TRANS3 agent30, lab; < 0: TRANS_V_SCALE) TRANS_V_SCALE_CS: the scale in connected speech (word 2+ of a phrase)
             static const float kTVScaleCs = param("TRANS_V_SCALE_CS", -1.0f);
             // (FEM agent32 round AD, lab; < 0: as above) TRANS_V_SCALE_CS_F: the female's in connected speech.
@@ -7157,7 +7167,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // (TRANS agent28, lab; 1 / 0 / 1: as before) the same for the glides w j l ɹ (a glide is a passing target, not a
             // hold: puhuja's w held F2 at 430 Hz for 50 ms, then rose 1.5 octaves in 40 ms; a reference reading's rose through all of it):
             // TRANS_G_SCALE, TRANS_G_SHIFT, weight x TRANS_G_W.
-            static const float kTGScale = param("TRANS_G_SCALE", 1.0f), kTGShift = param("TRANS_G_SHIFT", 0.0f), kTGW = param("TRANS_G_W", 0.9845361f);
+            static const float kTGScale = param("TRANS_G_SCALE", 1.0f), kTGShift = param("TRANS_G_SHIFT", 0.0f);
+            static const VoiceKnob kTGWV("TRANS_G_W", 0.9845361f);  // (per voice: a duet's voices each their own)
+            const float kTGW = kTGWV(female_);
             const bool glideT = tok.ph == Ph::W || tok.ph == Ph::J || tok.ph == Ph::L || tok.ph == Ph::RR;
             if (glideT && !er && preMs <= 0 && (kTGScale != 1.0f || kTGShift != 0.0f || kTGW != 1.0f)) {
               const double mid = 0.5 * (dFrom + dTo), half = 0.5 * (dTo - dFrom) * kTGScale;
@@ -7333,7 +7345,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
           }
           else {
             const bool open = tok.ph == Ph::AA || tok.ph == Ph::A;
-            static const float kUhRAt = param("LINE_UH_R_AT", -1.0f);
+            static const float kUhRAt = param("LINE_UH_R_AT", 0.85f);
             // (round I EH agent; < 0: as below) the ɛ's late key at LINE_EH_R_AT before an ɹ, LINE_EH_LATE_AT otherwise:
             // the reference's ɛ before r has its F3 down by the last third (male 2313, female 2187; puhuja 2396 / 2688).
             static const float kEhRAt = param("LINE_EH_R_AT", -1.0f), kEhLateAt = param("LINE_EH_LATE_AT", -1.0f);
@@ -7841,7 +7853,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // vowel's port before n; LINE_ANTICIP_N_LATE (share of the vowel)
     // keeps the port shut until that point, then opens it over the rest
     // (Krakow 1993: the port opens late). Defaults 1 / 0: as before.
-    static const float kAnN = param("LINE_ANTICIP_N_SCALE", 1.0051546f), kAnNLate = param("LINE_ANTICIP_N_LATE", 0.0f);
+    static const VoiceKnob kAnNV("LINE_ANTICIP_N_SCALE", 1.0051546f);  // (per voice: a duet's voices each their own)
+    const float kAnN = kAnNV(female_);
+    static const float kAnNLate = param("LINE_ANTICIP_N_LATE", 0.0f);
     // (TRANS3 agent30, lab; < 0: LINE_ANTICIP_N_LATE) TRANS_ANTICIP_N_LATE_CS: the late share in connected speech (CS bit 32)
     static const float kAnNLateCs = param("TRANS_ANTICIP_N_LATE_CS", 0.48113207f);
     const float anNLate = kAnNLateCs >= 0 && csSpeech && csOk(32) ? kAnNLateCs : kAnNLate;
@@ -7856,7 +7870,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
     const bool ihsLate = tok.ph == Ph::IH && (tok.shape.ihctx & 1) && (tok.shape.ihctx & 4) && (kIhsAnScale >= 0 || kIhsAnLate > 0);
     const bool ehLate = (tok.ph == Ph::EH && (kEhAnScale >= 0 || kEhAnLate > 0)) || ihsLate;
     // ... and before an m (round J, M agent; 1 / 0: as before): LINE_ANTICIP_M_SCALE, LINE_ANTICIP_M_LATE as the n's.
-    static const float kAnM = param("LINE_ANTICIP_M_SCALE", 0.9909794f), kAnMLate = param("LINE_ANTICIP_M_LATE", 0.0f);
+    static const VoiceKnob kAnMV("LINE_ANTICIP_M_SCALE", 0.9909794f);  // (per voice: a duet's voices each their own)
+    const float kAnM = kAnMV(female_);
+    static const float kAnMLate = param("LINE_ANTICIP_M_LATE", 0.0f);
     // (TRANS3 agent30, lab; < 0: LINE_ANTICIP_M_LATE) TRANS_ANTICIP_M_LATE_CS: its late share in connected speech (CS bit 32)
     static const float kAnMLateCs = param("TRANS_ANTICIP_M_LATE_CS", 0.51769526f);
     const float anMLate = kAnMLateCs >= 0 && csSpeech && csOk(32) ? kAnMLateCs : kAnMLate;
@@ -10318,7 +10334,6 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kVstopFricUnrel = param("LINE_VSTOP_FRIC_UNREL", 0.0f), kVstopVfricUnrel = param("LINE_VSTOP_VFRIC_UNREL", 1.0f);
   const bool nextFric = next && info(*next).cls == Cls::Fricative;
   const bool nextVoicedFric = nextFric && (*next == Ph::VV || *next == Ph::Z || *next == Ph::ZH || *next == Ph::DH);
-  if (tract_ == Tract::Line && pi.voiced) line_.setExpandOffAllowed(nextFric);  // (LINE_EXPAND_OFF_FRIC)
   // LINE_DZ_REL (D agent9 round J lab knob; 0: as before): 1: a d before z is released into it (the dictionary hears the
   // d + z of "beads", "codes" as t + s: 106 of 692; its 17 ms unreleased closure is a bare gap before the z).
   static const float kDzRel = param("LINE_DZ_REL", 0.0f);
@@ -10384,7 +10399,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // A b / p before a ʊ in this share of ʊ's own shape instead of o's (LINE_UH_LABIAL_OWN, round-H ʊ agent, lab; 0:
       // off): the o behind the closed lips made the ʊ start as o, F1 falling 620 -> 530 Hz (female "Put", "Book",
       // "Pull"; the reference's rises), an oʊ: "pulls" -> polls, "bull" -> bowl, "Brooke" -> broke.
-      static const float kUhLabialOwn = param("LINE_UH_LABIAL_OWN", 0.0f);
+      static const float kUhLabialOwn = param("LINE_UH_LABIAL_OWN", 1.0f);
       if (kUhLabialOwn > 0 && (tok.ph == Ph::P || tok.ph == Ph::B) && next && *next == Ph::UH) {
         TractShape u;
         if (lineShapeOf(Ph::UH, &u)) { uhShape(&u, tok.ph, nullptr, female_); sh = lineShapeMix(sh, u, kUhLabialOwn); }
@@ -10692,6 +10707,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     addEvent(approach);
   }
   Event close{tClosed - sealMs * ms};
+  if (tract_ == Tract::Line && pi.voiced) close.lineExpOffFric = nextFric;  // (LINE_EXPAND_OFF_FRIC; at the closure, see Event)
   // The line's constriction for this closure: its place, groove width and
   // rounding, and a voiced stop's soft, longer closure. (Plosives bypass the
   // generic event that carries these, so until 2026-11-03 every b, p, g, k
@@ -11386,7 +11402,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // A word-initial unstressed k's hold x LINE_K_VOT_UNSTR_INIT instead of LINE_VOT_HOLD_UNSTR (< 0: as that):
       // "Career", "Correct", "Corrupt", "Karate" -> g (kə- 31 % wrong, g 28 of 52).
       static const float kKLiqVot = param("LINE_K_LIQ_VOT", 0.9351394f), kKLiqAsp = param("LINE_K_LIQ_ASP", 0.91718764f),
-                         kKVotUnstrInit = param("LINE_K_VOT_UNSTR_INIT", -1.0f);
+                         kKVotUnstrInit = param("LINE_K_VOT_UNSTR_INIT", 1.0f);
       const bool kLiq = tok.ph == Ph::K && !isVowel(*next);
       if (kLiq) rel.lineAspMul *= kKLiqAsp;
       // (K-INITIAL agent 13 round L, lab; 1: as before) a word-initial stressed k's puff: its hold x LINE_K_INIT_VOT, its
@@ -11600,8 +11616,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // 2 the male only (male dɹ with PRESS 1 + SLIT_X 0.83 + FRIC 3: 4 bangs on 58 dɹ words, the female none).
     static const int kTrDSex = static_cast<int>(param("LINE_TR_D_SEX", 0.0f));
     const bool kTrDOn = kTrDSex == 0 || (kTrDSex == 1) == female_;  // (this voice's; a static was the first voice's)
-    static const float kTrDPressOn = param("LINE_TR_D_PRESS", -1.0f);
-    const float kTrDPress = kTrDOn ? kTrDPressOn : -1.0f;
+    static const VoiceKnob kTrDPressOn("LINE_TR_D_PRESS", -1.0f);  // (per voice: a duet's voices each their own)
+    const float kTrDPress = kTrDOn ? kTrDPressOn(female_) : -1.0f;
     const float kVstopPress = trInit && tok.ph == Ph::D && kTrDPress >= 0 ? kTrDPress : vlG && kVlGPress >= 0 ? kVlGPress : tok.ph == Ph::G && tok.shape.gctx == 1 && kGiPress >= 0 ? kGiPress : dInit && kDiPress >= 0 ? kDiPress : dMed && kDmPress >= 0 ? kDmPress : tok.ph == Ph::G && kGPress >= 0 ? kGPress : kVstopPress0;  // (LINE_GI_PRESS)
     if (tract_ == Tract::Line && kVstopPress != 1.0f && pi.voiced && tok.ph != Ph::JH && !unreleased && next && !nextIsPause &&
         info(*next).cls != Cls::Fricative && rel.press < 0) {
@@ -11722,7 +11738,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
         // Lab (300 k-context words, two draws, base 168.5 k errors of 634): 0.45 150, 0.7 140.5; with the final slit
         // (LINE_K_FINAL_SLIT_MS 30, _A 0.1) 0.6 130.5, 0.45 132, words1000 +13 / +15; clip snap of 20 final-k words
         // 8.4 -> 12.3 dB male (the reference's 16.8): the release comes back toward the reference's, not over it.
-        static const float kLineFinalKPressFloor = param("LINE_FINAL_K_PRESS_FLOOR", 0.4362089f);
+        static const float kLineFinalKPressFloor = param("LINE_FINAL_K_PRESS_FLOOR", 0.6f);
         // (T agent 10 round K, lab; < 0: LINE_FINAL_PRESS_FLOOR) a final t's own floor (the k's fix: the t's release
         // peaked at 2.3-3.7 kHz, a k's band, against the reference's 5 kHz; heard p / k / d 14 % word-finally).
         static const float kLineFinalTPressFloor = param("LINE_FINAL_T_PRESS_FLOOR", -1.0f);
@@ -12116,8 +12132,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // as LINE_G_LIQ_SLIT_X: the release carries the liquid's) and into a pause (LINE_K_FINAL_SLIT_MS): the dictionary
   // heard initial kw kɹ kɝ as t / p / g 20-35 % ("Queens" -> twins, "Cross" -> gross), final k 17 % (after ɹ 57 %,
   // "Park" -> part); their releases had no velar 1.3-3 kHz burst (cross: 0.5-1 kHz, -20 dB; the reference 1.2 kHz -15).
-  static const float kKSlitLiqMs = param("LINE_K_SLIT_LIQ_MS", 0.0f), kKFinalSlitMs = param("LINE_K_FINAL_SLIT_MS", 40.005155f),
-                     kKFinalSlitA = param("LINE_K_FINAL_SLIT_A", 0.06304212f);
+  static const float kKSlitLiqMs = param("LINE_K_SLIT_LIQ_MS", 0.0f), kKFinalSlitMs = param("LINE_K_FINAL_SLIT_MS", 30.0f),
+                     kKFinalSlitA = param("LINE_K_FINAL_SLIT_A", 0.1f);
   // (VELAR-L agent15 round N, lab; 0: off) the same slit for a word-initial kl kɹ only: LINE_VL_K_SLIT_MS.
   static const float kVlKSlitMs = param("LINE_VL_K_SLIT_MS", 0.0f);
   static const float kKwSlitMs = param("LINE_KW_SLIT_MS", 0.0f);  // (CL-INIT agent20 round R: see LINE_TR_SLIT_X; 0: off)
@@ -12168,13 +12184,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kTrSlitX = param("LINE_TR_SLIT_X", -1.0f), kTrSlitMs = param("LINE_TR_SLIT_MS", -1.0f),
                      kTrSlitA = param("LINE_TR_SLIT_A", -1.0f), kTrFric = param("LINE_TR_FRIC", -1.0f),
                      kTrJetD = param("LINE_TR_JET_D", -1.0f), kTwSlitX = param("LINE_TW_SLIT_X", -1.0f),
-                     kTrDFricOn = param("LINE_TR_D_FRIC", -1.0f),  // (the d's own LINE_TR_FRIC; < 0: LINE_TR_FRIC)
                      kTwSlitA = param("LINE_TW_SLIT_A", -1.0f),  // (twInit's t slit area, cm^2)
                      kTrSlitAcMs = param("LINE_TR_SLIT_AC_MS", -1.0f),  // (trInit / twInit: the slit's opening time, ms; < 0: 3)
-                     kTrOpenMs = param("LINE_TR_OPEN_MS", -1.0f),  // (trInit: the slit's opening on to the ɹ, ms; < 0: the release's)
-                     kTrDSlitXOn = param("LINE_TR_D_SLIT_X", -1.0f);  // (the d's own LINE_TR_SLIT_X; < 0: LINE_TR_SLIT_X)
+                     kTrOpenMs = param("LINE_TR_OPEN_MS", -1.0f);  // (trInit: the slit's opening on to the ɹ, ms; < 0: the release's)
+  static const VoiceKnob kTrDFricOn("LINE_TR_D_FRIC", -1.0f),  // (the d's own LINE_TR_FRIC; < 0: LINE_TR_FRIC; per voice)
+                         kTrDSlitXOn("LINE_TR_D_SLIT_X", -1.0f);  // (the d's own LINE_TR_SLIT_X; < 0: LINE_TR_SLIT_X)
   // (by this voice, LINE_TR_D_SEX: a static chosen by the first voice to come here gave every voice of a process its values)
-  const float kTrDFric = trDSexOn(female_) ? kTrDFricOn : -1.0f, kTrDSlitX = trDSexOn(female_) ? kTrDSlitXOn : -1.0f;
+  const float kTrDFric = trDSexOn(female_) ? kTrDFricOn(female_) : -1.0f, kTrDSlitX = trDSexOn(female_) ? kTrDSlitXOn(female_) : -1.0f;
   // (PTK-PLACE-2 agent26, lab; < 0: as before) tvInit's slit: length LINE_TV_SLIT_MS, area LINE_TV_SLIT_A (cm^2), place
   // LINE_TV_SLIT_X (share of the line), frication gain LINE_TV_SLIT_FRIC, jet LINE_TV_SLIT_JET_D (cm).
   static const float kTvSlitMs = param("LINE_TV_SLIT_MS", -1.0f), kTvSlitA = param("LINE_TV_SLIT_A", -1.0f), kTvSlitX = param("LINE_TV_SLIT_X", -1.0f),
@@ -12956,6 +12972,7 @@ float Synth::tick() {
     if (e.linePuffLpr >= 0) line_.setPuffLpRatio(e.linePuffLpr);
     if (e.lineHumpNorm > -1.5f) line_.setHumpNorm(e.lineHumpNorm);
     if (e.lineExpandLp > -1.5f) line_.setExpandLp(e.lineExpandLp);
+    if (e.lineExpOffFric >= 0) line_.setExpandOffAllowed(e.lineExpOffFric > 0);
     if (e.lineGlotFc >= 0) line_.setGlotFcScale(e.lineGlotFc);
     if (e.vqcs >= 0) vqcsTarget_ = e.vqcs;  // (VQCS agent33)
     if (e.liqShelf >= 0) {

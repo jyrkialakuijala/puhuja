@@ -132,6 +132,10 @@ struct Event {
   float vqcs = -1;  // VQCS agent33: the connected-speech voice quality target from now on (0 / 1; < 0: unchanged)
   float lineGlotFc = -1;  // the glottal noise band's corner x this on the line (an h's breath colour, LINE_H_GFC; < 0: unchanged)
   float lineHBreath = -1;  // an h's unthresholded breath gain on the line (x LINE_ASP; LINE_H_BREATH; < 0: unchanged)
+  // LINE_EXPAND_OFF_FRIC: this closure ends into a fricative (1) or not (0); < 0: unchanged. Set at the closure, not when
+  // the stop is planned: the planner runs ahead of the sound by as much as the input allows, and the flag set at plan
+  // time belonged to whichever stop was planned last (fed 7 bytes at a time, other samples: chunk invariance, 2026-12-10)
+  int8_t lineExpOffFric = -1;
   float lineExpandLp = -2;  // the voiced closure's expansion low-pass (Hz; -1: LINE_EXPAND_LP again; < -1: unchanged; BDG-Z agent20)
   float lineHumpNorm = -2;  // the hump's sampling norm power on the line (-1: LINE_HUMP_NORM again; < -1: unchanged; P agent 10)
   float linePuffLpr = -1;  // the glottal noise low-pass ratio on the line during a stop's puff (0: off; < 0: unchanged)

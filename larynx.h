@@ -149,6 +149,8 @@ class Larynx {
   virtual void init(float fs, float baseF0, Rng* rng) = 0;
   virtual void setBaseF0(float f0) { (void)f0; }
   virtual void setPulse(const PulseShape& p) { (void)p; }
+  // The voice, for the knobs with a value per voice (VoiceKnob) that act before the first LarynxControl arrives.
+  virtual void setFemale(bool female) { (void)female; }
   virtual void step(const LarynxControl& c, LarynxOutput& out) = 0;
   // The fold model runs: the aerodynamics, the breath noise and the stops
   // follow the folds instead of the per-phoneme voicing levels.
@@ -216,6 +218,7 @@ class FoldLarynx : public Larynx {
   FoldLarynx(std::unique_ptr<FoldCore> core, const char* name, float microScale = 1)
       : core_(std::move(core)), name_(name), microScale_(microScale) {}
   void init(float fs, float baseF0, Rng* rng) override;
+  void setFemale(bool female) override;  // settles the folds again for that voice (STRING_BULGE_HZ is per voice)
   void step(const LarynxControl& c, LarynxOutput& out) override;
   bool physical() const override { return true; }
   float flow() const override { return core_->flow(); }
@@ -264,6 +267,8 @@ class FoldLarynx : public Larynx {
   float dipW0In_ = std::numeric_limits<float>::quiet_NaN(), dipCs_ = 0, dipSn_ = 0;
   VocalTractLine* line_ = nullptr;  // the line tract, if attached (p1 comes from it)
   float prevFlow_ = 0;     // glottal flow one sample ago
+  bool female_ = false;    // the voice the folds were settled for (setFemale)
+  void settle();
   float flowMean_ = 0, physVib_ = 0;  // flow mean and fluctuation (~10 ms)
   float foldAc_ = 0;       // the folds' radiated-sound envelope
   Biquad foldAcHp2_;       // the folds' sound above 250 Hz, for its envelope

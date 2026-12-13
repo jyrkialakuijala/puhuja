@@ -2,6 +2,7 @@
 #include "inflate.h"
 #include "params.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <algorithm>
 #include <cctype>
@@ -382,8 +383,13 @@ std::vector<std::string> englishRules(std::string_view word) {
   return names(candidate(lower(word)));
 }
 
+bool userPronunciation(const std::string& word, std::vector<uint8_t>* out);  // (below: -dict entries and [[...]])
+
 std::vector<std::string> englishPronounce(std::string_view word) {
-  return names(pronounce(lower(word)));
+  const std::string w = lower(word);
+  std::vector<uint8_t> t;
+  if (userPronunciation(w, &t)) return names(t);
+  return names(pronounce(w));
 }
 
 // Hiss of fricatives and bursts: an English voice-over reference
@@ -488,7 +494,7 @@ constexpr size_t kRecentPhrases = 12;
 constexpr float kExclaimLift = 3.0f;  // st on the accents of an exclamation
 constexpr float kExclaimDb = 2.0f;    // and louder
 const float kFirstAccent = param("EN_FIRST_ACCENT", 8.880963f);      // first accent above the baseline
-const float kDownstep = param("EN_DOWNSTEP", 0.91902f);         // each further accent: this much of the last
+const float kDownstep = param("EN_DOWNSTEP", 0.85f);         // each further accent: this much of the last
 constexpr float kMinAccent = 5.5f;
 const float kPostAccent = param("EN_POST_ACCENT", 0.209985857f);       // syllable after an accent keeps this share
 // Unaccented syllables between two accents: a single quick one sits on the
@@ -728,7 +734,8 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
         // with d (Mate 280 / Made 420 ms), puhuja's 0.80-0.91 (435 / 510): the clipping above acts on the vowel's
         // variable part only, and not at all across an ɹ l n.
         {
-          static const float kPreFinalTVowel = param("EN_PRE_FINAL_T_VOWEL", 1.011598f);
+          static const VoiceKnob kPreFinalTVowelV("EN_PRE_FINAL_T_VOWEL", 1.011598f);  // (per voice: a duet's voices each their own)
+          const float kPreFinalTVowel = kPreFinalTVowelV(synth_.female());
           if (kPreFinalTVowel != 1.0f) {
             size_t j = i + 1;
             if (j < tok.size() && (baseName(tok[j]) == "R" || baseName(tok[j]) == "L" || baseName(tok[j]) == "N")) ++j;
@@ -1381,9 +1388,11 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
       // syllables 1.4x. EN_UNACC_WORD_LEN / EN_ACC_WORD_LEN scale every phone of an unaccented / accented word that is
       // not phrase-final, EN_UNACC_CONS_LEN only an unaccented word's consonants, EN_LONG_WORD_LEN words of 3+ vowels.
       {
-        static const float kUnaccW = param("EN_UNACC_WORD_LEN", 1.000902f), kAccW = param("EN_ACC_WORD_LEN", 1.0003866f),
-                           kUnaccC = param("EN_UNACC_CONS_LEN", 1.0015464f), kLongW = param("EN_LONG_WORD_LEN", 1.0011598f),
-                           kVowelW = param("EN_VOWEL_LEN", 1.0f);  // every vowel (vowels were 57 % of the phone time, reference readings 46 %)
+        static const VoiceKnob kUnaccWV("EN_UNACC_WORD_LEN", 1.000902f), kAccWV("EN_ACC_WORD_LEN", 1.0003866f),
+                               kUnaccCV("EN_UNACC_CONS_LEN", 1.0015464f), kLongWV("EN_LONG_WORD_LEN", 1.0011598f);  // (per voice)
+        const bool fem = synth_.female();
+        const float kUnaccW = kUnaccWV(fem), kAccW = kAccWV(fem), kUnaccC = kUnaccCV(fem), kLongW = kLongWV(fem);
+        static const float kVowelW = param("EN_VOWEL_LEN", 1.0f);  // every vowel (vowels were 57 % of the phone time, reference readings 46 %)
         if (kUnaccW != 1.0f || kAccW != 1.0f || kUnaccC != 1.0f || kLongW != 1.0f || kVowelW != 1.0f) {
           if (vowel) out[w][i] *= kVowelW;
           const bool finalWord = static_cast<int>(w) == lastWordWithVowel;
@@ -1425,11 +1434,11 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
                            kDVdS = param("DUR_CS_VDSTOP", 1.489f), kDVlF = param("DUR_CS_VLFRIC", 1.147739f),
                            kDVdF = param("DUR_CS_VDFRIC", 1.389f), kDLiq = param("DUR_CS_LIQ", 1.321f),
                            kDGl = param("DUR_CS_GLIDE", 1.61633199f), kDFem = param("DUR_CS_F", 1.0f), kDMale = param("DUR_CS_M", 0.9989691f),
-                           kDFuncV = param("DUR_CS_FUNC_V", 1.0f), kDFrom = param("DUR_CS_FROM_W", 0.0f),
-                           kDH = param("DUR_CS_H", 1.0016753f);
+                           kDFuncV = param("DUR_CS_FUNC_V", 1.0f), kDFrom = param("DUR_CS_FROM_W", 0.0f);
+        static const VoiceKnob kDHV("DUR_CS_H", 1.0016753f), kDFuncV2("DUR_CS_FUNC", 1.0015464f);  // (per voice: a duet's voices each their own)
         static const bool kDOn = kDV1 != 1.0f || kDV0 != 1.0f || kDNas != 1.0f || kDVlS != 1.0f || kDVdS != 1.0f ||
                                  kDVlF != 1.0f || kDVdF != 1.0f || kDLiq != 1.0f || kDGl != 1.0f || kDFuncV != 1.0f ||
-                                 kDH >= 0 || param("DUR_CS_FUNC", 1.0015464f) != 1.0f || param("DUR_CS_LONGW", 1.0f) != 1.0f ||
+                                 kDHV.m >= 0 || kDHV.f >= 0 || kDFuncV2.m != 1.0f || kDFuncV2.f != 1.0f || param("DUR_CS_LONGW", 1.0f) != 1.0f ||
                                  param("DUR_CS_W2", 1.0f) != 1.0f || param("DUR_CS_VDSTOP_FINAL", 1.217f) >= 0 || [] {
                                    for (const auto& kv : paramFile())
                                      if (kv.first.compare(0, 9, "DUR_CS_P_") == 0 && kv.second != 1.0f) return true;
@@ -1453,7 +1462,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
               m = kDVdSFin >= 0 && i + 1 == tok.size() ? kDVdSFin : kDVdS;
               dcls = 5;
             }
-            else if (b == "HH") { m = kDH >= 0 ? kDH : kDVlF; dcls = 8; }
+            else if (b == "HH") { const float dh = kDHV(synth_.female()); m = dh >= 0 ? dh : kDVlF; dcls = 8; }
             else if (b == "F" || b == "TH" || b == "S" || b == "SH") { m = kDVlF; dcls = 6; }
             else if (b == "V" || b == "DH" || b == "Z" || b == "ZH") { m = kDVdF; dcls = 7; }
             else if (b == "L" || b == "R") { m = kDLiq; dcls = 9; }
@@ -1476,7 +1485,8 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
           // whole words: an unaccented word's every phone x DUR_CS_FUNC, a word of 3+ vowels x DUR_CS_LONGW, of 2 x
           // DUR_CS_W2 (the phrase-final word excluded: its own rules).
           {
-            static const float kDFunc = param("DUR_CS_FUNC", 1.0015464f), kDLongW = param("DUR_CS_LONGW", 1.0f),
+            const float kDFunc = kDFuncV2(synth_.female());
+            static const float kDLongW = param("DUR_CS_LONGW", 1.0f),
                                kDW2 = param("DUR_CS_W2", 1.0f);
             const bool finalWord = static_cast<int>(w) == lastWordWithVowel;
             if (!phrase_[w].accent && !finalWord) m *= kDFunc;
@@ -1678,7 +1688,9 @@ void EnglishReader::addWord(const std::string& raw) {
   // Respellings: "puhuja" is read as "puhuyah" (Jyrki 2026-11-10: "Puhuja will be pronounced better if puhuja tries to
   // pronounce 'puhuyah'"; the letter rules gave P UW1 HH UW2 Y AH0).
   if (w == "puhuja") w = "puhuyah";
-  std::vector<uint8_t> t = pronounce(w);
+  std::vector<uint8_t> t;
+  const bool given = userPronunciation(w, &t);  // [[ARPAbet]] in the text or a -dict entry
+  if (!given) t = pronounce(w);
   // Long phrases are split at a seam (before a conjunction, a relative word
   // or a preposition) once they have kSplitSyllables syllables, and at
   // kForceSplitWords words anyway: a light break with a continuation pitch.
@@ -1752,6 +1764,17 @@ void EnglishReader::addWord(const std::string& raw) {
       // (not at a contrast: the user asked for a small pause there)
       if (!contrast && synth_.plannedAir() < kSeamBreathAir) synth_.breathPoint(false);
     }
+  }
+  if (given) {  // as the user gave it: no homograph, reading or acronym rule
+    lastWord_ = w;
+    bool primary = false;
+    for (uint8_t tok : t) primary = primary || kEnglishTokens[tok - 0x80][strlen(kEnglishTokens[tok - 0x80]) - 1] == '1';
+    const bool inlined = w.compare(0, 2, "[[") == 0;
+    if (!t.empty()) {
+      phrase_.push_back({std::move(t), inlined ? primary : !isFunctionWord(w), w});
+      phrase_.back().source = sourceWord_;
+    }
+    return;
   }
   const std::string prev = phrase_.empty() ? lastWord_ : phrase_.back().text;
   for (const Homograph& h : kHomographs) {
@@ -1938,6 +1961,87 @@ std::vector<uint8_t> arpaTokens(const char* arpa) {
     p = q + 1;
   }
   return t;
+}
+
+// Pronunciations given by the user (ideas 171 / 172): inline phonemes in the text, "[[HH AH0 L OW1]]", and a
+// dictionary file (-dict FILE) of "word<TAB>[[ARPAbet]]" or "word<TAB>respelling" lines ('#' starts a comment). Both
+// bypass the letter rules, the stored edits, the homograph and reading overrides and the spelling of acronyms; a
+// respelling is read by the rules as if it were written instead ("puhuja" -> "puhuyah").
+namespace {
+struct UserEntry {
+  std::vector<uint8_t> tokens;  // ARPAbet given
+  std::string respelling;       // or a spelling to read instead
+};
+std::unordered_map<std::string, UserEntry>& userDictionary() {
+  static std::unordered_map<std::string, UserEntry> d;
+  return d;
+}
+}  // namespace
+
+// ARPAbet names separated by spaces, any case ("hh ah0 l ow1"); an unknown name is reported on stderr and skipped.
+std::vector<uint8_t> inlineTokens(std::string_view arpa) {
+  std::vector<uint8_t> t;
+  for (size_t p = 0; p < arpa.size();) {
+    while (p < arpa.size() && arpa[p] == ' ') ++p;
+    size_t q = arpa.find(' ', p);
+    if (q == std::string_view::npos) q = arpa.size();
+    if (q > p) {
+      std::string name(arpa.substr(p, q - p));
+      for (char& c : name) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+      if (uint8_t tok = arpaToken(name.c_str())) t.push_back(tok);
+      else fprintf(stderr, "puhuja: unknown phoneme %s in [[%.*s]]\n", name.c_str(), static_cast<int>(arpa.size()), arpa.data());
+    }
+    p = q;
+  }
+  return t;
+}
+
+// The user's pronunciation of a word (lower case): "[[...]]" inline, or a -dict entry. False: none given.
+bool userPronunciation(const std::string& word, std::vector<uint8_t>* out) {
+  if (word.size() > 4 && word.compare(0, 2, "[[") == 0 && word.compare(word.size() - 2, 2, "]]") == 0) {
+    *out = inlineTokens(std::string_view(word).substr(2, word.size() - 4));
+    return true;
+  }
+  const auto& d = userDictionary();
+  if (d.empty()) return false;
+  const auto it = d.find(word);
+  if (it == d.end()) return false;
+  *out = it->second.respelling.empty() ? it->second.tokens : pronounce(it->second.respelling);
+  return true;
+}
+
+bool loadEnglishDictionary(const std::string& path, std::string* error) {
+  FILE* f = fopen(path.c_str(), "r");
+  if (!f) {
+    if (error) *error = "cannot open " + path;
+    return false;
+  }
+  char line[1024];
+  int n = 0;
+  while (fgets(line, sizeof line, f)) {
+    ++n;
+    std::string s(line);
+    if (const size_t hash = s.find('#'); hash != std::string::npos) s.resize(hash);
+    while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ' || s.back() == '\t')) s.pop_back();
+    if (s.empty()) continue;
+    const size_t tab = s.find('\t');
+    if (tab == std::string::npos) {
+      if (error) *error = path + ":" + std::to_string(n) + ": expected word<TAB>[[ARPAbet]] or word<TAB>respelling";
+      fclose(f);
+      return false;
+    }
+    const std::string word = lower(s.substr(0, tab));
+    std::string value = s.substr(tab + 1);
+    value.erase(0, value.find_first_not_of(" \t"));
+    UserEntry e;
+    if (value.size() > 4 && value.compare(0, 2, "[[") == 0 && value.compare(value.size() - 2, 2, "]]") == 0)
+      e.tokens = inlineTokens(std::string_view(value).substr(2, value.size() - 4));
+    else
+      e.respelling = lower(value);
+    userDictionary()[word] = std::move(e);
+  }
+  fclose(f);
+  return true;
 }
 
 struct WeakForm {
@@ -2868,7 +2972,7 @@ void EnglishReader::sayPhrase(char end) {
     // for a statement, + MEL_CONT_M / MEL_CONT_F st before a comma: puhuja's phrases end 4.5 st under their median,
     // the reference readers' 2.0-3.4, two female reference voices 1.4-1.5.
     { static const float kFinM = param("MEL_FIN_M", 0.0f), kFinF = param("MEL_FIN_F", 0.0f),
-                         kContM = param("MEL_CONT_M", 0.0f), kContF = param("MEL_CONT_F", 0.0f);
+                         kContM = param("MEL_CONT_M", 1.5f), kContF = param("MEL_CONT_F", 1.5f);
       const bool fem = synth_.female();
       const float d = final ? (fem ? kFinF : kFinM) : (fem ? kContF : kContM);
       if (d != 0 && phrase_.size() > 1 && !question) target += d; }
@@ -2998,15 +3102,21 @@ void EnglishReader::sayPhrase(char end) {
   //    many st inside itself (a peak and a fall, H* L; it then has no L+H* dip); MEL_HL_NUC_* the same on the nucleus.
   {
     const bool fem = synth_.female();
-    auto kv = [&](const char* m, const char* f) { return param(fem ? f : m, fem ? 1e30f : 1e30f); };
-    static const float kRange = [&] { float v = kv("MEL_RANGE_M", "MEL_RANGE_F"); return v > 1e29f ? 1.0f : v; }();
-    static const float kStart = [&] { float v = kv("MEL_START_M", "MEL_START_F"); return v > 1e29f ? 0.0f : v; }();
-    static const float kAcc = [&] { float v = kv("MEL_ACC_M", "MEL_ACC_F"); return v > 1e29f ? (fem ? 0.0f : 1.5f) : v; /* male 1.5: deployed */ }();
-    static const float kLead = [&] { float v = kv("MEL_LEAD_M", "MEL_LEAD_F"); return v > 1e29f ? (fem ? 0.0f : -2.0f) : v; /* male -2: deployed */ }();
-    static const float kTrail = [&] { float v = kv("MEL_TRAIL_M", "MEL_TRAIL_F"); return v > 1e29f ? 0.0f : v; }();
-    static const float kDecl = [&] { float v = kv("MEL_DECL_M", "MEL_DECL_F"); return v > 1e29f ? 0.0f : v; }();
-    static const float kHl = [&] { float v = kv("MEL_HL_M", "MEL_HL_F"); return v > 1e29f ? 0.0f : v; }();
-    static const float kHlNuc = [&] { float v = kv("MEL_HL_NUC_M", "MEL_HL_NUC_F"); return v > 1e29f ? 0.0f : v; }();
+    // Both voices' values, read once ([0] male, [1] female; unset: the default given): one static chosen by the
+    // first voice to come here gave every voice of a process its values, a duet's second voice the first's.
+    struct MelKnob {
+      float v[2];
+      MelKnob(const char* m, const char* f, float dm, float df) {
+        const float x = param(m, 1e30f), y = param(f, 1e30f);
+        v[0] = x > 1e29f ? dm : x, v[1] = y > 1e29f ? df : y;
+      }
+    };
+    static const MelKnob kRangeV("MEL_RANGE_M", "MEL_RANGE_F", 1.0f, 1.0f), kStartV("MEL_START_M", "MEL_START_F", 0.0f, 0.0f),
+        kAccV("MEL_ACC_M", "MEL_ACC_F", 1.5f, 0.0f) /* male 1.5: deployed */, kLeadV("MEL_LEAD_M", "MEL_LEAD_F", -2.0f, 0.0f) /* male -2: deployed */,
+        kTrailV("MEL_TRAIL_M", "MEL_TRAIL_F", 0.0f, 0.0f), kDeclV("MEL_DECL_M", "MEL_DECL_F", 0.0f, 0.0f),
+        kHlV("MEL_HL_M", "MEL_HL_F", 0.0f, 0.0f), kHlNucV("MEL_HL_NUC_M", "MEL_HL_NUC_F", 0.0f, 0.0f);
+    const float kRange = kRangeV.v[fem], kStart = kStartV.v[fem], kAcc = kAccV.v[fem], kLead = kLeadV.v[fem],
+                kTrail = kTrailV.v[fem], kDecl = kDeclV.v[fem], kHl = kHlV.v[fem], kHlNuc = kHlNucV.v[fem];
     if (phrase_.size() > 1 && !syl.empty()) {
       if (kRange != 1.0f) {
         float mean = 0;
@@ -3465,7 +3575,9 @@ void EnglishReader::sayPhrase(char end) {
         }
         // The standalone ɪ x EN_IH_LEN, in a one-syllable word x EN_IH_MONO_LEN as well (IH agent 2026-11-11 lab knobs; 1 / 1:
         // as before; "fill" 234 ms, "big" 250 ms on the male voice, near "feel"'s iː 247: a tense-vowel length).
-        static const float kIhLen = param("EN_IH_LEN", 1.0003866f), kIhMonoLen = param("EN_IH_MONO_LEN", 1.0f);
+        static const VoiceKnob kIhLenV("EN_IH_LEN", 1.0003866f);  // (per voice: a duet's voices each their own)
+        const float kIhLen = kIhLenV(synth_.female());
+        static const float kIhMonoLen = param("EN_IH_MONO_LEN", 1.0f);
         if (s.n == 1 && s.ph[0] == Ph::IH && (kIhLen != 1.0f || kIhMonoLen != 1.0f)) {
           int vowels = 0;
           for (size_t q = 0; q < tokens.size(); ++q) vowels += isVowelToken(tokens[q]);
@@ -4159,6 +4271,13 @@ void EnglishReader::push(std::string_view input) {
   // The unfinished last word waits for the next call (or flush): the rules
   // below look one character ahead and back ("21st", "1,000", "$3.50",
   // "--"), and a word split between two calls was read in two pieces.
+  if (!flushing_) {  // an inline [[...]] not yet closed waits too (it has spaces inside)
+    const size_t open = text.rfind("[[");
+    if (open != std::string_view::npos && text.find("]]", open) == std::string_view::npos && text.size() - open < kMaxHeldBack) {
+      pending_ = std::string(text.substr(open)) + pending_;
+      text = text.substr(0, open);
+    }
+  }
   if (!flushing_) {
     const size_t ws = text.find_last_of(" \t\n\r");
     const size_t keep = ws == std::string_view::npos ? 0 : ws + 1;
@@ -4171,6 +4290,17 @@ void EnglishReader::push(std::string_view input) {
   for (size_t i = 0; i < text.size(); ++i) {
     lookPos_ = i;
     unsigned char c = static_cast<unsigned char>(text[i]);
+    // [[HH AH0 L OW1]]: a word in ARPAbet, as given (idea 171).
+    if (c == '[' && i + 1 < text.size() && text[i + 1] == '[') {
+      const size_t close = text.find("]]", i + 2);
+      if (close != std::string_view::npos) {
+        endWord();
+        ++sourceWord_;
+        addWord("[[" + std::string(text.substr(i + 2, close - i - 2)) + "]]");
+        i = close + 1;
+        continue;
+      }
+    }
     // £ and €: currencies like $; °, °C, °F: degrees.
     if (c == 0xc2 && i + 1 < text.size() && static_cast<unsigned char>(text[i + 1]) == 0xa3) {
       endWord();

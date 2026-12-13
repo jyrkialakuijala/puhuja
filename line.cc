@@ -95,7 +95,8 @@ void TransmissionLine::init(float length, float fs, int sections) {
   // Courant number under 0.98: at 48 kHz x 4 and 17.5 cm, 64 sections of
   // 2.7 mm give 0.67; the formants moved under 1 % against 86 sections.
   if (sections > 0) n_ = std::min({sections, kMaxSections, static_cast<int>(length * 0.98f / (kC * dt_))});
-  dx_ = length / n_;
+  dx_ = dxGeo_ = length / n_;
+  dxLeft_ = 0;
   invDx_ = 1.0f / dx_;
   blocks_ = (n_ + kBlock - 1) / kBlock;
   for (int k = 0; k < kMaxSections; ++k) {
@@ -112,10 +113,19 @@ void TransmissionLine::init(float length, float fs, int sections) {
   coefficients();
 }
 
-void TransmissionLine::setLength(float length) {
+void TransmissionLine::setLength(float length, bool glide) {
   // Never below what keeps c dt / dx under 0.98 for this many sections.
-  dx_ = std::max(length / n_, kC * dt_ / 0.98f);
-  invDx_ = 1.0f / dx_;
+  // (glide: LINE_LEN_GLIDE, the section length reaches the new value over the kGlide substeps to the next call, with the
+  // areas; dx() gives the new value at once, for the caller's geometry)
+  dxGeo_ = std::max(length / n_, kC * dt_ / 0.98f);
+  if (glide) {
+    dxStep_ = (dxGeo_ - dx_) * (1.0f / kGlide);
+    dxLeft_ = kGlide;
+  } else {
+    dx_ = dxGeo_;
+    invDx_ = 1.0f / dx_;
+    dxLeft_ = 0;
+  }
 }
 
 void TransmissionLine::setAreas(const std::vector<float>& a, bool glide) {
@@ -285,27 +295,12 @@ constexpr float kMuAir = 1.86e-4f;
 const float kReSlitFactor = 2.0f * TransmissionLine::kRho / (kMuAir * kGlottisLength);
 constexpr float kReRoundFactor = 2.0f * TransmissionLine::kRho / kMuAir;
 
-// The generator's first form, on int64_t: its += overflowed and rot() shifted negative values left, both undefined
-// behaviour (UBSan; review cpp.md B4), and its >> is arithmetic, so rot() was no rotation. Here the same sequence in
-// unsigned arithmetic (wrapping, as the compiler did it; bit-identical output): >> stays arithmetic (sar).
-uint64_t sar(uint64_t a, int shift) { return static_cast<uint64_t>(static_cast<int64_t>(a) >> shift); }
-uint64_t rotOld(uint64_t a, int shift) { return sar(a, shift) | (a << (64 - shift)); }
-
-// LINE_NOISE_RNG 1: filters.h's nextNoise (rng.h's generator, fixedRng_), uniform in [-1, 1). The first form's output lies in [-2, 0) (mean -1.12,
-// 62 % below -1): harmless while every consumer is high-passed, but a thump on each fricative on a path that is not
-// (review dsp.md B4). A different sequence, so a different draw of every hiss: not yet heard.
-const bool kNoiseRngFixed = param("LINE_NOISE_RNG", 0.0f) > 0;
 }  // namespace
 
-float VocalTractLine::noise() {
-  if (kNoiseRngFixed) return nextNoise(fixedRng_);
-  rng_ += rotOld(rng_, 15);
-  rng_ ^= sar(rng_, 17);
-  rng_ += rotOld(rng_, 31);
-  rng_ ^= rotOld(rng_, 23);
-  rng_ += rotOld(rng_, 11);
-  return static_cast<float>(static_cast<int64_t>(rng_)) * (1.0f / 9223372036854775808.0f) - 1.0f;
-}
+// The frication noise: rng.h's generator, uniform in [-1, 1) (owner 2026-12-11: "make noise generator in tract [-1, 1]").
+// Until then a home-made generator whose output lay in [-2, 0) (mean -1.12, sd 0.56): a DC offset in the source wherever
+// the jet's high-pass (noiseHpA_) is off. Same spread (sd 0.58), a different draw of every hiss.
+float VocalTractLine::noise() { return nextNoise(rng_); }
 
 void TransmissionLine::addSinus(int k, float volume, float neckArea, float neckLength, float q) {
   if (nSinus_ >= 4) return;
@@ -387,7 +382,7 @@ void VocalTractLine::setFemale(bool female) {
   // the glottis, tuned to LINE_PIRIFORM_HZ (0: none; _F: the female's, < 0: the male's): its zero makes the trough that
   // real voices have between F3 / F4 and the 5 kHz region (Dang & Honda 1997). deployed156's male LTAS sat 6-9 dB over
   // the reference readings at 3-4 kHz. LINE_PIRIFORM_V: the volume (cm^3, both sides), _A the neck area, _Q the loss.
-  static const float pfHz = param("LINE_PIRIFORM_HZ", 0.0f), pfHzF = param("LINE_PIRIFORM_HZ_F", 0.0f);
+  static const float pfHz = param("LINE_PIRIFORM_HZ", 4300.0f), pfHzF = param("LINE_PIRIFORM_HZ_F", 4800.0f);
   static const float pfV = param("LINE_PIRIFORM_V", 2.0f), pfA = param("LINE_PIRIFORM_A", 1.0f);
   static const float pfQ = param("LINE_PIRIFORM_Q", 4.0f), pfAt = param("LINE_PIRIFORM_AT", 1.5f);
   // ... and the oral walls' damping per voice (LINE_WALL_B x LINE_ORAL_WALL_X; _F the female's, < 0: the male's):
@@ -497,6 +492,7 @@ void VocalTractLine::init(float fs, float nasalScale) {
   aaNoise_ = 1.0f - std::exp(kM2PiL * kNoiseLp /* 2026-11-04: the search had 2265 (s heard as f); 6000: initial s 3 -> 8 of 10 (word test), 4000 matched the readers' s level; Jyrki: 5000 */ * dt_);  // the readers' s peaks at 8-12 kHz (goog "house"); at 5.5 kHz the line's s had its energy at 4-6 kHz
   aaNoiseDef_ = aaNoise_;
   out_ = uNasal_ = an_ = 0;
+  anT_ = -1, anStep_ = 0, subSinceShape_ = 0;
 }
 
 void VocalTractLine::setNoiseLp(float hz, bool asDefault) {
@@ -515,7 +511,12 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
   // 2026-11-02). (Re-initialising the line here wiped its state every
   // update, 2026-11-01.)
   const float shapeLength = std::clamp(length + closureExtra_, 15.5f, 19.5f);  // (the hump's place x is a share of the tube that exists: with an unclamped 32 cm every constriction fell past the lips, 2026-11-02)
-  oral_.setLength(shapeLength);
+  // LINE_LEN_GLIDE (0: off; 2026-12-09): the section length glides over the 16 substeps to the next call instead of
+  // stepping every 4th sample. Every coefficient of the line, and the walls' radiating surface, stepped with it: bursts
+  // of a pure 12 kHz tone, 15-65 ms long, inside voiceless stops and f while the length moves (ref/ping/tools/tonal.py
+  // on the Kennedy text: female 21 lone tones per minute at 12 kHz, 0.7 with the glide; male 3.0 -> 1.3).
+  static const bool kLenGlide = param("LINE_LEN_GLIDE", 0.0f) > 0;
+  oral_.setLength(shapeLength, kLenGlide);
   noiseK_ = -1;
   // The constriction: a cosine^2 hump in log area down to ac, 1 cm wide each
   // way, at x. Its depth fades in as ac falls from 1.0 to 0.7 cm^2 (switched
@@ -604,9 +605,23 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
   if (!(x >= 0 && depth > 0)) oral_.setSectionLoss(0, 0, 1.0f);
   oral_.setAreas(a);
   velumK_ = std::min(oral_.sections() - 2, static_cast<int>(0.55f * oral_.sections()));
-  an_ = std::max(an * kVelumScale, 1e-3f);  // never shut by a switch: the orifice loss closes it
-  velarG_ = dt_ * an_ * (1.0f / TransmissionLine::kRho) * nasal_.invDx();
-  velarInv2A2_ = 1.0f / (2.0f * an_ * an_);
+  // The port's area: never shut by a switch, the orifice loss closes it. It glides to the new value over the substeps
+  // until the next call (LINE_VELUM_GLIDE 1; 0: a step at each call, as before 2026-12-11). Stepped every 4th sample,
+  // a closing port (whose loss grows as 1 / an^2) modulated the nasal flow at 12 kHz: in the female "and today" the
+  // velum's last 3 ms put 6x the energy above 8 kHz into the d's first pulse, the closure's largest sample step (0.24),
+  // and where the pulse fell against the closing moved it from 0.08 to 0.30 with any timing change.
+  static const bool kVelumGlide = param("LINE_VELUM_GLIDE", 1.0f) != 0;
+  const float anT = std::max(an * kVelumScale, 1e-3f);
+  if (kVelumGlide && anT_ >= 0 && subSinceShape_ > 0) {
+    anT_ = anT;
+    anStep_ = (anT - an_) / static_cast<float>(subSinceShape_);
+  } else {
+    an_ = anT_ = anT;
+    anStep_ = 0;
+    velarG_ = dt_ * an_ * (1.0f / TransmissionLine::kRho) * nasal_.invDx();
+    velarInv2A2_ = 1.0f / (2.0f * an_ * an_);
+  }
+  subSinceShape_ = 0;
   static int calls = 0;
   static const bool kShapeTrace = std::getenv("PUHUJA_LINE_TRACE") != nullptr;  // (read once: this runs every 4th sample)
   if (kShapeTrace && (calls++ % 50) == 0) {
@@ -629,6 +644,13 @@ float VocalTractLine::substep(float u0) {
   // port at 329 Hz (the cowbell on every nasal before a voiceless sound,
   // Jyrki 2026-11-01). The loss grows as 1/an^2, so a closing port shuts
   // itself; no switch.
+  ++subSinceShape_;
+  if (anStep_ != 0) {  // (LINE_VELUM_GLIDE)
+    an_ += anStep_;
+    if ((anStep_ > 0) == (an_ >= anT_)) an_ = anT_, anStep_ = 0;
+    velarG_ = dt_ * an_ * (1.0f / TransmissionLine::kRho) * nasal_.invDx();
+    velarInv2A2_ = 1.0f / (2.0f * an_ * an_);
+  }
   {
     const float rho = TransmissionLine::kRho;
     float dp;
@@ -1057,9 +1079,13 @@ float VocalTractLine::substep(float u0) {
       // glottal flow (ʤ: ~200 cm^3/s) and its resistance went x LINE_EXPAND_RET in one substep; the cavity pressure
       // went 4200 -> 8400 dyn/cm^2 within a millisecond behind the just opening slit: a click of 0.76 ("huge") ..
       // 1.3 ("an orange") x the vowel's peak. Its conductance now fades over this while it still takes air (it gives
-      // air back as before). LINE_EXPAND_PHYS_OFF_FRIC 1: only a closure released into a fricative.
+      // air back as before). LINE_EXPAND_PHYS_OFF_FRIC 1: only a closure released into a fricative; 0 (since 2026-12-10):
+      // every release. The "into a fricative" flag was set when a stop was planned, so it belonged to whichever stop the
+      // planner had reached and many releases faded by accident ("break" in "to break the bonds" did, by the d of
+      // "bonds"); set at the closure, b -> r rang (ping 19 -> 42 dB). Owner on base / new / new2: "I don't hear a clear
+      // difference, consider taking new2".
       static const float kExpOffMs = param("LINE_EXPAND_PHYS_OFF_MS", 15.0f);
-      static const bool kExpOffFricOnly = param("LINE_EXPAND_PHYS_OFF_FRIC", 1.0f) > 0;
+      static const bool kExpOffFricOnly = param("LINE_EXPAND_PHYS_OFF_FRIC", 0.0f) > 0;
       if (on) expOff_ = 1.0f;
       else if (kExpOffMs > 0 && expOff_ > 0) {
         expOff_ = !kExpOffFricOnly || expandOffAllowed_ || expandOffHandover_ ? expOff_ - dt_ / (0.001f * kExpOffMs) : 0.0f;

@@ -74,11 +74,11 @@ class TransmissionLine {
   // blocks) lowers the Courant number instead, which is stable too.
   void init(float length, float fs, int sections = 0);
   int sections() const { return n_; }
-  float dx() const { return dx_; }
+  float dx() const { return dxGeo_; }  // (the length set last: dx_ itself may still be gliding to it, setLength)
   float invDx() const { return invDx_; }
   // The tract's length from this output sample on (the section count stays;
   // the section length follows, within the Courant limit).
-  void setLength(float length);
+  void setLength(float length, bool glide = false);
   // The area function (cm^2 per section): glided to over kGlide substeps, or
   // set at once (glide = false, for a static start).
   void setAreas(const std::vector<float>& a, bool glide = true);
@@ -152,6 +152,9 @@ class TransmissionLine {
   // areas every substep, so the Courant condition holds throughout (gliding
   // cU and cP separately could breach it mid-glide, review 2026-11-01).
   static constexpr int kGlide = 16;
+ public:
+  static constexpr int kGlideSteps = kGlide;  // (the substeps between two setAreas calls: what else glides uses it)
+ private:
   int glideLeft_ = 0;
   alignas(64) float aTarget_[kMaxSections] = {};
   alignas(64) float aStep_[kMaxSections] = {};  // per-substep area ratio
@@ -164,6 +167,7 @@ class TransmissionLine {
   void exactRoots() { for (int k = 0; k < n_; ++k) { invA_[k] = 1.0f / a_[k]; sqrtA_[k] = std::sqrt(a_[k]); } }
   void glideStep() {  // one substep of the glide, then the coefficients
     --glideLeft_;
+    if (dxLeft_ > 0) { dx_ = --dxLeft_ > 0 ? dx_ + dxStep_ : dxGeo_; invDx_ = 1.0f / dx_; }  // (LINE_LEN_GLIDE)
     for (int k = 0; k < n_; ++k) { a_[k] *= aStep_[k]; invA_[k] *= invStep_[k]; sqrtA_[k] *= sqrtStep_[k]; }
     coefficients();
   }
@@ -192,6 +196,7 @@ class TransmissionLine {
  private:
   float lungDc_ = 0;  // the slow part of the lung-to-trachea pressure difference (driven through kLungR)
   float uL_ = 0, uN_ = 0, prevUN_ = 0, radiated_ = 0;
+  float dxGeo_ = 0, dxStep_ = 0; int dxLeft_ = 0;  // LINE_LEN_GLIDE: the length set last; dx_ on its way to it
 };
 
 }  // namespace puhuja
@@ -333,7 +338,7 @@ class VocalTractLine {
   // The nose trees' unevenness drawn on this seed (default 2; 0: the fixed one before 2026-12-10), now if the line is built, else when it is. Not
   // the frication noise's reseed: a nose is redrawn only between sounds (from pajupilli's copy, 2026-12-07).
   void setNoseSeed(uint64_t s) { noseSeed_ = s; if (nTree_) ntreeInit(); }
-  void reseed(uint64_t s) { rng_ = s | 1; fixedRng_.reseed(s); }  // PUHUJA_SEED: the frication noise starts over from s (never 0)
+  void reseed(uint64_t s) { rng_.reseed(s); }  // PUHUJA_SEED: the frication noise starts over from s
 
  private:
   float noise();
@@ -367,6 +372,10 @@ class VocalTractLine {
   float nasKf_ = -1.0f, nasKfT_ = -1.0f, nasKStep_ = 0.0f, nasKw_ = 0.0f;  // NASAL2 agent33: the coupling point (sections; < 0: off)
   int nasK0_ = 0;
   float velarG_ = 0, velarInv2A2_ = 0;  // dt an / (rho dx_nasal) and 1 / (2 an^2), set with an_
+  // LINE_VELUM_GLIDE: the port's area glides to setShape()'s value over the substeps until the next setShape() (the
+  // interval before), instead of stepping at each (every 4th sample)
+  float anT_ = -1, anStep_ = 0;
+  int subSinceShape_ = 0;
   float fricGain_ = 0, aspGain_ = 0, glotArea_ = 0.05f;
   int lastNoiseK_ = -1, moveFromK_ = -1; float moveW_ = 0;
   float reLp_ = 0;  // LINE_NOISE_RE_MS: the jet's Reynolds number, low-passed
@@ -408,8 +417,6 @@ class VocalTractLine {
   float nasRadScale_ = 1.0f, nasHfFc_ = 1000.0f, nasalScale_ = 1.0f;  // NASAL agent32: the nasal walls' radiation x this (setNasalRad); the nasal HF loss corner
   float uAcc_ = 0, prevMean_ = 0;
   int subCount_ = 0;
-  // The frication noise's state. Unsigned: the generator's signed form overflowed (UB; review cpp.md B4, dsp.md B4).
-  uint64_t rng_ = 1611686018427387904ull;
   // LINE_NOISE_SOFT (2026-11-22, the tsirp / klumbgn root cause): the slit jet's Reynolds number averaged over about a
   // pitch period (two poles) and the drive's envelope (two poles, attack / release). Last, so the members before keep their place.
   float softRe_[2] = {}, softEnv_[2] = {};
@@ -417,7 +424,7 @@ class VocalTractLine {
   float softHoldA_ = -1.0f, softHoldRe_ = 0;  // the area and the mean Re while the envelope was last fed (LINE_NOISE_SOFT_HOLD)
   float winMin_[32] = {}, winSum_[32] = {}, winMinOld_ = 0, winSumOld_ = 0; int winI_ = 0, winN_ = 0;  // (LINE_NOISE_SOFT_WIN_MS)
   float softA_ = -1.0f; int softK_ = -1;  // the area and place a substep ago (is the constriction opening?)
-  Rng fixedRng_{1611686018427387904ull};  // LINE_NOISE_RNG 1's generator (rng.h)
+  Rng rng_{1611686018427387904ull};  // the frication noise's generator (rng.h), uniform in [-1, 1)
   // LINE_NASAL_SPLIT (owner 2026-12-03: "the nose has many resonances ... it likely will improve the 'ng' sound and 'n'
   // and 'm'"): the septum splits the nose at the choanae into two passages that are never quite alike (Dang & Honda
   // 1996: the asymmetry adds pole-zero pairs). nasal_ is then the nasopharynx and the left passage, nasR_ the right
