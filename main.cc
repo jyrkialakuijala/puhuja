@@ -158,6 +158,8 @@ void usage(FILE* f) {
       "  -g2p-raw      the candidate before the stored corrections (letter rules, prefixes)\n"
       "  -chunk N      feed the text N bytes at a time (for testing streaming)\n"
       "  -chunk-seed S feed the text in pieces of 1-16 bytes drawn from seed S (testing streaming)\n"
+      "  PUHUJA_STOP_AFTER=s  end the output s seconds after the last sound (the samples before unchanged;\n"
+      "                not with -duet)\n"
       "  PUHUJA_SEED=n the noise and fold jitter start from seed n (not 0), and start over at each\n"
       "                stdin line from n and the line's text (PUHUJA_SEED_LINES=0: only at the start)\n"
       "  PUHUJA_NOSE=n  the nose's uneven cells drawn on seed n: a speaker's own nose (unset: 2; 0: the old fixed one)\n"
@@ -508,7 +510,22 @@ int main(int argc, char** argv) {
   }
   synth.pushText(" ");  // let the last vowel fade out
   synth.finish();
-  drain();
+  // PUHUJA_STOP_AFTER=s: end the output s seconds after the last sound's label (the fade-out after it is not
+  // rendered). The samples before are the same as without it; for the knob search, which cuts each word at its end
+  // + 0.10 s and never uses the rest (tools/knob_fast.py, 2026-12-12).
+  const char* stopEnv = duetText ? nullptr : std::getenv("PUHUJA_STOP_AFTER");
+  if (stopEnv) {
+    double last = 0;
+    for (const auto& l : synth.labels())
+      if (l.symbol != "_" && l.end > last) last = l.end;
+    const uint64_t limit = static_cast<uint64_t>((last + std::atof(stopEnv)) * 48000.0);
+    size_t n;
+    while (total < limit && (n = synth.pull(buf, static_cast<size_t>(std::min<uint64_t>(1024, limit - total)))) > 0)
+      emit(buf, n);
+    fflush(out);
+  } else {
+    drain();
+  }
   if (duetText) {  // the two voices summed, as two speakers in one place
     duetThread.join();
     firstOut.resize(std::max(firstOut.size(), duetOut.size()), 0.0f);
