@@ -3870,6 +3870,16 @@ void EnglishReader::sayPhrase(char end) {
             if (w == 0 && phrase_.size() > 1) db += kPinitDb;
             if (w + 1 == phrase_.size() && phrase_.size() > 1) db += sentenceEnd_ ? kSfinDb : kCfinDb;
           }
+          // The phrase's tail: a vowel after its last accent (the nucleus), not its last, + EN_POSTNUC_DB; the phrase's last
+          // vowel + EN_LAST_V_DB (0: as before). The word-final cuts above take the whole last word, which holds both;
+          // the reference readings keep these apart (OLS over Kennedy, CTC-aligned, 2026-12-14: post-nuclear -2.8..-4.4 dB,
+          // the last syllable -3.1..-3.6 dB besides; puhuja's last syllable 2 dB under that).
+          {
+            static const float kPostNucDb = param("EN_POSTNUC_DB", -1.0f), kLastVDb = param("EN_LAST_V_DB", 1.8f);
+            const bool lastV = si == syl.size() && syl.size() > 1;
+            if (lastV) db += kLastVDb;
+            else if (lastAccent >= 0 && static_cast<int>(si) - 1 > lastAccent) db += kPostNucDb;
+          }
           if (phrase_[w].accent && vn[strlen(vn) - 1] == '1') db += kAccentDb;
           else if (!phrase_[w].accent) db += kFunctionWordDb;
           { static const float kEmoDb = param("EN_EMOTIVE_DB", 1.41509434f); if (kEmoDb != 0 && isEmotiveWord(phrase_[w].text)) db += kEmoDb; }
