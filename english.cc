@@ -2090,11 +2090,11 @@ void applyForeign(std::vector<EnglishReader::Word>& phrase, const ForeignWord (&
 }
 
 // Loudness shape of a phrase (dB, vowels).
-const float kArcStartDb = param("EN_ARC_START_DB", 0.97094432f), kArcEndDb = param("EN_ARC_END_DB", -2.1459072f);  // (-3: with the end release too steep)
+const float kArcStartDb = param("EN_ARC_START_DB", 1.8f), kArcEndDb = param("EN_ARC_END_DB", -2.6f);  // (-3: with the end release too steep)
 static const float kCreakBelow = param("EN_CREAK_BELOW", -6.5f);  // st: statement endings this low get creaky voice (-5: nearly all)
 constexpr float kPressedAccent = 0.9f, kLaxUnstressed = 1.08f, kLaxFinal = 1.12f;  // glottal opening
-const float kAccentDb = param("EN_ACCENT_DB", 1.39904604f), kFunctionWordDb = param("EN_FUNC_WORD_DB", -1.55882353f);
-const float kSecondaryDb = param("kSecondaryDb", -4.2765676f), kUnstressedDb = param("kUnstressedDb", 1.9538567f);
+const float kAccentDb = param("EN_ACCENT_DB", 1.39904604f), kFunctionWordDb = param("EN_FUNC_WORD_DB", -0.5f);
+const float kSecondaryDb = param("kSecondaryDb", -4.2765676f), kUnstressedDb = param("kUnstressedDb", 0.5f);
 const float kSecondaryPreDb = param("kSecondaryPreDb", 2.763968f);  // a secondary stress before the primary (see the level rule; Jyrki 2026-11-06: "gen-sp4 is the best, but probably sp3 would be better", then "sp3 is better"; kennedy 788 vs 798)
 const float kSecondaryVowelLength = param("kSecondaryVowelLength", 1.3609469f) /* cost 0.0307218938484690 wobble */ /* 1.19 from the timing search made the secondary-stress syllable as long as the primary */, kInitialRLength = 1.0f;
 // A word-initial ɹ before a vowel ("revolution", "republics", "rights") is a
@@ -3865,7 +3865,7 @@ void EnglishReader::sayPhrase(char end) {
           // EN_SFINAL_DB, a comma phrase's last word + EN_CFINAL_DB: against the reference Kennedy readings puhuja's
           // phrase-initial words were 2.5 dB too soft and its sentence-final words 1.9 dB (comma-final 0.7) too loud.
           {
-            static const float kPinitDb = param("EN_PINIT_DB", -1.3927108f), kSfinDb = param("EN_SFINAL_DB", -1.5683253f),
+            static const float kPinitDb = param("EN_PINIT_DB", 0.5f), kSfinDb = param("EN_SFINAL_DB", -1.5683253f),
                                kCfinDb = param("EN_CFINAL_DB", -0.51960784f);
             if (w == 0 && phrase_.size() > 1) db += kPinitDb;
             if (w + 1 == phrase_.size() && phrase_.size() > 1) db += sentenceEnd_ ? kSfinDb : kCfinDb;

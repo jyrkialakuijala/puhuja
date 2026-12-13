@@ -1953,7 +1953,7 @@ const float kCrEndAsp = param("CREAK_END_ASP", 1.80485863f), kCrEndPs = param("C
 const float kCrEndAg = param("CREAK_END_AG", 0.0f), kCrEndDiplo = param("CREAK_END_DIPLO", 0.0f);
 const float kCrEndJit = param("CREAK_END_JIT", 0.0f), kCrEndShim = param("CREAK_END_SHIM", 0.0f);
 const float kCrOnMs = param("CREAK_ON_MS", 99.987113f), kCrOnGap = param("CREAK_ON_GAP", 0.0f);
-const float kCrOnAsp = param("CREAK_ON_ASP", 0.0f), kCrOnPs = param("CREAK_ON_PS", 0.36878326f);
+const float kCrOnAsp = param("CREAK_ON_ASP", 0.0f), kCrOnPs = param("CREAK_ON_PS", 0.0f);
 const float kCrOnAg = param("CREAK_ON_AG", 0.0f), kCrFemX = param("CREAK_F_X", 0.96846427f);
 const float kCrMinWords = param("CREAK_MIN_WORDS", 2.1363917f);  // ... and of at least this many words (2: connected speech only)
 const bool kCrOn = kCrEndMs > 0 || kCrOnMs > 0;
@@ -9057,7 +9057,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // breathy opening's area LINE_VON_PRE_AG (kAgBreathy) and time LINE_VON_PRE_AG_MS (10), the kick's area / length
         // LINE_VON_KICK_AG / _MS (LINE_ONSET_KICK_AG / _MS), the kick that much earlier, inside the pause
         // (LINE_VON_KICK_LEAD_MS: a held glottal closure the breath presses against, then released into voice).
-        static const float kVonOnsetMs = param("LINE_VON_ONSET_MS", -1.0f), kVonPreAg = param("LINE_VON_PRE_AG", -1.0f),
+        static const float kVonOnsetMs = param("LINE_VON_ONSET_MS", 40.0f), kVonPreAg = param("LINE_VON_PRE_AG", -1.0f),
                            kVonPreAgMs = param("LINE_VON_PRE_AG_MS", -1.0f), kVonKickAg = param("LINE_VON_KICK_AG", -1.0f),
                            kVonKickMs = param("LINE_VON_KICK_MS", -1.0f), kVonKickLeadMs = param("LINE_VON_KICK_LEAD_MS", 0.0f);
         const bool von = in.cls == Cls::Vowel;
