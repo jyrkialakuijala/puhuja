@@ -3952,6 +3952,18 @@ void EnglishReader::sayPhrase(char end) {
           // The standalone ʊ's level, dB (EN_UH_DB; round-H ʊ agent, lab; 0: as before).
           static const float kUhDb = param("EN_UH_DB", 0.0f);
           if (s.n == 1 && s.ph[0] == Ph::UH) db += kUhDb;
+          // The high monophthongs' levels, dB (EN_IH_DB ɪ, EN_IY_DB i, EN_UW_DB u; _F the female's, < -90: the male's; 0: as
+          // before). With the vowel's other factors held, the reference readings' high vowels sit 0.2-0.7 dB under the
+          // others, puhuja's 3.6-4.2 (Kennedy, CTC-aligned, 2026-12-13): ɪ 2.3-2.8 dB short, the female's i and u ~2.5.
+          {
+            static const float kIhDb = param("EN_IH_DB", 5.0f), kIyDb = param("EN_IY_DB", 1.5f), kUwDb = param("EN_UW_DB", 1.5f);
+            static const float kIhDbF = param("EN_IH_DB_F", 3.6f), kIyDbF = param("EN_IY_DB_F", 4.0f), kUwDbF = param("EN_UW_DB_F", 3.6f);
+            const bool fem = synth_.female();
+            auto pick = [fem](float m, float f) { return fem && f > -90 ? f : m; };
+            if (baseName(tokens[i]) == "IH") db += pick(kIhDb, kIhDbF);
+            if (baseName(tokens[i]) == "IY") db += pick(kIyDb, kIyDbF);
+            if (baseName(tokens[i]) == "UW") db += pick(kUwDb, kUwDbF);
+          }
           // The ɔ and ɪ halves of ɔɪ, dB (EN_OY_AO_DB, EN_OY_IH_DB; OY agent 2026-11-10, lab: 0 = as before).
           static const float kOyAoDb = param("EN_OY_AO_DB", 0.0f), kOyIhDb = param("EN_OY_IH_DB", 0.0f);
           if (s.n == 2 && s.ph[0] == Ph::AO && s.ph[1] == Ph::IH) db += k == 0 ? kOyAoDb : kOyIhDb;
