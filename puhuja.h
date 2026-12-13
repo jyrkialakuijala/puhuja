@@ -749,6 +749,14 @@ class Synth {
   double pitchAnchorT_ = -1;
   float pitchAnchor_ = 1;
   std::deque<Event> events_;  // sorted by time
+  // The events tick() has applied, kept for the planner's look-backs (addEvent's clamp, addPressPulse): what the
+  // planner sees must not depend on how far rendering has got (chunk invariance). Trimmed by plan time only
+  // (trimPastEvents); the two latest press events are always kept.
+  std::deque<Event> pastEvents_;
+  int pastPress_ = 0;  // press events in pastEvents_
+  void trimPastEvents();
+  double frozenBefore() const;  // (the planner may still redraw keyframes from this time on)
+  bool keysCover(double t) const;  // (pull: the keyframes splineAt reads are queued)
   double timeline_ = 0;       // where the next phoneme starts (samples)
   // A pause's event that waits (after a final voiceless fricative or plosive): when it is due and when the pause
   // began; < 0: none waiting. See emit().

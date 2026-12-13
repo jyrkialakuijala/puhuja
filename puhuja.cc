@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <mutex>
 #include <cmath>
+#include <limits>
 
 namespace puhuja {
 
@@ -2557,7 +2558,7 @@ Synth::Synth(float sampleRate, float baseF0) : fs_(sampleRate), baseF0_(baseF0 >
   kPitchLag_ = 1.0f - std::exp(-1.0f / msToSamples(kPitchLagMs, fs_));
   kAspGainFollow_ = 1.0f - std::exp(-1.0f / msToSamples(3.0f, fs_));
   aspGainTarget_ = aspGainNow_ = kAspirationGain * kAspirationTiltGain;
-  kLookAheadSamples_ = std::max(kPitchLookAheadMs, kFormantLookAhead * kFormantTauMs[0]) * 0.001 * fs_;
+  kLookAheadSamples_ = std::max(kPitchLookAheadMs, (kFormantLookAhead + 1) * kFormantTauMs[0]) * 0.001 * fs_;  // (the formant read: ahead + tau)
   kCreakFollow_ = 1.0f - std::exp(-1.0f / msToSamples(20.0f, fs_));
   kAspBurstDecay_ = std::exp(-1.0f / msToSamples(kAspiratedAdductMs / 3.0f, fs_));
   shelfGain_ = std::pow(10.0f, kShelfDb / 20.0f) - 1.0f;
@@ -3607,9 +3608,25 @@ void Synth::addHeld(const Params& p, double t0, double dur, double a, double b, 
 // own time (it does not conflict with the airway movements, whose order
 // addEvent keeps by moving later ones).
 void Synth::addEventAt(const Event& e) {
+  static const bool kLateTrace = std::getenv("PUHUJA_LATE_TRACE") != nullptr;  // events planned behind rendering
+  if (kLateTrace && !finished_ && e.t <= t_ + 1)
+    std::fprintf(stderr, "late event t %.4f s, rendering at %.4f s\n", e.t / fs_, t_ / fs_);
   auto it = events_.end();
   while (it != events_.begin() && (it - 1)->t > e.t) --it;
   events_.insert(it, e);
+}
+
+// Drops applied events more than 10 s before the plan's time (none of the look-backs reaches that far; see
+// pastEvents_), keeping the two latest press events.
+void Synth::trimPastEvents() {
+  const double keepFrom = timeline_ - 10.0 * fs_;
+  while (!pastEvents_.empty() && pastEvents_.front().t < keepFrom) {
+    if (pastEvents_.front().press >= 0) {
+      if (pastPress_ <= 2) break;
+      --pastPress_;
+    }
+    pastEvents_.pop_front();
+  }
 }
 
 // The fields an event sets (one bit per thing it changes; tick() applies each
@@ -3649,18 +3666,30 @@ void Synth::addEvent(const Event& e, int srcLine) {
   static const bool kPerField = param("SYNTH_EVENT_CLAMP", 1.0f) > 0;
   static const bool kTrace = std::getenv("PUHUJA_CLAMP_TRACE") != nullptr;  // clamps over 1 ms, with the caller's line
   Event ev = e;
-  if (events_.empty()) {
+  trimPastEvents();
+  if (events_.empty() && pastEvents_.empty()) {
     events_.push_back(ev);
     return;
   }
   if (!kPerField) {
+    if (events_.empty()) {
+      events_.push_back(ev);
+      return;
+    }
     ev.t = std::max(ev.t, events_.back().t);
   } else {
     const uint64_t m = eventFields(ev);
+    bool found = false;
     for (auto it = events_.rbegin(); it != events_.rend(); ++it)
       if (eventFields(*it) & m) {
         ev.t = std::max(ev.t, it->t);
+        found = true;
         break;
+      }
+    for (auto it = pastEvents_.rbegin(); !found && it != pastEvents_.rend(); ++it)  // (applied already)
+      if (eventFields(*it) & m) {
+        ev.t = std::max(ev.t, it->t);
+        found = true;
       }
   }
   if (kTrace && ev.t - e.t > 0.001 * fs_)
@@ -3682,30 +3711,37 @@ void Synth::addPressPulse(double peak, double lowBound, float amount, float rise
   if (fallMs < 0) fallMs = kLinePulseFallMs;
   double rise = std::max(peak - riseMs * ms, lowBound);
   const double end = peak + fallMs * ms;
-  float base = pressTo_;  // the target in force at the rise
-  for (auto it = events_.rbegin(); it != events_.rend(); ++it) {
-    if (it->press < 0 || it->t >= end) continue;
-    base = it->press;
-    float before = pressTo_;  // ... and the one before it
-    for (auto jt = it + 1; jt != events_.rend(); ++jt)
-      if (jt->press >= 0) {
-        before = jt->press;
+  // The applied events and the queued ones, in order: what is planned, however far rendering has got.
+  trimPastEvents();
+  std::vector<const Event*> all;
+  all.reserve(pastEvents_.size() + events_.size());
+  for (const Event& q : pastEvents_) all.push_back(&q);
+  for (const Event& q : events_) all.push_back(&q);
+  float base = 1.0f;  // the target in force at the rise (the start value of pressTo_)
+  for (auto it = all.rbegin(); it != all.rend(); ++it) {
+    const Event* ip = *it;
+    if (ip->press < 0 || ip->t >= end) continue;
+    base = ip->press;
+    float before = 1.0f;  // ... and the one before it
+    for (auto jt = it + 1; jt != all.rend(); ++jt)
+      if ((*jt)->press >= 0) {
+        before = (*jt)->press;
         break;
       }
     const bool resume = before < base - 1e-3f;  // the rise after a pause
-    if (it->t >= peak - 2 * ms && !resume) return;  // another movement in the way
-    if (it->t >= rise) {
+    if (ip->t >= peak - 2 * ms && !resume) return;  // another movement in the way
+    if (ip->t >= rise) {
       // A movement to speech pressure under way: the push starts from it.
       // After a pause it peaks where that rise ends; pushed within 5 ms
       // from the pause's zero, the f of "Food." began with a click as loud
       // as the vowel.
-      rise = it->t + 1;
-      if (resume) peak = std::max(peak, it->t + it->pressMs * ms);
+      rise = ip->t + 1;
+      if (resume) peak = std::max(peak, ip->t + ip->pressMs * ms);
     }
     break;
   }
-  for (const Event& q : events_)  // (the peak may have moved later)
-    if (q.press >= 0 && q.t >= rise && q.t < peak + fallMs * ms) return;
+  for (const Event* q : all)  // (the peak may have moved later)
+    if (q->press >= 0 && q->t >= rise && q->t < peak + fallMs * ms) return;
   if (std::fabs(base - 1.0f) > 1e-3f || peak - rise < 2 * ms) return;
   for (int k = 0; k < 2; ++k) {
     Event pe{k == 0 ? rise : peak};
@@ -12803,6 +12839,40 @@ float Synth::splineAt(int i, double t) const {
   return p1 + s * (m1 + s * (c2 + s * c3));
 }
 
+// Whether the queued keyframes hold everything splineAt reads up to time t: the pitch spline (every keyframe) and
+// the formant spline (the points that are not held targets' edges) each need two keyframes after t, the Catmull-Rom
+// segment's end and the one after it. Without them the spline clamps at the queue's end, and the output depended on
+// how the text was split into pushes (Finnish, pushed a few bytes at a time, differed from 0.45 s; 2026-12-13).
+//
+// And only keyframes the planner will not change any more (frozenBefore): it redraws queued keyframes when a later
+// sound comes (the pitch back to the last vowel's centre, a phrase's onset pitch back to the pause, the h's formants,
+// the consonants waiting for the next vowel's formants), and a segment rendered before that had used the old values.
+double Synth::frozenBefore() const {
+  double f = std::numeric_limits<double>::infinity();
+  if (pitchAnchorT_ >= 0) f = std::min(f, pitchAnchorT_ + 0.5);  // (kf.t > pitchAnchorT_ are redrawn)
+  if (pauseStartT_ >= 0) f = std::min(f, pauseStartT_);           // (kf.t >= pauseStartT_)
+  if (hKeyframeT_ >= 0) f = std::min(f, hKeyframeT_ - 1);          // (kf.t within 1 of it)
+  for (const auto& q : f1Pending_) f = std::min(f, q.first);
+  for (const RangePending& q : rangePending_) f = std::min(f, q.t);
+  return f;
+}
+
+namespace {
+constexpr double kEventLeadMs = 250;  // (pull: how far before its sound the planner may date an event)
+}  // namespace
+
+bool Synth::keysCover(double t) const {
+  const double frozen = frozenBefore();
+  int any = 0, points = 0;
+  for (auto it = k_.rbegin(); it != k_.rend() && it->t > t; ++it) {
+    if (it->t >= frozen) continue;
+    ++any;
+    if (!it->edge) ++points;
+    if (any >= 2 && points >= 2) return true;
+  }
+  return false;
+}
+
 size_t Synth::pull(float* out, size_t n, float* chest) {
   SwitchesHeld held(*this);
 #if defined(__SSE__) || defined(_M_X64)
@@ -12825,7 +12895,13 @@ size_t Synth::pull(float* out, size_t n, float* chest) {
     // The pitch and formant targets are read ahead: wait until the queued
     // keyframes cover that far (else the output depended on how the text
     // was split into pushes: up to 4 st at phrase starts).
-    if (!finished_ && (k_.empty() || k_.back().t < t_ + kLookAheadSamples_ + 1)) break;
+    if (!finished_ && !keysCover(t_ + kLookAheadSamples_ + 1)) break;
+    // Events are dated before the sound they belong to (a breath's return 90 ms before the sound after a pause, the
+    // leads into stops and fricatives): rendering keeps kEventLeadMs behind the plan, or the next sound's events
+    // landed in the past and were clamped to the current sample (a comma's pause fed a byte at a time, 2026-12-13).
+    if (!finished_ && t_ + 1 > timeline_ - kEventLeadMs * 0.001 * fs_) break;
+    // A pause's waiting breath-stop event may still move back to the pause's start (emit()).
+    if (!finished_ && pauseCutT_ >= 0 && t_ >= pauseCutT0_) break;
     // The planned line renders a phrase once it is planned.
     if (!finished_ && motion_ == FormantMotion::Planned && tract_ == Tract::Line && t_ + 1 > shapePlanEnd_) break;
     if (chest) chest[i] = 0;
@@ -13072,6 +13148,8 @@ float Synth::tick() {
     if (evTrace)
       std::fprintf(stderr, "event t %.3f  ag %.3f/%.0f  ac %.3f/%.0f  an %.2f  press %.2f/%.0f  lineX %.2f\n", (e.t - (outputStart_ < 0 ? 0 : outputStart_)) / fs_,
                    e.ag, e.agMs, e.ac, e.acMs, e.an, e.press, e.pressMs, e.lineX);
+    if (e.press >= 0) ++pastPress_;
+    pastEvents_.push_back(e);
     events_.pop_front();
   }
   // Soft floor at 0 (C1): a hard max() puts a corner into the airflow.
