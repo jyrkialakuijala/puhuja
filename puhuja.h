@@ -146,9 +146,7 @@ struct Event {
   float aspGain = -1;  // breath-noise strength from now on (< 0: unchanged)
   float lineAspMul = -1;  // the glottal noise gain factor on the line (a stop's puff; < 0: unchanged)
   float liqShelf = -1;  // LIQ agent31: the source shelf's extra dB share from now on (an ɹ / l; < 0: unchanged)
-  float vqcs = -1;  // VQCS agent33: the connected-speech voice quality target from now on (0 / 1; < 0: unchanged)
   float lineGlotFc = -1;  // the glottal noise band's corner x this on the line (an h's breath colour, LINE_H_GFC; < 0: unchanged)
-  float lineHBreath = -1;  // an h's unthresholded breath gain on the line (x LINE_ASP; LINE_H_BREATH; < 0: unchanged)
   // LINE_EXPAND_OFF_FRIC: this closure ends into a fricative (1) or not (0); < 0: unchanged. Set at the closure, not when
   // the stop is planned: the planner runs ahead of the sound by as much as the input allows, and the flag set at plan
   // time belonged to whichever stop was planned last (fed 7 bytes at a time, other samples: chunk invariance, 2026-12-10)
@@ -162,7 +160,6 @@ struct Event {
   float lineFricReMul = -1;  // the frication jet's Reynolds number x this (LINE_Z_RE_SCALE; < 0: unchanged)
   float lineFricMul = -1;  // the slit noise gain factor on the line (v; < 0: unchanged)
   float lineLevel = -1;  // the prosodic level as a lung-pressure factor on the line (< 0: unchanged)
-  float lineSqueeze = -1;  // the sealed cavity squeezed: this inflow (cm^3/s) behind the closure (0: none; < 0: unchanged)
   float lineRaise = -1;  // the larynx raised by this many cm from this token on (< 0: unchanged)
   float lineSoft = -1, lineExtra = -1;  // a voiced closure's softness and extra length on the line (< 0: unchanged)
   float lineExpand = -1;  // a voiced closure's expansion flow on the line (cm^3/s; 0: the shared knobs; < 0: unchanged)
@@ -971,7 +968,6 @@ class Synth {
   bool thPauseLpr_ = false;  // the pause after a θ is low-passed (LINE_TH_PAUSE_LPR)
   float thCarry_ = -1.0f;  // the θ's hiss gain carried into the next token / pause (LINE_TH_FRIC_CARRY; < 0: none)
   bool lineHSpec_ = false;  // an h set its own breath colour / gain / press (LINE_H_GFC, LINE_H_BREATH, LINE_H_LPR, LINE_H_PRESS): the next sound resets them
-  float lineHBreath_ = 0;
   bool lineHAsp_ = false;  // a voiceless h set lineAspMul: the next sound resets it
   float lineLevel_ = 1.0f, lineLevelTarget_ = 1.0f;  // the prosodic level (shape.level) as a lung-pressure factor on the line
   float lineLevelPowIn_ = std::numeric_limits<float>::quiet_NaN(), lineLevelPow_ = 1;  // pow(lineLevel_, kLineLevelExp), cached
@@ -1076,8 +1072,6 @@ class Synth {
   float creakTarget_ = 0, creakNow_ = 0, kCreakFollow_ = 0;  // creaky irregularity
   float liqShelfNow_ = 0, liqShelfTarget_ = 0;  // LIQ agent31: extra source shelf share in an ɹ / l (LIQ_R_SHELF ...)
   bool liqShelfSet_ = false;
-  float vqcsNow_ = 0, vqcsTarget_ = 0;  // VQCS agent33: the connected-speech voice quality amount (eased) and its target
-  float vqcsSet_ = 0;  // the last amount sent
   // Round AC CREAK agent31: the phrase-end envelope (ramps to endTarget_ by endStep_ per sample), the post-pause
   // onset envelope (1 at the resume, decaying while voicing), their shaped values, the phrase start (samples).
   float endTarget_ = 0, endNow_ = 0, endStep_ = 0, onNow_ = 0, endE_ = 0, onO_ = 0;

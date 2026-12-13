@@ -285,8 +285,6 @@ class VocalTractLine {
   // The aspiration's high-pass corner from now on (Hz; 0: LINE_ASP_HP's), with
   // `poles` one-pole stages (0: LINE_ASP_HP_POLES): a t's own breath.
   void setAspHp(float hz, int poles);
-  // (VQCS agent33) the glottal noise low-passed (two poles at hz) by this share (0: off): connected-speech breath without 8-10 kHz hiss
-  void setCsAspLp(float hz, float mix) { csAspA_ = 1.0f - std::exp(-6.2831853f * hz * dt_); csAspMix_ = mix; }
   // NASAL agent32 (round AD): the nasal walls' radiation x s (1: as before); the nasal line's HF loss bandwidth (Hz)
   void setNasalRad(float s) { nasRadScale_ = s; }
   void setNasalHfBw(float bw) { nasal_.setHfLoss(bw, nasHfFc_); if (nasSplit_) nasR_.setHfLoss(bw, nasHfFc_); }
@@ -306,8 +304,6 @@ class VocalTractLine {
   // A volume sink in the mouth (cm^3/s): the cavity expanding behind a voiced
   // closure (cheeks, larynx lowering), which keeps the pressure down so the
   // folds go on vibrating (the voice bar of b d g).
-  // The sealed cavity squeezed (tongue root, larynx): an inflow behind the closure, cm^3/s (0: none).
-  void setSqueeze(float flow) { if (flow > 0 && squeeze_ <= 0) squeezeV_ = 0; squeeze_ = flow; }
   void setExpansion(float flow, bool slow = false, bool closure = true) { expandFlow_ = flow; expandSlow_ = slow; expandClosure_ = closure; }
   void setExpandOffAllowed(bool on) { expandOffAllowed_ = on; }  // LINE_EXPAND_OFF_FRIC: this closure ends into a fricative  // slow: a planned (expanding) voiced closure, LINE_EXPAND_LP applies
   // ... and when the voiced closure hands over to the next stop's closure (d -> t: no release; LINE_EXPAND_OFF_STOP)
@@ -315,10 +311,6 @@ class VocalTractLine {
   // Turbulence: gains for the constriction and the glottis, and the glottal
   // area the flow passes (cm^2).
   void setNoise(float fricGain, float aspGain, float glottalArea);
-  // A continuous breath during voicing (LINE_BREATH): aspiration noise following the glottal flow's Re^2 without the
-  // critical-Reynolds threshold, so it never switches off between phones (Jyrki 2026-11-06: the thresholded one "goes on
-  // and off as an extra breathiness").
-  void setBreath(float g) { breathGain_ = g; }
   void setNoiseAreaRef(float a) { noiseAreaRef_ = a; }
   void setGlottalArea(float a) { glotArea_ = std::max(a, 0.002f); }  // the folds' instantaneous area, per substep
   float substep(float u0);  // -> the pressure above the glottis
@@ -364,7 +356,6 @@ class VocalTractLine {
   float expandPc_ = 0;  // the cavity pressure the expansion sees, low-passed (LINE_EXPAND_LP)
   bool expandSlow_ = false;
   bool expandClosure_ = true;
-  float squeeze_ = 0.0f, squeezeU_ = 0.0f, squeezeV_ = 0.0f;  // the flow is a closure's (LINE_EXPAND_PHYS), not a fricative's sink
   float humpAc_ = 2.0f;  // the constriction's own area: closes at once, releases slowly
   float closureSoft_ = 1.0f, closureExtra_ = 0.0f;
   int velumK_ = 0, noiseK_ = -1, noiseKc_ = 0;  // noiseK_: where the turbulence drives; noiseKc_: the constriction's centre
@@ -388,15 +379,11 @@ class VocalTractLine {
   bool fallTrack_ = false;
   float reMean_ = 0;  // LINE_NOISE_RE_ENV_MS: ... its mean over about a pitch period, which the lag acts on
   float reA_ = 0; int reK_ = -1;  // ... the constriction's area and place a substep ago (an opening one does not lag)  // LINE_NOISE_MOVE_MS: the source fading out of its old place
-  float breathGain_ = 0;  // (setBreath, LINE_BREATH)
-  float breathEnv_ = 0;   // the breath drive's envelope, Re^2 low-passed over LINE_BREATH_MS (0: instantaneous)
-  float breathHp_[2] = {0, 0};  // the breath's own fixed band (LINE_BREATH_FC): two one-pole high-passes on the white source
   float aaNoiseDef_ = 0;
   float out_ = 0, aaNoise_ = 0, lpNoise_ = 0, lpNoise2_ = 0;
   float aspHpState_ = 0, aspHpA_ = 0, aspHpBaseA_ = 0;
   int aspHpPolesNow_ = 0;  // 0: LINE_ASP_HP_POLES
   float aspHpMore_[4] = {0, 0, 0, 0};  // LINE_ASP_HP_POLES' extra stages
-  float csAspA_ = 0, csAspMix_ = 0, csAspLp_[2] = {0, 0};  // (VQCS agent33) setCsAspLp
   float noiseHp1_ = 0, noiseHp2_ = 0, noiseHpA_ = 0;
   float stG_[4] = {}, stF_[4] = {}, stAlphaG_ = 0.1f, stAlphaF_ = 0.1f, stLpG_ = 0.5f, stLpF_ = 0.5f;  // the Strouhal-banded noises (glottis, slit)
   unsigned stCount_ = 0;

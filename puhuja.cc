@@ -933,9 +933,6 @@ const float kLineHPauseAg = param("LINE_H_PAUSE_AG", 0.37f) /* cost words1000 93
 const float kLineHGfc = param("LINE_H_GFC", 0.37174022f);
 // LINE_H_LPR: the glottal noise band's low-pass ratio during an h (0: LINE_GLOTTAL_LPR / LINE_NOISE_LPR).
 const float kLineHLpr = param("LINE_H_LPR", 0.0f);
-// LINE_H_BREATH: an unthresholded breath (the LINE_BREATH mechanism, x LINE_ASP, its band LINE_BREATH_FC) during an
-// h, whatever the glottis's width (0: off).
-const float kLineHBreath = param("LINE_H_BREATH", 0.0f);
 // LINE_H_PRESS: the lung pressure eases to (< 1) or rises to (> 1) this share through an h, back on the next sound (1: off).
 const float kLineHPress = param("LINE_H_PRESS", 1.0012887f);
 // LINE_H_PAUSE_KICK: the onset kick of an h after a pause (1; 0: the folds adduct to LINE_H_PAUSE_AG directly). The
@@ -3637,7 +3634,7 @@ static uint64_t eventFields(const Event& e) {
   int b = 0;
   auto bit = [&](bool on) { m |= static_cast<uint64_t>(on) << b++; };
   bit(e.ac >= 0); bit(e.ag >= 0); bit(e.an >= 0); bit(e.setNoise); bit(e.pop >= 0); bit(e.press >= 0);
-  bit(e.aspGain >= 0); bit(e.lineAspMul >= 0); bit(e.lineGlotFc >= 0); bit(e.lineHBreath >= 0);
+  bit(e.aspGain >= 0); bit(e.lineAspMul >= 0); bit(e.lineGlotFc >= 0);
   bit(e.linePuffLpr >= 0); bit(e.lineFricFade >= 0); bit(e.lineFricReBoth >= 0); bit(e.lineFricReMul >= 0);
   bit(e.lineFricMul >= 0); bit(e.lineLevel > 0); bit(e.lineSoft >= 0); bit(e.lineExtra >= 0);
   bit(e.lineExpand >= 0); bit(e.lineHw >= 0); bit(e.lineLip >= 0); bit(e.lineAspHp >= 0); bit(e.lineFricLpr >= 0);
@@ -3650,7 +3647,6 @@ static uint64_t eventFields(const Event& e) {
   bit(e.liqShelf >= 0);
   bit(e.endQ >= 0);
   bit(e.lineNasRad >= 0); bit(e.lineNasHf >= 0); bit(e.lineNasGeom >= 0);
-  bit(e.vqcs >= 0);
   bit(e.lineNasK >= 0);
   bit(e.lineNasSin >= 0);
   return m;
@@ -4321,16 +4317,6 @@ void Synth::emit(const Token& tok, const Ph* next) {
     }
   }
   csSpeech_ = csFor(8);
-  // (VQCS agent33 round AE, lab; 0: off) VQCS_ON 1: the VQCS_* source knobs (larynx.cc, tick()) act in connected speech:
-  // from a phrase's 2nd word on, and with VQCS_FIRST 1 also in the first word of a phrase of 2+ words (the reader's
-  // phrase: setPhraseLeft), so a passage keeps one voice; single words (the dictionary) render as before.
-  static const float kVqcsOn = param("VQCS_ON", 0.0f), kVqcsFirst = param("VQCS_FIRST", 1.0f);
-  bool vqcsTok = false;
-  if (kVqcsOn > 0) {
-    const int wb = tok.ph == Ph::Stop ? wordsBefore : wordsSincePause_;
-    const int lb = tok.ph == Ph::Stop ? leftBefore : curPhraseLeft_;
-    vqcsTok = wb >= 2 || (kVqcsFirst > 0 && wb == 1 && lb >= 2);
-  }
   // (Y-INIT agent25 round W, lab knobs; all off by default) the word-initial j: the dictionary's j before a stressed
   // vowel after a pause was deleted in 14 of 148 and heard l in 9 ("Year" -> ear, "Yet" -> let, "Yields" -> fields).
   // Isolated words, against the reference (a male and a female voice): its j holds F2 2200 / 2600 Hz for ~100 ms from the word start,
@@ -4824,17 +4810,6 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (liqOn && tok.ph == Ph::L) v = liqCoda && kLCS >= 0 ? kLCS : kLS;
     if (v != 0.0f) { e.liqShelf = v; liqShelfSet_ = true; }
     else if (liqShelfSet_) { e.liqShelf = 0.0f; liqShelfSet_ = false; }
-  }
-  if (kVqcsOn > 0) {  // (VQCS agent33) the amount: x VQCS_UNSTR_X in an unstressed syllable, ramping in over the phrase's
-    // first VQCS_RAMP_WORDS words (0: at once)
-    static const float kUnstrX = param("VQCS_UNSTR_X", 1.0f), kRampW = param("VQCS_RAMP_WORDS", 0.0f);
-    float v = vqcsTok ? 1.0f : 0.0f;
-    if (v > 0 && kRampW > 0) v *= std::min(1.0f, static_cast<float>(std::max(wordsSincePause_, 1)) / kRampW);
-    if (v > 0 && kUnstrX != 1.0f) {  // (a vowel sets it from its syllable's stress; consonants keep the last vowel's)
-      if (in.cls == Cls::Vowel) { if (!sylStress_) v *= kUnstrX; }
-      else if (vqcsSet_ > 0) v = vqcsSet_;
-    }
-    if (v != vqcsSet_) { e.vqcs = v; vqcsSet_ = v; }
   }
   // v voiced through a wider slit (LINE_V_AC) has a weak hiss: its own gain
   // (2026-11-04; 1 = today's).
@@ -5425,7 +5400,6 @@ void Synth::emit(const Token& tok, const Ph* next) {
     e.lineSoft = voicedStop ? kLineVoicedSoft : 1.0f;
     e.lineExtra = tok.ph == Ph::B ? kLineVoicedExtraCm : 0.0f;
     e.lineRaise = lineRaiseOf(tok.ph);
-    e.lineSqueeze = 0.0f;
     e.lineExpand = 0.0f;
   }
   if (tract_ == Tract::Line) {
@@ -7652,7 +7626,6 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (fiTok && kFiAsp != 1.0f) { e.lineAspMul = kFiAsp; lineHAsp_ = true; } }
   if (lineHSpec_ && in.cls != Cls::H) {  // after an h with its own breath (LINE_H_GFC ...): back to the shared values
     e.lineGlotFc = 1.0f;
-    if (kLineHBreath > 0) e.lineHBreath = 0.0f;
     if (kLineHLpr > 0) e.linePuffLpr = 0.0f;
     if (kLineHPress != 1.0f && e.press < 0) { e.press = 1.0f; e.pressMs = 20; }
     lineHSpec_ = false;
@@ -7716,7 +7689,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // after the boundary (the voice stops when the groove closes, the hiss waits for the glottal flow); a reference reading 0-2 dB,
     // its vowel fading 4-6 dB over its last 30 ms under a rising hiss.
     static const float kGapLeadMs = param("GAP_LEAD_MS", 39.98969f), kGapSon = param("GAP_SON", 1.0f);
-    static const bool kGapAny = param("GAP_FRIC_DB", 0.0f) != 0 || param("GAP_ASP_DB", 0.0f) != 0 || param("GAP_BREATH", 0.0f) != 0 ||
+    static const bool kGapAny = param("GAP_FRIC_DB", 0.0f) != 0 || param("GAP_ASP_DB", 0.0f) != 0 ||
                                 param("GAP_OUT_DB", 0.0f) != 0 || param("GAP_PS_DB", -4.2439364f) != 0 || param("GAP_RE_MS", 0.29988403f) > 0 ||
                                 param("GAP_RISE_DB_MS", 2.0f) > 0 || param("GAP_SLIT_W", 1.0051546f) != 1.0f ||
                                 param("GAP_CRIT_X", 1.0025773f) != 1.0f;
@@ -8643,9 +8616,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
         lineHAsp_ = true;
       }
       const float hGfc = (prevWasPause_ || kLineHGfcMed < 0 ? kLineHGfc : kLineHGfcMed) * (female_ ? kLineHGfcF : 1.0f);
-      if (tract_ == Tract::Line && (hGfc != 1.0f || kLineHBreath > 0 || kLineHLpr > 0 || kLineHPress != 1.0f)) {
+      if (tract_ == Tract::Line && (hGfc != 1.0f || kLineHLpr > 0 || kLineHPress != 1.0f)) {
         if (hGfc != 1.0f) e.lineGlotFc = hGfc;
-        if (kLineHBreath > 0) e.lineHBreath = kLineHBreath;
         if (kLineHLpr > 0) e.linePuffLpr = kLineHLpr;
         if (kLineHPress != 1.0f) { e.press = kLineHPress; e.pressMs = 20; }
         lineHSpec_ = true;
@@ -9580,10 +9552,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (hasVelLag) addEventAt(velLag);
     if (hasVel2) addEventAt(vel2);
     if (hasCloseFricBack) addEventAt(closeFricBack);
-  } else if (e.liqShelf >= 0 || e.vqcs >= 0 || e.lineTrill >= 0) {  // (LIQ agent31: after a plosive the release's events stand in for this one; the shelf share still lands)
+  } else if (e.liqShelf >= 0 || e.lineTrill >= 0) {  // (LIQ agent31: after a plosive the release's events stand in for this one; the shelf share still lands)
     Event q{e.t};
     q.liqShelf = e.liqShelf;
-    q.vqcs = e.vqcs;  // (VQCS agent33)
     q.lineTrill = e.lineTrill;  // ... and the trill's start or end (a trilled r after a stop, "treno"; the vowel after a stop that followed one, "carta")
     addEventAt(q);
   }
@@ -10791,16 +10762,6 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (pi.voiced && dInit && kDiSoft >= 0) close.lineSoft = kDiSoft;  // (LINE_DI_SOFT)
     if (pi.voiced && dMed && kDmSoft >= 0) close.lineSoft = kDmSoft;  // (LINE_DM_SOFT)
     close.lineRaise = lineRaiseOf(tok.ph);
-    {
-      // A stop before a pause can be said on the mouth's own pressure (owner 2026-11-23: "the larynx can close the throat
-      // and then create tension and build a pressure reservoir big enough to say a word ending consonant or two"): the
-      // sealed cavity squeezed by LINE_SQUEEZE_FLOW cm^3/s, up to LINE_SQUEEZE_CC (line.cc). 0: off.
-      static const float kSqueezeFlow = param("LINE_SQUEEZE_FLOW", 0.0f);
-      if (kSqueezeFlow > 0) close.lineSqueeze = nextIsPause ? kSqueezeFlow : 0.0f;
-      // ... with the throat closed: the glottis at LINE_SQUEEZE_AG x the voicing area through the closure (< 0: as it is)
-      static const float kSqueezeAg = param("LINE_SQUEEZE_AG", -1.0f);
-      if (kSqueezeFlow > 0 && nextIsPause && kSqueezeAg >= 0) close.ag = kSqueezeAg * kAgVoice;
-    }
     close.lineExtra = tok.ph == Ph::B ? kLineVoicedExtraCm : 0.0f;  // the lips only: they move forward off the teeth for b
     // LINE_G_EXPAND_FLOW (lab knob 2026-11-11, G agent 5; < 0: the shared LINE_EXPAND_FLOW): the g's own cavity
     // expansion. The velar closure leaves the smallest cavity behind it, so its voicing stops soonest and the pressure
@@ -13021,7 +12982,6 @@ float Synth::tick() {
     if (e.lineSoft >= 0 && std::getenv("PUHUJA_LINE_TRACE")) std::fprintf(stderr, "softevent t %.3f soft %.3f ac %.3f ag %.3f\n", t_ / fs_, e.lineSoft, e.ac, e.ag);
     if (e.lineExtra >= 0) lineExtra_ = e.lineExtra;
     if (e.lineRaise >= 0) lineRaiseTgt_ = e.lineRaise;
-    if (e.lineSqueeze >= 0) line_.setSqueeze(e.lineSqueeze);
     if (e.lineExpand >= 0) lineExpand_ = e.lineExpand;
     if (e.lineSink >= 0) lineSink_ = e.lineSink;
     // The constriction's width glides to its new value over LINE_HW_GLIDE_MS (0: set at once). Jyrki 2026-11-11: "\"torch
@@ -13065,12 +13025,10 @@ float Synth::tick() {
     if (e.lineExpandLp > -1.5f) line_.setExpandLp(e.lineExpandLp);
     if (e.lineExpOffFric >= 0) line_.setExpandOffAllowed(e.lineExpOffFric > 0);
     if (e.lineGlotFc >= 0) line_.setGlotFcScale(e.lineGlotFc);
-    if (e.vqcs >= 0) vqcsTarget_ = e.vqcs;  // (VQCS agent33)
     if (e.liqShelf >= 0) {
       liqShelfTarget_ = e.liqShelf;
       if (std::getenv("PUHUJA_LIQ_TRACE")) std::fprintf(stderr, "liqshelf t %.3f %.2f\n", t_, e.liqShelf);
     }
-    if (e.lineHBreath >= 0) lineHBreath_ = e.lineHBreath;
     if (e.lineLip >= 0) lineLip_ = lineLipTarget_ = e.lineLip;
     planUsed_ += e.planAir;
     if (e.creak >= 0) creakTarget_ = e.creak;
@@ -13618,17 +13576,6 @@ float Synth::tick() {
     static const float kLineAspVoiced = param("LINE_ASP_VOICED", 1.0365374f);
     static const float kLineAspVoicedF = param("LINE_ASP_VOICED_F", 0.1392711f);  // the female voice's (< 0: LINE_ASP_VOICED; round Z VQ)
     float aspV = female_ && kLineAspVoicedF >= 0 ? kLineAspVoicedF : kLineAspVoiced;
-    // (VQCS agent33 round AE, lab; 0: off) the connected-speech amount eases toward its target over VQCS_MS; the voiced
-    // aspiration share + VQCS_ASP (_F: the female's, < -900: the male's) x it.
-    static const float kVqcsOnT = param("VQCS_ON", 0.0f);
-    static const float kVqcsAsp = param("VQCS_ASP", 0.0f), kVqcsAspF0 = param("VQCS_ASP_F", -999.0f);
-    static const float kVqcsAspF = kVqcsAspF0 > -900 ? kVqcsAspF0 : kVqcsAsp;
-    if (kVqcsOnT > 0) {
-      static const float vqA = 1.0f - std::exp(-1.0f / (param("VQCS_MS", 60.0f) * 0.001f * fs_));
-      vqcsNow_ += vqA * (vqcsTarget_ - vqcsNow_);
-      const float va = female_ ? kVqcsAspF : kVqcsAsp;
-      if (va != 0.0f) aspV = std::max(0.0f, aspV + va * vqcsNow_);
-    }
     // Round AA (VQ2 agent29): extra voiced aspiration only where the tract is open (ac fading in from half of
     // LINE_ASP_VOWEL_AC to it): breath in the vowels' high band, the consonants as before. 0: none.
     static const float kLineAspVowel = param("LINE_ASP_VOWEL", 0.0f), kLineAspVowelF = param("LINE_ASP_VOWEL_F", -1.0f);
@@ -13656,16 +13603,15 @@ float Synth::tick() {
     static const float kFricGlideK = kLineFricGlideMs > 0 ? 1.0f - std::exp(-1000.0f / (kLineFricGlideMs * fs_)) : 1.0f;
     lineFricMulS_ += (lineFricMul_ - lineFricMulS_) * kFricGlideK;
     // (GAP agent29 round AA, lab; 0: off) the vowel -> voiceless fricative onset envelope (see GAP_LEAD_MS)
-    float gapFric = 1.0f, gapAsp = 1.0f, gapBreath = 0.0f;
+    float gapFric = 1.0f, gapAsp = 1.0f;
     gapOutMul_ = 1.0f, gapPsMul_ = 1.0f;
     if (gapT0_ >= 0) {
       static const float kFricDb = param("GAP_FRIC_DB", 0.0f), kFricS = param("GAP_FRIC_S", -10.0f), kFricP = param("GAP_FRIC_P", 5.0f), kFricE = param("GAP_FRIC_E", 30.0f);
       static const float kAspDb = param("GAP_ASP_DB", 0.0f), kAspS = param("GAP_ASP_S", -10.0f), kAspP = param("GAP_ASP_P", 5.0f), kAspE = param("GAP_ASP_E", 30.0f);
-      static const float kBreath = param("GAP_BREATH", 0.0f), kBrS = param("GAP_BREATH_S", -10.0f), kBrP = param("GAP_BREATH_P", 5.0f), kBrE = param("GAP_BREATH_E", 30.0f);
       static const float kOutDb = param("GAP_OUT_DB", 0.0f), kOutS = param("GAP_OUT_S", 0.0f), kOutP = param("GAP_OUT_P", 12.0f), kOutE = param("GAP_OUT_E", 30.0f);
       static const float kPsDb = param("GAP_PS_DB", -4.2439364f), kPsS = param("GAP_PS_S", -37.346818f), kPsP = param("GAP_PS_P", 0.0f), kPsE = param("GAP_PS_E", 9.723217f);
       static const float kFx = param("GAP_F_X", 0.9167059f), kFemX = param("GAP_FEMALE_X", 0.9622642f);
-      static const float kEnd = std::max({kFricE, kAspE, kBrE, kOutE, kPsE, param("GAP_RE_E", 40.328406f)});
+      static const float kEnd = std::max({kFricE, kAspE, kOutE, kPsE, param("GAP_RE_E", 40.328406f)});
       const float rel = static_cast<float>((t_ - gapAt_) * 1000.0 / fs_);
       if (rel > kEnd) gapT0_ = -1;
       else {
@@ -13677,7 +13623,6 @@ float Synth::tick() {
         const float x = (gapCls_ > 1.5f ? kFx : 1.0f) * (female_ ? kFemX : 1.0f);
         if (kFricDb != 0) gapFric = std::pow(10.0f, x * kFricDb * win(kFricS, kFricP, kFricE) / 20.0f);
         if (kAspDb != 0) gapAsp = std::pow(10.0f, x * kAspDb * win(kAspS, kAspP, kAspE) / 20.0f);
-        if (kBreath != 0) gapBreath = x * kBreath * win(kBrS, kBrP, kBrE);
         if (kOutDb != 0) gapOutMul_ = std::pow(10.0f, x * kOutDb * win(kOutS, kOutP, kOutE) / 20.0f);
         if (kPsDb != 0) gapPsMul_ = std::pow(10.0f, x * kPsDb * win(kPsS, kPsP, kPsE) / 20.0f);
       }
@@ -13729,11 +13674,6 @@ float Synth::tick() {
       line_.setNoise(kLineFric * (kLineFricGlideMs > 0 ? lineFricMulS_ : lineFricMul_) * gapFric, kLineAsp * aspGate * lineAspMul_ * gapAsp, std::max(ag, 0.005f));
     else
     line_.setNoise(kLineFric * (kLineFricGlideMs > 0 ? lineFricMulS_ : lineFricMul_), kLineAsp * aspGate * lineAspMul_, std::max(ag, 0.005f));
-    // LINE_BREATH (x LINE_ASP): the continuous breath of a lax voice, fading out as the glottis opens past the voicing range
-    // (the thresholded aspiration takes over there).
-    static const float kLineBreath = param("LINE_BREATH", 0.0f);
-    line_.setBreath(lineHBreath_ > 0 ? lineHBreath_ * kLineAsp : kLineBreath > 0 ? kLineBreath * kLineAsp * lineAspMul_ * (1.0f - smoothstep(kAgVoice, kAgBreathy, ag)) : 0.0f);  // (LINE_H_BREATH: an h's own)
-    if (gapBreath != 0) line_.setBreath((lineHBreath_ > 0 ? lineHBreath_ * kLineAsp : kLineBreath > 0 ? kLineBreath * kLineAsp * lineAspMul_ * (1.0f - smoothstep(kAgVoice, kAgBreathy, ag)) : 0.0f) + gapBreath * kLineAsp);
     // The voiced closure's expansion (expand_ runs 1 -> kVoicedExpansion over
     // the closure and back after the release): as a sink flow, since the line
     // has no compliance knob. The folds stalled 10 ms into every b, d, g
@@ -13924,40 +13864,7 @@ float Synth::tick() {
       lc.ps *= std::max(0.0f, 1.0f - kPs * f);
       lc.squeeze += kSq * f, lc.thin *= 1.0f - f;
     }
-    // (VQCS agent33 round AE, lab; 0: off) connected-speech voice quality, x the eased amount (VQCS_ON): the posterior chink
-    // + VQCS_GAP cm^2, the lung pressure x (1 + VQCS_PS), the abduction x (1 + VQCS_AG), per-cycle jitter / shimmer
-    // + VQCS_JIT / VQCS_SHIM (as the creak's). _F: the female's (< -900: the male's). The shelves / rest: larynx.cc.
-    if (static const float kVqcsOnL = param("VQCS_ON", 0.0f); kVqcsOnL > 0) {
-      auto fk = [this](float m, float f) { return female_ && f > -900 ? f : m; };
-      static const float kG = param("VQCS_GAP", 0.0f), kGF = param("VQCS_GAP_F", -999.0f);
-      static const float kP = param("VQCS_PS", 0.0f), kPF = param("VQCS_PS_F", -999.0f);
-      static const float kA = param("VQCS_AG", 0.0f), kAF = param("VQCS_AG_F", -999.0f);
-      static const float kJ = param("VQCS_JIT", 0.0f), kJF = param("VQCS_JIT_F", -999.0f);
-      static const float kS = param("VQCS_SHIM", 0.0f), kSF = param("VQCS_SHIM_F", -999.0f);
-      const float c = vqcsNow_;
-      lc.cs = c;
-      const float g = fk(kG, kGF), pp = fk(kP, kPF), aa = fk(kA, kAF), j = fk(kJ, kJF), sh = fk(kS, kSF);
-      if (g != 0.0f) lc.gap = std::max(0.0f, lc.gap + g * c);
-      if (pp != 0.0f) lc.ps *= std::max(0.0f, 1.0f + pp * c);
-      if (aa != 0.0f) lc.ag *= std::max(0.0f, 1.0f + aa * c);
-      if (j != 0.0f) lc.creakJ += j * c;
-      if (sh != 0.0f) lc.creakS += sh * c;
-    }
     lc.microGain = voice_.microGain;
-    {  // (VQCS agent33, lab; 0: off) the slow micro-variation x (1 + VQCS_MICRO cs) (_F: the female's, < -900: the male's);
-       // the oral HF loss bandwidth moves toward VQCS_HFBW Hz (_F) by cs (0: off; updated every 16 samples)
-      static const float kVqOn = param("VQCS_ON", 0.0f);
-      static const float kM = param("VQCS_MICRO", 0.0f), kMF0 = param("VQCS_MICRO_F", -999.0f), kMF = kMF0 > -900 ? kMF0 : kM;
-      static const float kH = param("VQCS_HFBW", 0.0f), kHF0 = param("VQCS_HFBW_F", -999.0f), kHF = kHF0 > -900 ? kHF0 : kH;
-      if (kVqOn > 0 && vqcsNow_ > 0.0f) {
-        const float m = female_ ? kMF : kM, h = female_ ? kHF : kH;
-        if (m != 0.0f) lc.microGain *= std::max(0.0f, 1.0f + m * vqcsNow_);
-        if (h > 0.0f && tract_ == Tract::Line && (static_cast<long long>(t_) & 15) == 0) line_.setOralHfMix(h, 1.0f - vqcsNow_);
-        static const float kL = param("VQCS_ASP_LP", 0.0f), kLF0 = param("VQCS_ASP_LP_F", -999.0f), kLF = kLF0 > -900 ? kLF0 : kL;
-        const float l = female_ ? kLF : kL;  // (Hz; 0: off) the glottal noise two-pole low-passed at this, x cs
-        if (l > 0.0f && tract_ == Tract::Line && (static_cast<long long>(t_) & 15) == 0) line_.setCsAspLp(l, vqcsNow_);
-      }
-    }
     lc.cycleJitter = voice_.cycleJitter;
     lc.female = female_;
     // Round AA (VQ2 agent29): the source shelf only where the tract is open (ac >= LARYNX_SRC_SHELF_OPEN cm^2, fading
