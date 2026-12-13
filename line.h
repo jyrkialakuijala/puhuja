@@ -220,6 +220,10 @@ class VocalTractLine {
   // (pajupilli, singing: CHANGES.md 2026-12-08) The piriform recesses for this voice, in place of LINE_PIRIFORM_*'s:
   // a side branch of `volume` cm^3 through a neck of `neck` cm^2, `at` cm above the folds, tuned to hz, its loss q. After init.
   void setPiriform(float hz, float volume, float neck, float q, float at);
+  // (pajupilli, singing: CHANGES.md 2026-12-13) LINE_PIRIFORM_*'s recesses (the voice's, as setFemale set them), moved to
+  // `at` cm above the folds: a trained throat's larynx tube is longer and narrower than speech's, and the recesses open
+  // beside its top, not into it. Nothing when the voice has none. After setFemale.
+  void movePiriform(float at, bool female);
   static constexpr int kOralSections = 64, kNasalSections = 40;
   void init(float fs, float nasalScale = 1.0f);  // nasalScale: the nasal line's length x (the female voice, LINE_NASAL_SCALE_F)
   // The vowel shape, with a constriction of area ac (cm^2; >= 1: none) at

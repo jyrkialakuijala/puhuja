@@ -2653,6 +2653,9 @@ void Synth::setSingTract(const SingTract& s) {
   singOn_ = s.epiArea > 0 || s.epiLen > 0 || s.hypoArea > 0 || s.hypoLen > 0 || s.rootArea > 0 || s.velum > 0;
   singVelum_ = s.velum / std::max(param("LINE_VELUM", 6.5493828f), 1e-3f);
   if (tract_ == Tract::Line && s.piriHz > 0) line_.setPiriform(s.piriHz, s.piriCm3, s.piriNeck, s.piriQ, s.piriAt);
+  // (pajupilli's copy, CHANGES.md 2026-12-13) else the voice's own recesses (LINE_PIRIFORM_HZ) beside the trained tube's
+  // top, not inside it: at 1.5 cm a singer's ring at 2-3.5 kHz fell 8-11 dB ("moved sounds better", "moved is better")
+  else if (tract_ == Tract::Line && s.epiLen > 0) line_.movePiriform(s.epiLen, female_);
 }
 
 void Synth::setCarrier(Carrier c) {
@@ -13518,6 +13521,11 @@ float Synth::tick() {
       }
       epilarynx(sh, female_);
       if (singOn_) singThroat(sh, sing_);  // (setSingTract)
+      if (exprRing_ > 0.001f) {  // (setExpression's ring: the larynx tube narrowed that share of the way, in log area, to LINE_RING_AREA cm^2)
+        static const float kRingArea = param("LINE_RING_AREA", 0.3f);
+        const float o = std::min(exprRing_, 1.0f);
+        if (sh.aLarynx > kRingArea) sh.aLarynx = std::exp(std::log(sh.aLarynx) + o * (std::log(kRingArea) - std::log(sh.aLarynx)));
+      }
       cavity(sh, female_, lineX_, ac);
       static const bool kCavTrace = std::getenv("PUHUJA_CAVITY_TRACE") != nullptr;
       if (kCavTrace && (lineCount_ % 160) == 1) {  // every 10 ms: t, index, b, the spaces, the areas
@@ -13530,7 +13538,11 @@ float Synth::tick() {
         shapeProbe_->t.push_back(static_cast<float>(t_ / fs_)), shapeProbe_->len.push_back(sh.length), shapeProbe_->areas.push_back(sh.sections(44));
       }
       // (setSingTract's velum: the port left a little open through the vowels, shut where the mouth narrows for a consonant)
-      line_.setShape(sh, lineX_, ac, singOn_ ? std::max(an, singVelum_ * std::clamp((ac - 0.3f) / 0.7f, 0.0f, 1.0f)) : an);
+      {
+        // (setSingTract's velum and setExpression's nasal, cm^2 through LINE_VELUM's scale; shut where the mouth closes)
+        const float vel = (singOn_ ? singVelum_ : 0.0f) + std::max(exprNasal_, 0.0f) / std::max(param("LINE_VELUM", 6.5493828f), 1e-3f);
+        line_.setShape(sh, lineX_, ac, vel > 0 ? std::max(an, vel * std::clamp((ac - 0.3f) / 0.7f, 0.0f, 1.0f)) : an);
+      }
     lineShapeDone:;
     }
     // PUHUJA_ENERGY_TRACE=file: per output sample the acoustic energy stored in the oral line (reads only):
@@ -13763,6 +13775,7 @@ float Synth::tick() {
       exprThin_ = a.thin + x * (b.thin - a.thin), exprSqueeze_ = a.squeeze + x * (b.squeeze - a.squeeze);
       exprCover_ = a.cover + x * (b.cover - a.cover);
       exprFry_ = a.fry + x * (b.fry - a.fry);
+      exprRing_ = a.ring + x * (b.ring - a.ring), exprNasal_ = a.nasal + x * (b.nasal - a.nasal), exprGrit_ = a.grit + x * (b.grit - a.grit);
       const float off = a.cents + x * (b.cents - a.cents);
       if (off != 0.0f) lc.f0 *= 1.0f + 5.7762265e-4f * off;
     }
@@ -13849,7 +13862,7 @@ float Synth::tick() {
       lc.ag *= std::max(0.0f, 1.0f + kCrEndAg * endE_ + kCrOnAg * onO_);
       lc.diplo = kCrEndDiplo * endE_;
     }
-    if (diploX_ > 0) lc.diplo = std::max(lc.diplo, diploX_);  // (setDiplo: a singer's faint subharmonic)
+    if (diploX_ + exprGrit_ > 0) lc.diplo = std::max(lc.diplo, diploX_ + exprGrit_);  // (setDiplo: a singer's faint subharmonic; Expr::grit: a growl on a vowel)
     if (!expr_.empty() && exprFry_ > 0.001f) {  // (Expr::fry: the creaky mechanism, M0; CHANGES.md 2026-12-10)
       // LINE_FRY_IRR: x the creak's irregularity; _DIPLO: the alternate cycles' pressure +-; _JIT, _SHIM: per-cycle
       // tension and pressure deviations; _PS: the breath x (1 - _PS fry); _SQ: + the medial squeeze (a long closed
@@ -13922,6 +13935,7 @@ float Synth::tick() {
     lc.bw[1] = p[kB2];
     lc.bw[2] = p[kB3];
     lc.vibDrive = vibAmp_;
+    lastPs_ = lc.ps;  // (lastSubglottal: the pressure as the folds get it)
     larynx_->step(lc, lo);
   }
   if (runFolds) glottalFlow = lo.flow;

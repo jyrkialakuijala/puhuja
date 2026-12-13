@@ -386,7 +386,13 @@ class Synth {
     // (pajupilli, singing: CHANGES.md 2026-12-10, fry) fry: the creaky mechanism (M0), 0 .. 1: the folds slack and
     // pressed, the breath low, alternate cycles strong and weak and every cycle irregular (LINE_FRY_*): a fry onset,
     // a creaky release, the oktavist's lowest notes.
-    float fry = 0; };
+    float fry = 0;
+    // (pajupilli, singing: CHANGES.md 2026-12-12, the word-level palette) ring: the larynx tube (the epilarynx)
+    // narrowed, 0 .. 1: that share of the way, in log area, from the vowel's own or the throat's to LINE_RING_AREA
+    // (0.3 cm^2, a twang's; never widened) (twang, the 2.5-4 kHz ring, on one word); nasal: the port to the nose
+    // opened this much more, cm^2 (shut as before where the mouth closes for a consonant); grit: alternate cycles strong
+    // and weak this much more (setDiplo's, at that moment): the false folds' growl at half the pitch, on one vowel.
+    float ring = 0; float nasal = 0; float grit = 0; };
   void setExpression(std::vector<Expr> e) { expr_ = std::move(e); exprI_ = 0; }
   // Reference prosody: a reference reading's profile guides rhythm, pitch and level (prosody.h); nullptr: puhuja's own.
   void setProsodyGuide(ProsodyGuide* g) { prosodyGuide_ = g; }
@@ -643,6 +649,9 @@ class Synth {
   // chest (pajupilli, singing: CHANGES.md 2026-12-12): where setChestApart is on, the chest's own sound for the same
   // samples (the trachea's walls radiating through the tissue: a radiator of its own, under the mouth); else zeros.
   size_t pull(float* out, size_t n, float* chest = nullptr);
+  // (pajupilli, singing: CHANGES.md 2026-12-12) The folds' driving pressure at the last tick: the lung pressure as it
+  // reaches them (dyn/cm^2; 980.7 a cmH2O; 0 in a pause). For measuring (the singer's PJ_SINGER_PSUB_DUMP).
+  float lastSubglottal() const { return lastPs_; }
   // The chest apart (the line tract only): its walls' radiation x gain (0: off, as before), through the tissue's
   // low-pass at lpHz, given by pull's chest and not in the voice's own output.
   // Under hpHz cut (two poles): the walls also move with the lungs' slow pressure, a rumble the mouth does not have.
@@ -1141,6 +1150,8 @@ class Synth {
   float foldDrive_ = -1;  // (setFoldDrive)
   float exprCover_ = 0;  // (Expr::cover)
   float exprFry_ = 0;    // (Expr::fry)
+  float exprRing_ = 0, exprNasal_ = 0, exprGrit_ = 0;  // (Expr::ring, nasal, grit)
+  float lastPs_ = 0;  // (lastSubglottal)
   ShapeProbe* shapeProbe_ = nullptr;  // (setShapeProbe)
 };
 
