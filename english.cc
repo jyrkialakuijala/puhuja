@@ -4149,11 +4149,16 @@ void EnglishReader::endWord() {
 }
 
 void EnglishReader::flush() {
+  if (!wrapHeld_.empty()) {  // the text's last line end: nothing follows it
+    const std::string rest = wrapHeld_;
+    wrapHeld_.clear();
+    pushRead(rest);
+  }
   if (!pending_.empty()) {  // the held-back last word
     flushing_ = true;
     const std::string rest = pending_;
     pending_.clear();
-    push(rest);
+    pushRead(rest);
     flushing_ = false;
   }
   endWord();
@@ -4224,7 +4229,54 @@ void EnglishReader::closeQuote() {
   }
 }
 
+// A line end inside a sentence is a phrase break (a heading, a verse line) or nothing at all (prose wrapped at a
+// fixed width, where the editor broke the line). The decision waits for the next line's first character: a wrap
+// is a line of EN_UNWRAP_MIN characters or more without a closing mark (. ! ? : ;, also before a closing quote or
+// bracket), followed by a line that starts with a small letter; or EN_UNWRAP_LONG characters or more followed by
+// any line but an empty one or a list item (- * a digit). Short lines with capitals (verse, headings) keep their
+// break. EN_UNWRAP 0: every line end as before.
 void EnglishReader::push(std::string_view input) {
+  static const bool kUnwrap = param("EN_UNWRAP", 1.0f) > 0;
+  static const int kUnwrapMin = static_cast<int>(param("EN_UNWRAP_MIN", 40.0f));
+  static const int kUnwrapLong = static_cast<int>(param("EN_UNWRAP_LONG", 60.0f));
+  if (!kUnwrap) {
+    pushRead(input);
+    return;
+  }
+  wrapHeld_ += input;
+  const std::string& b = wrapHeld_;
+  std::string out;
+  size_t i = 0;
+  for (; i < b.size(); ++i) {
+    const char c = b[i];
+    if (c != '\n') {
+      out += c;
+      if (c == '\r') continue;
+      if ((static_cast<unsigned char>(c) & 0xc0) != 0x80) ++wrapLineChars_;
+      if (c != ' ' && c != '\t') wrapPrev_ = wrapLast_, wrapLast_ = c;
+      continue;
+    }
+    size_t j = i + 1;
+    while (j < b.size() && (b[j] == ' ' || b[j] == '\t' || b[j] == '\r')) ++j;
+    if (j == b.size()) break;  // the next line has not come yet
+    const unsigned char next = static_cast<unsigned char>(b[j]);
+    // ” is E2 80 9D: its last byte follows the mark
+    const bool closer = wrapLast_ == '"' || wrapLast_ == '\'' || wrapLast_ == ')' || wrapLast_ == ']' ||
+                        static_cast<unsigned char>(wrapLast_) == 0x9d;
+    const char mark = closer ? wrapPrev_ : wrapLast_;
+    const bool closed = mark == '.' || mark == '!' || mark == '?' || mark == ':' || mark == ';';
+    const bool item = next == '-' || next == '*' || isdigit(next) || next == 0xe2;  // • is E2 80 A2
+    const bool wrap = !closed && next != '\n' && !item &&
+                      ((next >= 'a' && next <= 'z' && wrapLineChars_ >= kUnwrapMin) || wrapLineChars_ >= kUnwrapLong);
+    out += wrap ? ' ' : '\n';
+    wrapLineChars_ = 0;
+    wrapLast_ = wrapPrev_ = 0;
+  }
+  wrapHeld_.erase(0, i);
+  if (!out.empty()) pushRead(out);
+}
+
+void EnglishReader::pushRead(std::string_view input) {
   // A UTF-8 sequence split between two calls is completed with the next.
   std::string joined;
   std::string_view text = input;

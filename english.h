@@ -81,6 +81,12 @@ class EnglishReader {
   std::string lastWord_;  // the word before the current phrase (homograph context)
   bool pointDigits_ = false;  // after a decimal point: digits read one by one
   std::string pending_;  // incomplete UTF-8 sequence from the last push
+  // Line ends (unwrap): a line end waits for the next line's first character, then is either kept (a heading, a
+  // verse line, a list item, a sentence end) or read as a space (prose wrapped at a fixed width).
+  void pushRead(std::string_view text);  // the reader proper, after the line-end decision
+  std::string wrapHeld_;     // from an undecided line end on
+  int wrapLineChars_ = 0;    // characters of the current input line so far
+  char wrapLast_ = 0, wrapPrev_ = 0;  // the line's last two non-blank bytes
   int newlines_ = 0;  // consecutive line ends (2: paragraph)
   float rate_ = 1.0f;  // speaking rate (setRate)
   bool sentenceEnd_ = false;  // the phrase being said ends a sentence
