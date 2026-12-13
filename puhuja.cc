@@ -10838,6 +10838,16 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     addEventAt(breath);
   }
   close.speech = 1;  // speaking again (after a pause the level had faded)
+  // A phrase that starts with a plosive (or an affricate) after a pause: the phrase-end envelope off and the onset
+  // envelope on here, as emit() does for the other classes. The vowel after the plosive planned it too, but after a
+  // plosive the vowel's event is not queued (the release stands in for it), so the last phrase's end voice quality
+  // (CREAK_END_PS's lower breath, CREAK_END_ASP's aspiration) ran on through the whole phrase ("Not because they
+  // are easy, but because they are hard": all of "but because ..." at 0.72 of the pressure). CREAK_PLOSIVE_RESET 0: not.
+  static const bool kCrPlosiveReset = param("CREAK_PLOSIVE_RESET", 1.0f) > 0;
+  if (kCrOn && kCrPlosiveReset && prevWasPause_) {
+    close.endQ = 0;
+    close.endQMs = kCrOnMs > 0 && lastPhraseLong_ ? 1.0f : 0.0f;
+  }
   // The diaphragm does not keep pushing against a closed tract (Jyrki 2026-11-10: "probably the diaphragm senses the
   // pressure and doesn't keep building more pressure when a limit is achieved -- this might help with the
   // snappiness"): inside a full closure the lung pressure eases to LINE_CLOSURE_PRESS (1: off) over
@@ -14949,3 +14959,4 @@ void Synth::planShapes(double tEnd) {
 }
 
 }  // namespace puhuja
+
