@@ -374,7 +374,7 @@ const float kNostrilArea = param("LINE_NOSTRIL_A", 1.42411263f) /* cost 1814 run
 
 void VocalTractLine::setFemale(bool female) {
   // LINE_HF_BW_F: the female voice's oral HF loss (< 0: LINE_HF_BW; round Z VQ agent28)
-  static const float kHfBwF = param("LINE_HF_BW_F", 191.02127f);
+  static const float kHfBwF = param("LINE_HF_BW_F", 202.48254f);
   if (kHfBwF >= 0) oral_.setHfLoss(female ? kHfBwF : kHfBandwidth, kHfCorner);
   if (kHfBwF >= 0) sub_.setHfLoss(female ? kHfBwF : kHfBandwidth, kHfCorner);  // (the trachea's from the same knob)
   oralHfBw_ = kHfBwF >= 0 && female ? kHfBwF : kHfBandwidth;
@@ -555,7 +555,7 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     // source, at the hump's edge, sat at the lips.
     static const float kPostChHw = param("LINE_POST_CH_HW", 0.0f), kPostChFlat = param("LINE_POST_CH_FLAT", 0.55f);
     // (by how far the half-width, which glides, is on its way from 1 cm to the groove's: no step where a sh meets an n)
-    static const float kPostHwRef = param("LINE_POST_HW", 3.8299046f);
+    static const float kPostHwRef = param("LINE_POST_HW", 4.059699f);
     const float postW = kPostChHw > 0 && kPostHwRef > 1.0f ? std::clamp((humpHw_ - 1.0f) / (kPostHwRef - 1.0f), 0.0f, 1.0f) : 0.0f;
     const float hwEff = postW > 0 ? 1.0f + postW * (kPostChHw - 1.0f) : humpHw_, flatEff = postW * kPostChFlat;
     float gNorm = 1.0f;  // LINE_HUMP_NORM: 1 / (the largest sampled cos)^k
