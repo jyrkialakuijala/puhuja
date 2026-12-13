@@ -41,7 +41,7 @@ const float kGlottisLength = param("LINE_GLOTTIS_L", 1.2359176f);  // the glotti
 const float kGlottalLpRatio = param("LINE_GLOTTAL_LPR", -1.0f);
 const float kGlottalLpMin = param("LINE_GLOTTAL_LPMIN", 0.0f);
 const float kSlitWidth = param("LINE_SLIT_W", 1.0560448f);         // a fricative slit's width (cm): its height = area / this
-const float kWallRadiate = param("LINE_WALL_RADIATE", 9.670763f);  // the walls' volume velocity radiated with the lips' (0: not; 2026-11-04: 10 with LINE_VOICED_SOFT 2, d words right 24 -> 28 of 108, the vowels 2-4 dB less bright above 1 kHz)
+const float kWallRadiate = param("LINE_WALL_RADIATE", 3.0f);  // the walls' volume velocity radiated with the lips' (0: not; 2026-11-04: 10 with LINE_VOICED_SOFT 2, d words right 24 -> 28 of 108, the vowels 2-4 dB less bright above 1 kHz)
 const float kWallDamp = param("LINE_WALL_B", 1.019e+04f) /* cost 0.0308115287161875 wobble */;
 const float kWallStiff = param("LINE_WALL_K", 3.0e5f);
 const float kClosureMin = param("LINE_CLOSURE_MIN", 0.002085935f);  // the smallest constriction area the hump reaches (cm^2)

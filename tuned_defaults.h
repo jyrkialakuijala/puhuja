@@ -60,7 +60,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_9_FA", 0.113635598f},
     {"LINE_CAV_9_FL", 0.473560472f},
     {"LINE_CAV_9_HA", 0.67933342f},  // force2 (2026-12-05)
-    {"LINE_ROOM_TONE", 0.0399166492f},  // force2 (2026-12-06)
+    {"LINE_ROOM_TONE", 0.008f},  // owner 2026-12-13 (pause floor; was 0.0399166492, force2 2026-12-06)
     {"LIQ_J_APH", 0.929209508f},
     {"LIQ_J_LIPL", 1.0311805f},
     {"LIQ_LC_APH", 0.94325456f},

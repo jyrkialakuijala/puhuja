@@ -1065,7 +1065,7 @@ const float kLineFJetD = param("LINE_F_JET_D", 0.18171065f);
 // made at the lips with no front cavity, so the radiation's +6 dB/octave
 // tilted the flat band: it rose 25 dB from 1 to 7 kHz, an s-like whistle
 // (the readers' and the reference's f are level from 0.5 to 11 kHz, 2026-11-05).
-const float kLineFLpr = param("LINE_F_LPR", 2.88996854f);
+const float kLineFLpr = param("LINE_F_LPR", 6.0f);
 // ... for an f that does not start a stressed syllable (2026-11-06, Jyrki: "we can follow your refined proposal about f"):
 // the reference's typical f is dark (median centroid 1.3 kHz, the voice bleeding in) and only its stressed f ("forms") is the
 // bright 5.3 kHz one, so the thin jet and the gain lift go to stressed onsets; the voice tail (LINE_ABDUCT_MS) is global.
@@ -2052,7 +2052,7 @@ const Voice kMaleVoice = {param("kMaleF0", 105.3114) /* cost 1814 run1-phon_err 
 // bandwidths x1.15/1.1/1.05, no gap, breathiness 1.1, micro 3: HNR ~18,
 // H1-H2 1.7 (goog 2.0), H1-A1 -2.5, H1-A3 15.4, jitter 0.8 % (goog 1.2),
 // F0 207; female word error rate on 60 statements 10.4 -> 7.6 %.
-const Voice kFemaleVoice = {param("kFemaleF0", 127.514275) /* cost 0.0298241432933307 n14-stringline-w30-c */, {1.12f, 1.15f, 1.06f}, 1.15f, 0.92f, 1.8f, 1.1f, param("kFemaleGain", 3.92624f) /* cost 0.0322859615827058 n13-speaker-w30 */, 7, 1.0f,
+const Voice kFemaleVoice = {param("kFemaleF0", 215) /* cost 0.0298241432933307 n14-stringline-w30-c */, {1.12f, 1.15f, 1.06f}, 1.15f, 0.92f, 1.8f, 1.1f, param("kFemaleGain", 3.92624f) /* cost 0.0322859615827058 n13-speaker-w30 */, param("VOICE_TREBLE_F", 0.0f) /* the output treble shelf (dB) */, 1.0f,
                                 {1.15f, 1.1f, 1.05f}, 1.12f, 1.41f, 0.0f,
                                 // F4, F5: goog and the female voice-over have F4 at ~3.98 kHz (LPC of
                                 // the vowel middles). F3 x1.15 (2960 Hz vs 2770-2840) with F4 3850
@@ -4376,8 +4376,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
   const bool liqCoda = !(next && isVowel(*next));
   float liqP = 1.0f;
   {
-    static const float kRP = param("LIQ_R_PRESS", 0.8330456f), kRCP = param("LIQ_RC_PRESS", 0.6861261f), kLP = param("LIQ_L_PRESS", 1.0274165f),
-                       kLCP = param("LIQ_LC_PRESS", 1.0867732f), kWP = param("LIQ_W_PRESS", 0.8610286f), kJP = param("LIQ_J_PRESS", 0.95241507f);
+    static const float kRP = param("LIQ_R_PRESS", 0.8330456f), kRCP = param("LIQ_RC_PRESS", 0.6861261f), kLP = param("LIQ_L_PRESS", 0.8f),
+                       kLCP = param("LIQ_LC_PRESS", 1.0867732f), kWP = param("LIQ_W_PRESS", 0.8610286f), kJP = param("LIQ_J_PRESS", 0.75f);
     // (FEM agent32 round AD, lab; < 0: as the male's) the female's own values LIQ_F_<knob> (pressure here, the area and the
     // shape below), when LIQ_FEMALE lets the sound act in her voice.
     auto fv = [](const char* n, float male) { const float v = param((std::string("LIQ_F_") + n).c_str(), -1.0f); return v >= 0 ? v : male; };
@@ -13538,7 +13538,10 @@ float Synth::tick() {
         sh.xc = std::clamp(sh.xc + kX * o, 0.15f, 0.92f);
       }
       // The female voice: a shorter tract in place of the formant multipliers.
-      sh.length /= (voice_.formant[0] + voice_.formant[1] + voice_.formant[2]) / 3.0f;
+      // LINE_TRACT_F (-1: the voice's mean formant scale, 1.11 for the female preset): the female tract's length is the
+      // male's / this.
+      static const float kTractF = param("LINE_TRACT_F", 1.19f);
+      sh.length /= female_ && kTractF > 0 ? kTractF : (voice_.formant[0] + voice_.formant[1] + voice_.formant[2]) / 3.0f;
       sh.lLip += lineExtra_; sh.length += lineExtra_ - larynxRaiseX_ * lineRaise_ + larynxLow_;  // (as above; the larynx raised: LINE_RAISE_*; setLarynx)
       if (exprCover_ > 0.001f) {  // (setExpression's cover: the larynx LINE_COVER_LOW cm, 0.6, lower at 1)
         static const float kCoverLow = param("LINE_COVER_LOW", 0.6f);
@@ -14203,7 +14206,7 @@ float Synth::tick() {
     if (kLineEqPeakDb != 0) y = lineEqPeak_.process(y);
     // (PROSODY agent11, lab knob; 0: as before) the breathing-in noise x LINE_INHALE_GAIN: the line tract dropped it
     // with the parallel branch, so every breath was silent (the reference readers' are ~9 dB over puhuja's room tone).
-    static const float kLineInhaleGain = param("LINE_INHALE_GAIN", 0.81325376f);
+    static const float kLineInhaleGain = param("LINE_INHALE_GAIN", 0.35f);
     // (PROS agent28, lab knob; 1: as before) the utterance's opening breath x LINE_INHALE_FIRST (0: silent, so a single
     // word or a sentence does not start with a breath noise; the breaths between phrases stay audible).
     static const float kLineInhaleFirst = param("LINE_INHALE_FIRST", 0.0f);

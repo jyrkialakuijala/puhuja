@@ -135,7 +135,7 @@ void usage(FILE* f) {
       "  -duet TEXT    the other voice (female; with -female the male) says TEXT at the same time, in\n"
       "                the same language: two voices in one process, each on its own thread, mixed\n"
       "                (-l, -a, -words: the first voice's)\n"
-      "  -f0 Hz        base pitch (default 105 Hz male, 166 Hz female)\n"
+      "  -f0 Hz        base pitch (default 105 Hz male, 215 Hz female)\n"
       "  -prosody FILE a reference reading's profile (JSON, tools/prosody_extract.py or\n"
       "                prosody_from_ref.py --json) guides rhythm, pitch and level: Kokoro mode\n"
       "  -prosody-mode L,L  which layers of it (rhythm, pitch, level; default all)\n"

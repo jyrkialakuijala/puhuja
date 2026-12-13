@@ -1245,7 +1245,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
         // ... and the dentals on top (EN_TH_LEN): puhuja's initial θ ran 90-115 ms against the reference's 55-65 (its s 130
         // against 70-80), as long and as loud as an s, and the dictionary hears 68 % of θ as s or z (2026-11-09).
         { static const float kZhLen = param("EN_ZH_LEN", 1.9992268f); if (b == "ZH") whole *= kZhLen; }
-        { static const float kVLen = param("EN_V_LEN", 1.8006958f); if (b == "V") whole *= kVLen; }
+        { static const float kVLen = param("EN_V_LEN", 1.2f); if (b == "V") whole *= kVLen; }
         // The z's own length (EN_Z_LEN, all z) and between two vowels of a word (EN_MED_Z_LEN, "easy", "music"); lab
         // knobs 2026-11-11 (1: unchanged): the medial z ran 50-56 ms (the reference 70-80) and was heard as t (164 of the
         // dictionary's medial z errors).
