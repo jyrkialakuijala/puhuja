@@ -411,6 +411,8 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
   // read the voice as too high and held it half an octave under its
   // command (93 Hz for 126; the whole sentence a drone, 2026-11-02).
   bool cycleMark = false;
+  const float uPrev = prevU_;
+  prevU_ = u;
   if (u < 0.5f * flowMean_) belowHalf_ = true;
   else if (belowHalf_ && u > flowMean_ && flowMean_ > (c.pitchFlowMin >= 0 ? c.pitchFlowMin : 5.0f)) {
     belowHalf_ = false;
@@ -420,7 +422,13 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
     // Period from closure to closure, timed to a small fraction of a
     // sample (the zero crossing of the opening between the folds'
     // substeps; whole samples were only good to ~3 cents at 92 Hz).
-    const double closeTime = c.t + (closed ? closeAt : 0.5);
+    // LARYNX_CYCLE_INTERP (1; 0: before 2026-12-13): the mark is the flow's crossing of its mean, between the last
+    // sample and this one, interpolated. The closure's own fraction only counted when the folds shut in the very
+    // sample of the crossing, which they never did (the crossing is on the opening): every period was whole samples
+    // + 0.5, a few cents of noise in the controller (more at the female's pitch).
+    static const bool kCycleInterp = param("LARYNX_CYCLE_INTERP", 1.0f) != 0;
+    const double closeTime = kCycleInterp ? c.t - 1.0 + std::clamp((flowMean_ - uPrev) / (u - uPrev + 1e-12f), 0.0f, 1.0f)
+                                          : c.t + (closed ? closeAt : 0.5);
     const double period = closeTime - lastCloseTime_;
     // The next cycle's deviations (a rough gaussian from two draws).
     cycleJ_ = std::clamp(0.87f * (noise() + noise()), -2.5f, 2.5f);

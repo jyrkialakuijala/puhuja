@@ -251,6 +251,7 @@ class FoldLarynx : public Larynx {
   float pitchCorr_ = 1, pitchCorrTarget_ = 1;  // pitch controller: tension correction
   float foldMass_ = 1, foldMassV_ = 0;  // (LarynxControl::foldMass, followed)
   double lastCloseTime_ = 0;  // last fold closure (samples, sub-sample)
+  float prevU_ = 0;  // the last sample's flow (the cycle mark's crossing, interpolated)
   bool belowHalf_ = false;  // the flow has been under half its mean since the last cycle mark
   float kPitchRelax_ = 0, kVibTrack_ = 0;
   BandPass tractMode_[3];  // formant modes of the tract input impedance

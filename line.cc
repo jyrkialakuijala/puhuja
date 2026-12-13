@@ -162,6 +162,11 @@ void TransmissionLine::coefficients() {
   // Interfaces 1..n-1 (0 is the glottis, n the lips: set each substep).
   // The viscous resistance r = s / ah^2 viscK viscLoss lm (dyn s / cm^6 per cm) with the perimeter s = 2 sqrt(pi ah),
   // so dt ah r / rho = gK lm sqrt(ah) / ah.
+  // LINE_IFACE_HMEAN (1; 0: the narrower side's area, before 2026-12-13): the interface's inertance is the two half
+  // sections' in series, rho dx / 2 (1/A[k-1] + 1/A[k]), so its area is their harmonic mean. The narrower area made
+  // every narrowing about one section (0.27 cm) too long: F1 6 % low at 0.3 cm^2, 10-17 % at 0.02-0.05 (64 sections
+  // against 1024 and 2048, where both rules agree; ref/review/line, 2026-12-13).
+  static const bool kIfaceHmean = param("LINE_IFACE_HMEAN", 1.0f) != 0;
   const float sqrtPi = std::sqrt(kPiL), gK = dt_ * (1.0f / kRho) * 2.0f * sqrtPi * viscK * viscLoss_;
   for (int k = 1; k < n; ++k) {
     const bool behind = a_[k - 1] < a_[k];  // the narrower side
@@ -169,7 +174,7 @@ void TransmissionLine::coefficients() {
     const float invAh = behind ? invA_[k - 1] : invA_[k], invAw = behind ? invA_[k] : invA_[k - 1];
     const float sqrtAh = behind ? sqrtA_[k - 1] : sqrtA_[k];
     const float lm = lossMul_[k] > 0 ? lossMul_[k] : 1.0f;
-    cU_[k] = ah * dtOverRhoDx;
+    cU_[k] = (kIfaceHmean ? 2.0f / (invA_[k - 1] + invA_[k]) : ah) * dtOverRhoDx;
     gU_[k] = 1.0f / (1.0f + gK * lm * sqrtAh * invAh);  // the loss, implicit
     // The Borda-Carnot loss of an area change: rho u|u| / (2 A^2) times
     // (1 - A_small / A_large)^2 at this interface, applied implicitly in

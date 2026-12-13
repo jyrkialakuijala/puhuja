@@ -2408,6 +2408,10 @@ float Gesture::tick() {
   const float prev = v_;
   if (left_ >= 1.0f) {
     left_ -= 1.0f;
+    // GESTURE_SNAP (1; 0: before 2026-12-13): a length with a fraction (0 < left_ < 1 now) is the last step: t = 1. It
+    // stopped at t = 1 - frac / len, short of the target (a closure held ~1e-4 cm^2 open).
+    static const bool kSnap = param("GESTURE_SNAP", 1.0f) != 0;
+    if (kSnap && left_ < 1.0f) left_ = 0;
     const float t = 1.0f - left_ / len_;
     const float x = 0.5f - 0.5f * std::cos(kPi * t);
     // Raised-cosine path plus the carried-over speed (Hermite h10 term).
@@ -13927,7 +13931,12 @@ float Synth::tick() {
 
   // Lungs: speaking uses up air; breathing in refills it, with a soft noise
   // swelling and fading over the inhalation.
-  lungVolume_ = std::max(lungVolume_ - glottalFlow / fs_, 0.0f);
+  // LUNG_DRAIN_MUL (2.4; 1: before 2026-12-13): the folds' flow drained the lungs 2.3x (male) / 2.5x (female) slower
+  // than the breath planner books the same speech (kennedy.txt, per breath group, median 187 vs 432 and 166 vs 410
+  // cm^3), so the lungs never fell under ~2830 of 3400 and kLungPressureSpent's declination was nearly inert. With the
+  // drain the plan's, the lungs reach the levels the planner breathes at.
+  static const float kLungDrainMul = param("LUNG_DRAIN_MUL", 2.4f);
+  lungVolume_ = std::max(lungVolume_ - kLungDrainMul * glottalFlow / fs_, 0.0f);
   actualUsed_ += glottalFlow / fs_;
   float inhale = 0;
   if (inhaleLeft_ > 0) {

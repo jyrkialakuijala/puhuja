@@ -298,6 +298,9 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   // for C < 0, -2 C / (B + sqrt(B^2 - 4 A C)); both are 2 |C| / (B + sqrt(B^2 + 4 A |C|)).
   // (log1p(e^z) = z + log1p(e^-z): for z <= 0 the shifted softplus is under zero and clamps to 0, so it is only
   // used for 0 < z < 30, with fastmath.h's call-free exp and log1p.)
+  // STRING_REVFLOW (1; 0: before 2026-12-13): the solution keeps the sign of C, so air pushed into a sealed tract can
+  // flow back (the comments of 2026-11-03 said so, but |C| threw the sign away: the flow was never negative).
+  static const bool kRevFlow = param("STRING_REVFLOW", 1.0f) != 0;
   constexpr float kLn2 = 0.69314718f;
   const float B2 = B * B, aRound = 30.0f * kRound;
   const float closeMix = kCloseMs > 0 ? relaxShare(h, kCloseMs) : 0.0f;
@@ -311,8 +314,9 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     // sealed mouth by the closure's own transient could never return, the
     // cavity sat at 1.3x the lung pressure and the folds were held 0.5 cm^2
     // open through every b, d, g, 2026-11-03)
-    const float C = std::fabs(B * u_[l] + drive);
-    const float uNew = 2 * C / (B + std::sqrt(B2 + 4 * A * C));
+    const float Cs = B * u_[l] + drive, C = std::fabs(Cs);
+    const float uMag = 2 * C / (B + std::sqrt(B2 + 4 * A * C));
+    const float uNew = kRevFlow && Cs < 0 ? -uMag : uMag;  // (STRING_REVFLOW 0: |C|, the flow never reversed, before 2026-12-13)
     u_[l] = open ? uNew : 0.0f;
     // (the plain softplus left kRound ln 2 = 0.0014 cm^2 per shut lane, 0.02
     // over the cord, half the open peak: a steady leak that kept the flow at
@@ -330,8 +334,9 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       aHeard_[l] = moving ? af : h0;
     }
     const float A2 = kRhoOver2Cd2 / (af * af + 1e-12f);
-    const float C2 = std::fabs(B * uOut_[l] + drive);
-    const float uo = 2 * C2 / (B + std::sqrt(B2 + 4 * A2 * C2));
+    const float C2s = B * uOut_[l] + drive, C2 = std::fabs(C2s);
+    const float uoMag = 2 * C2 / (B + std::sqrt(B2 + 4 * A2 * C2));
+    const float uo = kRevFlow && C2s < 0 ? -uoMag : uoMag;
     uOut_[l] = moving ? uo : uOut_[l];
   }
   openMask_ = 0;
@@ -364,7 +369,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const V16 pShut = j == 0 ? (g0 <= 0 ? p1 : ps) : p1;
       const V16 w = kSeg * gj;
       const V16 vel = u / (w < 1e-6f ? V16{} + 1e-6f : w);
-      const V16 pBelow = ps - 0.5f * kRho * vel * vel;
+      const V16 pBelow = (kRevFlow ? (u < 0.0f ? p1 : ps) : ps) - 0.5f * kRho * vel * vel;  // (reversed: upstream is the tract)
       const V16 pOpen = j == 0 ? pBelow : (oneNarrower ? pBelow : p1);  // up to the narrowest layer, then the tract's
       const V16 p = shut ? pShut : pOpen;
       storeRow(fAir[j], (moving ? p - pRef : V16{}) * kSeg * kLayer * kappa);
