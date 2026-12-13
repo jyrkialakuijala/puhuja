@@ -1948,10 +1948,11 @@ const float kCreakJitter = param("LINE_CREAK_JITTER", 2.0f), kCreakPress = param
 // chink, aspiration, pressure and ag likewise. CREAK_F_X scales the female's amounts.
 const float kCrEndMs = param("CREAK_END_MS", 300.0f), kCrEndRampMs = param("CREAK_END_RAMP_MS", -1.0f);
 const float kCrEndPow = param("CREAK_END_POW", 1.0f), kCrMinMs = param("CREAK_MIN_MS", 0.0f);
-const float kCrEndIrr = param("CREAK_END_IRR", 0.0f), kCrEndGap = param("CREAK_END_GAP", 0.0f);
-const float kCrEndAsp = param("CREAK_END_ASP", 1.80485863f), kCrEndPs = param("CREAK_END_PS", 0.283331438f);
+const float kCrEndIrr = param("CREAK_END_IRR", 0.0f), kCrEndGap = param("CREAK_END_GAP", 0.016f);
+const float kCrEndAsp = param("CREAK_END_ASP", 1.80485863f), kCrEndPs = param("CREAK_END_PS", 0.2127f);
 const float kCrEndAg = param("CREAK_END_AG", 0.0f), kCrEndDiplo = param("CREAK_END_DIPLO", 0.0f);
 const float kCrEndJit = param("CREAK_END_JIT", 0.0f), kCrEndShim = param("CREAK_END_SHIM", 0.0f);
+const float kCrEndGapF = param("CREAK_END_GAP_F", 0.032f);  // the female's phrase-end chink (cm^2, not x CREAK_F_X); < 0: CREAK_END_GAP x CREAK_F_X
 const float kCrOnMs = param("CREAK_ON_MS", 99.987113f), kCrOnGap = param("CREAK_ON_GAP", 0.0f);
 const float kCrOnAsp = param("CREAK_ON_ASP", 0.0f), kCrOnPs = param("CREAK_ON_PS", 0.0f);
 const float kCrOnAg = param("CREAK_ON_AG", 0.0f), kCrFemX = param("CREAK_F_X", 0.96846427f);
@@ -13903,7 +13904,7 @@ float Synth::tick() {
       lc.irregular += kCreakJitter * kCrEndIrr * endE_;
       lc.creakJ = kCrEndJit * endE_;
       lc.creakS = kCrEndShim * endE_;
-      lc.gap += kCrEndGap * endE_ + kCrOnGap * onO_;
+      lc.gap += (female_ && kCrEndGapF >= 0 ? kCrEndGapF * (kCrEndPow == 1.0f ? endNow_ : std::pow(endNow_, kCrEndPow)) : kCrEndGap * endE_) + kCrOnGap * onO_;
       lc.ps *= std::max(0.0f, 1.0f - kCrEndPs * endE_) * std::max(0.0f, 1.0f - kCrOnPs * onO_);
       lc.ag *= std::max(0.0f, 1.0f + kCrEndAg * endE_ + kCrOnAg * onO_);
       lc.diplo = kCrEndDiplo * endE_;
