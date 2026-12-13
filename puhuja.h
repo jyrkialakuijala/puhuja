@@ -102,6 +102,23 @@ struct Keyframe {
   Ph ph = Ph::Stop;    // the phoneme it belongs to (the sentence planner's demands)
 };
 
+// Planning and rendering (Synth): pushText() plans; it appends keyframes (k_, the formant / pitch / voicing
+// spline) and events (events_, the articulators' and the breath's movements, sorted by time) along the plan's
+// timeline (timeline_: where the next phoneme starts). pull() renders: tick() applies the events that are due and
+// startSegment() drops the keyframes it has passed. The two run interleaved when text is streamed, and the output
+// must not depend on where the text was cut (tools/chunktest.sh: English and Finnish, both voices, pieces of 1-16
+// bytes). The rules that keep it so (2026-12-13):
+// - The planner may still change what it has queued: it redraws keyframes when a later sound comes (the pitch back
+//   to the last vowel's centre, a phrase's onset pitch back to the pause, the h's formants, a consonant waiting for
+//   the next vowel's formants), moves a pause's waiting breath-stop event, and dates events up to ~90 ms before
+//   their sound. pull() therefore renders only up to what is final: Synth::frozenBefore(), keysCover() (the spline
+//   reads two keyframes past its look-ahead), the pause event, and kEventLeadMs (250 ms) behind timeline_.
+// - The planner's look-backs into the events (addEvent's per-field clamp, addPressPulse) see the applied ones too
+//   (pastEvents_), trimmed by plan time only, never by how far rendering has got.
+// - Plan-time code must not read render state (t_, pressTo_, the filters, the folds). The one exception is the
+//   learned drain scale (drainScale_), pinned by SYNTH_DRAIN_SCALE in the tests. The t_ + 1 clamps on event times
+//   are safety nets; PUHUJA_LATE_TRACE lists any event planned behind rendering.
+//
 // Articulatory event: starts movements of the airway openings at time t,
 // and/or changes the constriction noise.
 struct Event {
