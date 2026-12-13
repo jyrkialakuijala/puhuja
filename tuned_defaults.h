@@ -114,7 +114,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"BREATH_PUNCT", 0.288651755f},  // run8
     {"LINE_CAV_0_FA", 0.151704322f},  // run8
     {"LIQ_R_APH", 0.636369874f},  // run11
-    {"RED_S_N_LAB", 0.0955288463f},  // run122
+    {"RED_S_N_LAB", 0.0901215531f},  // run122
     {"LIQ_R_LIPA", 0.954439896f},  // run65
     {"RED_I_N_L", 0.89461715f},  // run60
     {"LINE_CAV_13_HL", 0.528984304f},  // force2 (2026-12-06)
