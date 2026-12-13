@@ -125,6 +125,46 @@ switches for the female only (`NAME@f` in tuned_defaults.h, deployed181).
 
 Kennedy history entries 068-073 hold the before / after recordings.
 
+## A faster search: what one knob really costs (2026-12-12 / 13)
+
+The forced-choice search (tools/knob_force.py, pass 2) took 6-10 min a knob on a quiet machine, 30-35 min loaded;
+the owner wanted "about 1 minute". Measurements behind tools/knob_fast.py (working tree, like knob_force.py):
+
+- **One process carries state across stdin lines.** A word rendered after different words differs (max sample
+  difference 0.15 at peak 0.12), even with `PUHUJA_SEED`. A word in its own process is deterministic (same md5 every
+  time); the process starts in 6 ms and a word costs the same ~0.14 s of CPU as in a list. So a knob's effect can be
+  measured word by word, and a word whose audio is byte-identical to the base's needs no hearing.
+- **A knob reaches few words, or nearly all.** 24 knobs x 200 male words: 9 reach 0-3 words, 8 reach 6-80, 7 reach
+  180-200. `PUHUJA_PARAM_LOG` never missed a changed word, but is a weak filter: 855 of the 1230 pool knobs are read
+  by every word. The reach is found by rendering the first side once and kept per knob (`OUT.reach.json`).
+- **Where the CPU goes** (perf, phys21.bin on 2000 characters of Kennedy, 132 s of audio, ~7x real time):
+  StringFolds::step 17 %, VocalTractLine::substep 14 %, Synth::tick 10 %, TransmissionLine::substep 8 %,
+  ntreePressures 7 %, FoldLarynx::step 7 %, TransmissionLine::coefficients 6 %, TractShape::sections 5 %,
+  ntreeFlows 4 %, hfLoss 2.5 %, logf 2.3 %, powf 1.6 %.
+- **The fade-out after the last word is wasted**: the search cuts each word at its end + 0.10 s.
+  `PUHUJA_STOP_AFTER=0.12` (94f2009) stops there: an exact prefix of the full output, ~9 % less CPU per word.
+- **Kennedy is scored per sentence**: each of the 19 sentences of knob_search.SENTS rendered alone (deterministic),
+  per word the mean Zimtohrli distance to the reference voices; a sentence no knob change reaches keeps its cached
+  score. 2 seeds instead of 6 (the noise grows by ~sqrt 3).
+- **One draw per sweep**: the base (all words, pairs, Kennedy sentences and voiced texts) is rendered once a sweep
+  and cached; a knob renders only its reach, up and down; the recognizer hears only the lines that changed, all
+  candidates in one batched call.
+
+One knob, measured on a loaded machine (load 80-1200 from other jobs; old search running beside):
+
+| knob | lines heard | words rendered | Kennedy sentence renders | render | in all |
+|---|---|---|---|---|---|
+| LINE_FINAL_PRESS_FLOOR (narrow) | 768 | 768 | 0 | 68 s | 164 s |
+| LINE_ER_W (first visit, reach found) | 950 | 950 | 192 | 371 s | 463 s |
+| LINE_ER_W (2 seeds, stop-after, one hearing call) | 950 | 950 | 64 | 335 s | 866 s (GPU 96 % busy with other jobs) |
+| STRING_INERTANCE (broad) | 6428 | 6428 | 228 | 493 s | 871 s |
+
+Both LINE_ER_W runs stay (gap +3.2 / -1.9, both inside keep-tol 75): the same decision with 6 seeds, full renders and one hearing call per group.
+The base of a sweep costs 256-296 s quiet (1022-2272 s at load 200-1200). The first visit of each knob also finds its
+reach (3-8 min); once known, a narrow or medium knob should take ~1-2 min and a broad one ~5 min. The GPU is shared
+(an LLM server, other jobs): when it is full the hearing waits 60 s and tries again with the same batch (halved
+after 10 tries).
+
 ## Running a search
 
 ```
