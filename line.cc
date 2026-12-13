@@ -434,7 +434,7 @@ void VocalTractLine::init(float fs, float nasalScale) {
     const int nR = nasal_.sections() - (nasKb_ + 1);
     nasR_.init((nasal_.sections() - (nasKb_ + 1)) * nasal_.dx() * (1.0f + kNasalLenAsym), fs, nR);
   }
-  static const float kNasalLoss = param("LINE_NASAL_LOSS", 0.96324238f);
+  static const float kNasalLoss = param("LINE_NASAL_LOSS", 1.0210369f);
   nasal_.setWallLoss(kNasalLoss);  // the nasal walls (mucosa, the sinuses) lose more than the mouth
   if (nasSplit_) nasR_.setWallLoss(kNasalLoss);
   // The turbinates split the nose into narrow slits: everything above the
