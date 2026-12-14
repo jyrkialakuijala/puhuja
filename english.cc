@@ -1557,9 +1557,9 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
           }
           if (synth_.female() && kDFem != 1.0f && m > 0) m = std::pow(m, kDFem);
           // (RHYTHM2 agent34, lab knobs; < 0: DUR_CS_M) the male's share per class: DUR_CS_M_V1 / V0 (stressed /
-          // unstressed vowels), NAS, VLSTOP, VDSTOP, VLFRIC, VDFRIC, H, LIQ, GLIDE; DUR_CS_M_OTHER (the rest).
+          // unstressed vowels), NAS, VLSTOP, VDSTOP, VLFRIC, VDFRIC, H, LIQ, GLIDE (slot 0: no token is left classless).
           static const float kDMcls[11] = {
-              param("DUR_CS_M_OTHER", -1.0f), param("DUR_CS_M_V1", -1.0f), param("DUR_CS_M_V0", -1.0f),
+              -1.0f, param("DUR_CS_M_V1", -1.0f), param("DUR_CS_M_V0", -1.0f),
               param("DUR_CS_M_NAS", -1.0f), param("DUR_CS_M_VLSTOP", -1.0f), param("DUR_CS_M_VDSTOP", -1.0f),
               param("DUR_CS_M_VLFRIC", -1.0f), param("DUR_CS_M_VDFRIC", -1.0f), param("DUR_CS_M_H", -1.0f),
               param("DUR_CS_M_LIQ", 0.5f), param("DUR_CS_M_GLIDE", 0.49954897f)};

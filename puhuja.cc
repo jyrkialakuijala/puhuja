@@ -2953,7 +2953,7 @@ void Synth::pushCodepoint(uint32_t cp) {
       case 0x27f: { static const float kMix = param("LINE_APICAL_MIX", 0.55f); shaped(Ph::I, -1.0f, Ph::Schwa, kMix); return; }
       case 0x285: { static const float kMix = param("LINE_APICAL_R_MIX", 0.55f); shaped(Ph::I, -1.0f, Ph::ER, kMix); return; }
       // ɕ: the sibilant at the front of the hard palate, the tongue front raised as for i (Japanese shi, Mandarin x):
-      // ʃ at LINE_ALVPAL_X under i's tongue, LINE_ALVPAL_MIX of the way. Russian's (IpaReadings::longShch): the
+      // ʃ at LINE_ALVPAL_X under i's tongue (wholly: ʃ has no line shape of its own to mix with). Russian's (IpaReadings::longShch): the
       // soft, long щ, ʃ wholly under i's tongue, LINE_SHCH_MS long.
       case 0x255: {
         if (ipaReadings_.longShch) {
@@ -2965,15 +2965,14 @@ void Synth::pushCodepoint(uint32_t cp) {
           pushShaped(Ph::SH, s);
           return;
         }
-        static const float kX = param("LINE_ALVPAL_X", 0.73f), kMix = param("LINE_ALVPAL_MIX", 0.6f);
-        shaped(Ph::SH, kX, Ph::I, kMix);
+        static const float kX = param("LINE_ALVPAL_X", 0.73f);
+        shaped(Ph::SH, kX, Ph::I);
         return;
       }
-      // ʨ ʥ: the alveolo-palatal affricates (Mandarin q j): ʧ ʤ with the blade at the palate's front, the body in i's
-      // shape, a short front cavity: brighter than ʧ (LINE_ALVPAL_AFF_X, LINE_ALVPAL_AFF_MIX).
+      // ʨ ʥ: the alveolo-palatal affricates (Mandarin q j), said as ʧ ʤ: the affricate path (emitAffricate) reads no
+      // place or borrowed shape, so the blade at the palate's front and the body in i's shape are not modelled.
       case 0x2a8: case 0x2a5: {
-        static const float kX = param("LINE_ALVPAL_AFF_X", 0.80f), kMix = param("LINE_ALVPAL_AFF_MIX", 1.0f);
-        shaped(cp == 0x2a8 ? Ph::CH : Ph::JH, kX, Ph::I, kMix);
+        pushShaped(cp == 0x2a8 ? Ph::CH : Ph::JH, Shape());
         return;
       }
       // The retroflex row (Mandarin sh, and zh ch as ɖ͡ʐ ʈ͡ʂ: the tie keeps the stop's shape on ʤ ʧ): the tip turned
