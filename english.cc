@@ -3000,7 +3000,7 @@ void EnglishReader::sayPhrase(char end) {
     // (MELODY agent34 round AF, lab knobs; 0: as before; 2+ words only) the phrase-end target + MEL_FIN_M / MEL_FIN_F st
     // for a statement, + MEL_CONT_M / MEL_CONT_F st before a comma: puhuja's phrases end 4.5 st under their median,
     // the reference readers' 2.0-3.4, two female reference voices 1.4-1.5.
-    { static const float kFinM = param("MEL_FIN_M", 0.0f), kFinF = param("MEL_FIN_F", 0.0f),
+    { static const float kFinM = param("MEL_FIN_M", 2.125f), kFinF = param("MEL_FIN_F", 2.125f),
                          kContM = param("MEL_CONT_M", 1.5f), kContF = param("MEL_CONT_F", 1.5f);
       const bool fem = synth_.female();
       const float d = final ? (fem ? kFinF : kFinM) : (fem ? kContF : kContM);
@@ -3017,8 +3017,12 @@ void EnglishReader::sayPhrase(char end) {
       // (questions and continuations meet the target halfway).
       // A continuation keeps the accent's peak and glides down to where it
       // used to sit (list items like "disease," lost their accent).
-      if (falling) syl[last].end = target;
-      else if (!question) syl[last].end = 0.5f * (syl[last].pitch + target);
+      if (falling) {
+        syl[last].end = target;
+        // (EN_LAST_ACC_START; 0: as before) ... and starts this share of the way down already (see EN_LAST_V_START).
+        static const float kLastAccStart = param("EN_LAST_ACC_START", 0.45f);
+        if (kLastAccStart != 0) syl[last].pitch += kLastAccStart * (target - syl[last].pitch);
+      } else if (!question) syl[last].end = 0.5f * (syl[last].pitch + target);
       else syl[last].pitch = 0.5f * (syl[last].pitch + target);
     } else {
       for (size_t k = from; k <= last; ++k) {
@@ -3028,7 +3032,13 @@ void EnglishReader::sayPhrase(char end) {
       // The last vowel glides into the low instead of sitting on it.
       if (falling && last > from) {
         syl[last].end = target;
-        syl[last].pitch = 0.5f * (syl[last - 1].pitch + target);
+        // (EN_LAST_V_START; 0.5: as before) it starts this share of the way from the previous syllable to the low: a
+        // sentence's last vowel fell 5.1 / 4.2 st (male / female) inside itself, the reference readings' 1.3-2.4 st, with
+        // the whole fall from the phrase's peak alike (about 9-10 st; 2026-12-14). Starting lower put the vowel lower,
+        // so MEL_FIN_M / MEL_FIN_F lift the low 2.125 st (owner: 0.9 / 0.45 alone, + 2.5 st: "fall3 is good, but
+        // perhaps fall2.85 would be best").
+        static const float kLastVStart = param("EN_LAST_V_START", 0.9f);
+        syl[last].pitch = syl[last - 1].pitch + kLastVStart * (target - syl[last - 1].pitch);
       }
     }
   }
