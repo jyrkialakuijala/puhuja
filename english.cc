@@ -496,10 +496,13 @@ constexpr float kExclaimDb = 2.0f;    // and louder
 const float kFirstAccent = param("EN_FIRST_ACCENT", 8.880963f);      // first accent above the baseline
 const float kDownstep = param("EN_DOWNSTEP", 0.85f);         // each further accent: this much of the last
 constexpr float kMinAccent = 5.5f;
-const float kPostAccent = param("EN_POST_ACCENT", 0.209985857f);       // syllable after an accent keeps this share
+const float kPostAccent = param("EN_POST_ACCENT", 0.5f);       // syllable after an accent keeps this share
 // Unaccented syllables between two accents: a single quick one sits on the
 // line, a longer run sags into a valley (st per syllable of the run, capped).
-const float kInterAccentSagPerSyl = param("EN_SAG_PER_SYL", 2.1249081f), kInterAccentSagMax = param("EN_SAG_MAX", 5.3236327f);
+// (owner 2026-12-14, base / x0.6 / x0.3 with the post-accent share 0.21 / 0.35 / 0.5: "val2 is nicest"; the sag was
+// 2.12 st per syllable, at most 5.32: unaccented vowels sat 2-3 st (male) / 1.5 st (female) under the accented ones,
+// the reference readings' 0.2-0.9.)
+const float kInterAccentSagPerSyl = param("EN_SAG_PER_SYL", 0.64f), kInterAccentSagMax = param("EN_SAG_MAX", 1.6f);
 constexpr float kSecondary = 1.0f;        // secondary stress in a content word
 const float kFinalLow = param("EN_FINAL_LOW", -7.6051293f);        // end of a long or exclaimed statement
 const float kFinalLowShort = param("EN_FINAL_LOW_SHORT", -4.6520651f);   // end of a short statement
