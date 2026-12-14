@@ -676,6 +676,27 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
         // vowels run 16-25 % under their primaries, puhuja's 5-7 % over.
         { static const float kSecLen = param("EN_SEC_VOWEL_LEN", 0.55f);
           if (kSecLen != 1.0f && phrase_[w].accent && name[strlen(name) - 1] == '2' && !phraseFinal) whole *= kSecLen; }
+        // (1: as before) the whole duration x EN_FUNC_STR_LEN for a stressed vowel of an unaccented word inside the phrase,
+        // x EN_PINIT_VOWEL_LEN for the phrase's first vowel (a phrase of 2+ vowels), x EN_SCHWA_LEN for an unstressed ʌ / ɝ
+        // (schwa, ɚ). With the rest held (OLS over Kennedy, both sides CTC-aligned, 2026-12-14), against comparable vowels:
+        // stressed function-word vowels -15 / -8 % (male / female), the reference readings' -21..-28; the phrase's first
+        // vowel +15 / +8 %, theirs about 0; schwa -7 / -2 %, theirs -12..-15.
+        {
+          static const float kFuncStrLen = param("EN_FUNC_STR_LEN", 0.97f), kPinitVLen = param("EN_PINIT_VOWEL_LEN", 0.976f),
+                             kSchwaLen = param("EN_SCHWA_LEN", 0.98f);
+          const char last = name[strlen(name) - 1];
+          if (kFuncStrLen != 1.0f && !phrase_[w].accent && !phraseFinal && last != '0') whole *= kFuncStrLen;
+          if (kSchwaLen != 1.0f && last == '0' && (b == "AH" || b == "ER")) whole *= kSchwaLen;
+          if (kPinitVLen != 1.0f && !phraseFinal) {
+            bool first = true;
+            for (size_t v = 0; v < w && first; ++v)
+              for (uint8_t t : phrase_[v].tokens)
+                if (isVowelToken(t)) { first = false; break; }
+            for (size_t j = 0; j < i && first; ++j)
+              if (isVowelToken(tok[j])) first = false;
+            if (first) whole *= kPinitVLen;
+          }
+        }
         // The consonant after the vowel (same word) colours its length.
         if (i + 1 < tok.size() && !isVowelToken(tok[i + 1])) {
           const std::string n = baseName(tok[i + 1]);
