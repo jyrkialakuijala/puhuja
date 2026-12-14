@@ -671,6 +671,11 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
         // syllables were too even: nPVI 61, the voice-overs about 76).
         if (phrase_[w].accent && name[strlen(name) - 1] == '1') prc *= kAccentedVowelTiming;
         else if (!stressed) prc *= kUnstressedVowelTiming;
+        // A secondary stress in a content word x EN_SEC_VOWEL_LEN (1: as before; it was timed as a primary less the accent's
+        // x1.2). With the rest held (OLS over Kennedy, both sides CTC-aligned, 2026-12-14) the reference readings' secondary
+        // vowels run 16-25 % under their primaries, puhuja's 5-7 % over.
+        { static const float kSecLen = param("EN_SEC_VOWEL_LEN", 0.55f);
+          if (kSecLen != 1.0f && phrase_[w].accent && name[strlen(name) - 1] == '2' && !phraseFinal) whole *= kSecLen; }
         // The consonant after the vowel (same word) colours its length.
         if (i + 1 < tok.size() && !isVowelToken(tok[i + 1])) {
           const std::string n = baseName(tok[i + 1]);
