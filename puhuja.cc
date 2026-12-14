@@ -1349,8 +1349,13 @@ struct CavityColour {
     float def[static_cast<int>(Ph::Count)][4] = {};
     for (const Row& r : kDef)
       for (int j = 0; j < 4; ++j) def[r.p][j] = r.v[j];
+    // Only the phonemes that reach cavityColour() have the knobs: those with a shape row in kLineVowels, and the
+    // ones lineShape() gives a row's shape (w j l ɹ, d p b, the pause); the others have no shape to colour.
+    bool has[static_cast<int>(Ph::Count)] = {};
+    for (const auto& r : kLineVowels) has[r.ph] = true;
+    for (Ph ph : {Ph::W, Ph::J, Ph::L, Ph::RR, Ph::D, Ph::P, Ph::B, Ph::Stop}) has[static_cast<int>(ph)] = true;
     for (int p = 0; p < static_cast<int>(Ph::Count); ++p)
-      for (int j = 0; j < 4; ++j) {
+      for (int j = 0; has[p] && j < 4; ++j) {
         char name[48];
         std::snprintf(name, sizeof(name), "LINE_CAV_%d_%s", p, kSfx[j]);
         v[p][j] = param(name, def[p][j]);
