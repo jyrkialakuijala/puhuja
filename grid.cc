@@ -3,8 +3,8 @@
 
 #include "filters.h"
 
-#include <mutex>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -273,6 +273,7 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
         p = in.p1;  // at and above the narrowest layer: separated flow
       }
       const float fAir = (p - pRef) * kSeg * kLayer * kKappa;
+      const float vOld[2] = {v_[0][j][i], v_[1][j][i]};
       for (int f = 0; f < 2; ++f) {
         // Collision when the opposing surfaces overlap: the contact pushes
         // the tissue up (which, through the slope, opens the slit).
@@ -281,7 +282,7 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
           coll = -kCollision * kBody[f][j][i] * g * 0.5f;
           zeta += kZetaClosed;
         }
-        const float x = z_[f][j][i], v = v_[f][j][i];
+        const float x = z_[f][j][i], v = vOld[f];
         // String coupling along the cord; the ends are anchored.
         const float xl = i > 0 ? z_[f][j][i - 1] : 0.0f;
         const float xr = i + 1 < S ? z_[f][j][i + 1] : 0.0f;
@@ -296,14 +297,14 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
         // tanh(dv / v0) resists their relative vertical velocity (Jyrki's
         // idea of the cords' friction with each other).
         if (kFrictionMu > 0 && g < 0) {
-          const float dv = v - v_[1 - f][j][i];
+          const float dv = vOld[f] - vOld[1 - f];
           force -= kFrictionMu * coll * std::tanh(dv / kFrictionV0);
         }
         v_[f][j][i] += h * force / mass[f][j][i];
       }
     }
   }
-  float aNew = 0;
+  float aNew = 0, aPost[kMembranous];
   surface_ = 0;
   for (int f = 0; f < 2; ++f)
     for (int j = 0; j < L; ++j)
@@ -314,6 +315,7 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
   for (int i = 0; i < kMembranous; ++i) {
     float a = 1e9f;
     for (int j = 0; j < L; ++j) a = std::min(a, kSeg * gapEff(j, i));
+    aPost[i] = a;
     aNew += std::max(a, 0.0f);
   }
   // Debug: GRID_TRACE=file writes, once per output sample (every 4th step),
@@ -323,12 +325,16 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
     const char* f = std::getenv("GRID_TRACE");
     return f ? std::fopen(f, "w") : nullptr;
   }();
-  static int traceCount = 0;
-  if (trace && (++traceCount & 3) == 0) std::fprintf(trace, "%u\t%.1f\t%.5f\n", openMask_, uSum_, aNew);
+  static std::atomic<int> traceCount{0};
+  if (trace && ((traceCount.fetch_add(1, std::memory_order_relaxed) + 1) & 3) == 0)
+    std::fprintf(trace, "%u\t%.1f\t%.5f\n", openMask_, uSum_, aNew);
   const bool open = aNew > 0;
   if (wasOpen_ && !open) {
     closedNow_ = true;
-    closeFrac_ = aOld > 0 ? std::clamp(aOld / (aOld - aNew + 1e-12f), 0.0f, 1.0f) : 1.0f;
+    float f = 0.0f;
+    for (int i = 0; i < kMembranous; ++i)
+      if (aMin[i] > 0 && aPost[i] <= 0) f = std::max(f, aMin[i] / (aMin[i] - aPost[i]));
+    closeFrac_ = f > 0 ? std::clamp(f, 0.0f, 1.0f) : 1.0f;
   }
   wasOpen_ = open;
   return uOutSum_ + kSurface * surface_;

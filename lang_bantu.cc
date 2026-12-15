@@ -173,7 +173,7 @@ std::vector<Seg> readWord(const std::string& w, Kind kind) {
         if ((out[k].letter == 'e' || out[k].letter == 'o') && q < it->second.size()) out[k].ipa = it->second[q++];
     } else if (v.size() >= 2) {  // (the class prefixes: mo- bo- lo- ho-, se- le- ke- re- me-)
       Seg& s = out[v[0]];
-      const bool oneCons = v[0] == 1 && !out[0].vowel;
+      const bool oneCons = v[0] == 1 && !out[0].vowel && w.size() >= 2 && std::strchr("aeiou", w[1]) != nullptr;
       if (oneCons && s.letter == 'o' && std::strchr("mblh", w[0])) s.ipa = "o̝";
       if (oneCons && s.letter == 'e' && std::strchr("slkrm", w[0])) s.ipa = "e̝";
     }

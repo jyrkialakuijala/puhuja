@@ -66,8 +66,8 @@ LANGS = {
 }
 
 # German tokens the synth reads (strict IPA), without stress and length marks.
-DE_TOKENS = set("a e i o u y ø œ ɛ ɔ ə ɐ ɪ ʊ ʏ ɑ ɪ̯ ʊ̯ ʏ̯ ɐ̯ i̯ u̯ ɑ̃ ɔ̃ ɛ̃ œ̃ õ ã p b t d k ɡ m n ŋ f v s z ʃ ʒ ç x χ h j l "
-                "ʁ ʔ p͡f t͡s t͡ʃ d͡ʒ w θ".split())
+DE_TOKENS = set(("a e i o u y ø œ ɛ ɔ ə ɐ ɪ ʊ ʏ ɑ ɪ̯ ʊ̯ ʏ̯ ɐ̯ i̯ u̯ ɑ̃ ɔ̃ ɛ̃ œ̃ o\u0303 a\u0303 p b t d k ɡ m n ŋ f v s z ʃ ʒ ç x χ h j l "
+                 "ʁ ʔ p͡f t͡s t͡ʃ d͡ʒ w θ").split())
 
 
 def fix_de(toks):
@@ -230,7 +230,11 @@ def load_lexicon(cfg):
             best[w] = (sc, n, toks)
     out = {w: v[2] for w, v in best.items()}
     for w, ipa in cfg.get("prefer", {}).items():  # the entry to use where the scoring picks another
-        out[w] = tokenize(ipa, cfg["rewrite"], cfg.get("optional"))
+        toks = tokenize(ipa, cfg["rewrite"], cfg.get("optional"), cfg.get("pre", ()))
+        if toks is not None and cfg.get("fix"):
+            toks = FIXES[cfg["fix"]](toks)
+        assert toks is not None, (w, ipa)
+        out[w] = toks
     return out
 
 

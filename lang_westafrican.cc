@@ -186,7 +186,7 @@ std::vector<Seg> read(const std::vector<Let>& w, Kind kind) {
         char32_t r = w[j].c;
         if (kind == Kind::kYoruba) r = r == 'e' && w[j].dot ? kEps : r == 'o' && w[j].dot ? kOpenO : r;
         if (kind == Kind::kBambara && (r == 'e' || r == 'o') && w[j].tone == kTLow) r = r == 'e' ? kEps : kOpenO;
-        if (kind == Kind::kWolof) return w[j].c == c && w[j].diaer == l.diaer;  // (óo, ée, ëe: the first letter's)
+        if (kind == Kind::kWolof) return w[j].c == c && (!w[j].diaer || l.diaer);  // (óo, ée, ëe: the first letter's)
         return r == q;
       };
       const size_t first = used;

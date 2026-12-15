@@ -200,7 +200,11 @@ void writeWavHeader(FILE* f, uint32_t rate, uint32_t dataBytes) {
 }
 
 // Replaces NaNs and infinities by 0 so that they never reach the room or the file.
-inline float denan(float x) { return std::isfinite(x) ? x : 0.0f; }
+inline float denan(float x, uint64_t* dropped = nullptr) {
+  if (std::isfinite(x)) return x;
+  if (dropped) ++(*dropped);
+  return 0.0f;
+}
 
 }  // namespace
 
@@ -249,11 +253,19 @@ int main(int argc, char** argv) {
       usage(stderr);
       return 2;
     }
-    if (!strcmp(argv[i], "-o") && i + 1 < argc) {
+    auto needArg = [&](const char* opt) -> bool {
+      if (strcmp(argv[i], opt) != 0) return false;
+      if (i + 1 >= argc) {
+        fprintf(stderr, "puhuja: option %s requires an argument\n", opt);
+        std::exit(2);
+      }
+      return true;
+    };
+    if (needArg("-o")) {
       outPath = argv[++i];
     } else if (!strcmp(argv[i], "-r")) {
       raw = true;
-    } else if (!strcmp(argv[i], "-w") && i + 1 < argc) {
+    } else if (needArg("-w")) {
       ++i;
       carrier = !strcmp(argv[i], "physical") ? puhuja::Carrier::Physical
                 : !strcmp(argv[i], "glottal") ? puhuja::Carrier::Glottal
@@ -263,36 +275,40 @@ int main(int argc, char** argv) {
                 : !strcmp(argv[i], "string") ? puhuja::Carrier::String
                 : !strcmp(argv[i], "square") ? puhuja::Carrier::Square
                                              : puhuja::Carrier::Triangle;
-    } else if (!strcmp(argv[i], "-t") && i + 1 < argc) {
+    } else if (needArg("-t")) {
       // -t formant|line: the vocal tract (the formant cascade, or the transmission line).
       tract = !strcmp(argv[++i], "line") ? puhuja::Tract::Line : puhuja::Tract::Formant;
-    } else if (!strcmp(argv[i], "-words") && i + 1 < argc) {
+    } else if (needArg("-words")) {
       wordsPath = argv[++i];
-    } else if (!strcmp(argv[i], "-l") && i + 1 < argc) {
+    } else if (needArg("-l")) {
       labelPath = argv[++i];
-    } else if (!strcmp(argv[i], "-a") && i + 1 < argc) {
+    } else if (needArg("-a")) {
       artPath = argv[++i];
-    } else if (!strcmp(argv[i], "-leak") && i + 1 < argc) {
+    } else if (needArg("-leak")) {
       leak = atof(argv[++i]);
-    } else if (!strcmp(argv[i], "-m") && i + 1 < argc) {
+    } else if (needArg("-m")) {
       // -m damped|spline: how the formants move between targets.
       motion = !strcmp(argv[++i], "spline")    ? puhuja::FormantMotion::Spline
                : !strcmp(argv[i], "damped")  ? puhuja::FormantMotion::Damped
                                             : puhuja::FormantMotion::Planned;
     } else if (!strcmp(argv[i], "-room")) {
       useRoom = true;
-    } else if (!strcmp(argv[i], "-rate") && i + 1 < argc) {
+    } else if (needArg("-rate")) {
       rate = static_cast<float>(atof(argv[++i]));
     } else if (!strcmp(argv[i], "-en")) {
       english = true;
-    } else if (!strcmp(argv[i], "-lang") && i + 1 < argc) {
+      lang = nullptr;
+    } else if (needArg("-lang")) {
       const char* code = argv[++i];
       if (!strcmp(code, "en")) {
         english = true;
+        lang = nullptr;
       } else if (!(lang = puhuja::findLanguage(code))) {
         fprintf(stderr, puhuja::languagePlanned(code) ? "puhuja: -lang %s: not yet available\n"
                                                       : "puhuja: -lang %s: unknown language\n", code);
         return 2;
+      } else {
+        english = false;
       }
     } else if (!strcmp(argv[i], "-ipa")) {
       if (!lang) {
@@ -307,36 +323,36 @@ int main(int argc, char** argv) {
         printf("%s", lr.ipaOf(line).c_str());
       }
       return 0;
-    } else if (!strcmp(argv[i], "-chunk-seed") && i + 1 < argc) {
+    } else if (needArg("-chunk-seed")) {
       chunkSeed = strtoull(argv[++i], nullptr, 10);  // testing: random piece sizes
-    } else if (!strcmp(argv[i], "-chunk") && i + 1 < argc) {
-      chunk = static_cast<size_t>(atoi(argv[++i]));  // testing: feed the text in pieces
-    } else if (!strcmp(argv[i], "-dict") && i + 1 < argc) {
+    } else if (needArg("-chunk")) {
+      chunk = static_cast<size_t>(std::max(0, atoi(argv[++i])));  // testing: feed the text in pieces
+    } else if (needArg("-dict")) {
       std::string error;
       if (!puhuja::loadEnglishDictionary(argv[++i], &error)) {
         fprintf(stderr, "puhuja: -dict: %s\n", error.c_str());
         return 1;
       }
     } else if (!strcmp(argv[i], "-g2p") || !strcmp(argv[i], "-g2p-raw")) {
-      const bool raw = !strcmp(argv[i], "-g2p-raw");
+      const bool rawG2p = !strcmp(argv[i], "-g2p-raw");
       char line[256];
       while (fgets(line, sizeof line, stdin)) {
         line[strcspn(line, "\r\n")] = 0;
-        auto ph = lang ? puhuja::langPronounce(*lang, line, raw)
-                  : raw ? puhuja::englishRules(line) : puhuja::englishPronounce(line);
+        auto ph = lang ? puhuja::langPronounce(*lang, line, rawG2p)
+                  : rawG2p ? puhuja::englishRules(line) : puhuja::englishPronounce(line);
         for (size_t k = 0; k < ph.size(); ++k) printf(k ? " %s" : "%s", ph[k].c_str());
         printf("\n");
       }
       return 0;
     } else if (!strcmp(argv[i], "-female")) {
       female = true;
-    } else if (!strcmp(argv[i], "-duet") && i + 1 < argc) {
+    } else if (needArg("-duet")) {
       duetText = argv[++i];
-    } else if (!strcmp(argv[i], "-f0") && i + 1 < argc) {
+    } else if (needArg("-f0")) {
       f0 = atof(argv[++i]);
-    } else if (!strcmp(argv[i], "-prosody") && i + 1 < argc) {
+    } else if (needArg("-prosody")) {
       prosodyPath = argv[++i];
-    } else if (!strcmp(argv[i], "-prosody-mode") && i + 1 < argc) {
+    } else if (needArg("-prosody-mode")) {
       prosodyLayers = 0;
       for (const char* m = argv[++i]; *m;) {
         const char* e = strchr(m, ',');
@@ -407,13 +423,13 @@ int main(int argc, char** argv) {
   }
   if (!raw) writeWavHeader(out, 48000, 0xffffffffu - (kWavHeaderBytes - 8));
 
-  uint64_t total = 0;
+  uint64_t total = 0, nanCount = 0;
   std::unique_ptr<Room> room;
   if (useRoom) room = std::make_unique<Room>(48000.0f);
   auto emit = [&](float* b, size_t n) {
-    for (size_t k = 0; k < n; ++k) b[k] = denan(b[k]);
+    for (size_t k = 0; k < n; ++k) b[k] = denan(b[k], &nanCount);
     if (room)
-      for (size_t k = 0; k < n; ++k) b[k] = denan(room->process(b[k]));
+      for (size_t k = 0; k < n; ++k) b[k] = denan(room->process(b[k]), &nanCount);
     fwrite(b, sizeof(float), n, out);
     total += n;
   };
@@ -518,7 +534,7 @@ int main(int argc, char** argv) {
     double last = 0;
     for (const auto& l : synth.labels())
       if (l.symbol != "_" && l.end > last) last = l.end;
-    const uint64_t limit = static_cast<uint64_t>((last + std::atof(stopEnv)) * 48000.0);
+    const uint64_t limit = static_cast<uint64_t>(std::max(0.0, (last + std::atof(stopEnv)) * 48000.0));
     size_t n;
     while (total < limit && (n = synth.pull(buf, static_cast<size_t>(std::min<uint64_t>(1024, limit - total)))) > 0)
       emit(buf, n);
@@ -535,7 +551,7 @@ int main(int argc, char** argv) {
   }
   if (room) {  // let the room's tail ring out
     for (int k = 0; k < 48000 / 3; ++k) {
-      const float y = denan(room->process(0.0f));
+      const float y = denan(room->process(0.0f), &nanCount);
       fwrite(&y, sizeof(float), 1, out);
       ++total;
     }
@@ -606,14 +622,21 @@ int main(int argc, char** argv) {
         if (!labels[i].wordStart) continue;
         size_t j = i + 1;
         while (j < labels.size() && !labels[j].wordStart && labels[j].symbol != "_") ++j;
-        fprintf(wf, "%.4f\t%.4f\t%d\n", startOf(i), j < labels.size() ? startOf(j) : labels[i].end, ++n);
+        fprintf(wf, "%.4f\t%.4f\t%d\n", startOf(i), j < labels.size() ? startOf(j) : labels[j - 1].end, ++n);
       }
     }
     fclose(wf);
   }
 
   if (!raw && fseek(out, 0, SEEK_SET) == 0)
-    writeWavHeader(out, 48000, static_cast<uint32_t>(total * 4));
-  if (!raw) fclose(out);
+    writeWavHeader(out, 48000, static_cast<uint32_t>(std::min<uint64_t>(total * 4, 0xffffffffu - (kWavHeaderBytes - 8))));
+  const bool writeErr = ferror(out) != 0;
+  const bool closeErr = raw ? fflush(out) != 0 : fclose(out) != 0;
+  if (nanCount > 0)
+    fprintf(stderr, "puhuja: replaced %llu non-finite sample(s) with 0\n", static_cast<unsigned long long>(nanCount));
+  if (writeErr || closeErr) {
+    perror(raw ? "stdout" : outPath);
+    return 1;
+  }
   return 0;
 }

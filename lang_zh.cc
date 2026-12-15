@@ -97,10 +97,10 @@ bool in(const std::string& s, std::initializer_list<const char*> set) {
 // The syllable's parts, by pinyin's spelling rules; false: not a syllable of Mandarin.
 bool parse(std::string s, Parts* out) {
   Parts p;
-  if (s.empty() || s == "r") return false;
+  if (s.empty() || s == "r" || s == "y" || s == "w") return false;
   if (s.size() > 2 && s.back() == 'r' && s != "er") {  // erhua: "huar", "dianr"
     Parts inner;
-    if (!parse(s.substr(0, s.size() - 1), &inner)) return false;
+    if (!parse(s.substr(0, s.size() - 1), &inner) || inner.erhua || inner.final == "er") return false;
     inner.erhua = true;
     *out = inner;
     return true;
@@ -184,16 +184,18 @@ bool readingOf(char32_t c, std::string* letters, int* tone) {
 
 // A run of pinyin letters split into syllables (the longest first syllable after which the rest still divides);
 // false: no division.
-bool split(const std::string& run, size_t at, std::vector<std::string>* out) {
+bool split(const std::string& run, size_t at, std::vector<std::string>* out, std::vector<char>& dead) {
   if (at == run.size()) return true;
+  if (dead[at]) return false;
   for (size_t len = std::min<size_t>(7, run.size() - at); len >= 1; --len) {
     Parts p;
     const std::string s = run.substr(at, len);
     if (!parse(s, &p)) continue;
     out->push_back(s);
-    if (split(run, at + len, out)) return true;
+    if (split(run, at + len, out, dead)) return true;
     out->pop_back();
   }
+  dead[at] = 1;
   return false;
 }
 
@@ -206,7 +208,8 @@ std::vector<Item> itemsOf(std::string_view text) {
   auto flush = [&]() {
     if (run.empty()) return;
     std::vector<std::string> syl;
-    if (split(run, 0, &syl)) {
+    std::vector<char> dead(run.size(), 0);
+    if (split(run, 0, &syl, dead)) {
       size_t at = 0;
       for (size_t k = 0; k < syl.size(); ++k) {
         Item it;
@@ -317,10 +320,7 @@ void syllableIpa(const Parts& p, int tone, std::vector<std::string>& out) {
   }
   out.push_back(belly);
   if (!tail.empty()) out.push_back(tail);
-  if (!coda.empty()) {
-    if (coda == "ŋɻ") out.push_back("ŋ"), out.push_back("ɻ");
-    else out.push_back(coda);
-  }
+  if (!coda.empty()) out.push_back(coda);
   if (*toneLetters(tone)) out.push_back(toneLetters(tone));
 }
 
@@ -400,9 +400,14 @@ void zhSandhi(std::vector<std::vector<std::string>>& words) {
       out[w].push_back(s);
       if (next < syl.size() && syl[next].w == w && syl[next].v == i) {
         size_t j = i + 1;  // (after the tail glide and the coda of the syllable, up to the next syllable's sound)
-        while (j < words[w].size() && !toneToken(words[w][j]) && !ipaVowel(words[w][j]) &&
-               (words[w][j].find("̯") != std::string::npos || ((words[w][j] == "n" || words[w][j] == "ŋ" || words[w][j] == "ɻ") &&
-                                                               (j + 1 >= words[w].size() || !ipaVowel(words[w][j + 1])))))
+        auto isVocalic = [](const std::string& tok) {
+          return ipaVowel(tok) || tok == "j" || tok == "w" || tok == "ɥ";
+        };
+        if (j < words[w].size() && !toneToken(words[w][j]) && words[w][j].find("̯") != std::string::npos)
+          out[w].push_back(words[w][j++]);
+        if (j < words[w].size() && !toneToken(words[w][j]) &&
+            (words[w][j] == "n" || words[w][j] == "ŋ" || words[w][j] == "ɻ") &&
+            (j + 1 >= words[w].size() || !isVocalic(words[w][j + 1])))
           out[w].push_back(words[w][j++]);
         out[w].push_back(syl[next].tone);
         i = j - 1;

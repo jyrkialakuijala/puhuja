@@ -30,7 +30,7 @@ constexpr int kSections = 64;
 std::vector<float> formants(const TractShape& sh, int want = 3) {
   TransmissionLine line;
   line.init(sh.length, kFs, kSections);
-  line.setAreas(sh.sections(line.sections()));
+  line.setAreas(sh.sections(line.sections()), false);
   const int n = static_cast<int>(0.08f * kFs);
   std::vector<float> y(n);
   for (int i = 0; i < n; ++i) {
@@ -74,9 +74,13 @@ std::vector<float> formants(const TractShape& sh, int want = 3) {
   std::vector<float> out;
   for (int b = 2; b + 2 < nb && static_cast<int>(out.size()) < want; ++b) {
     if (sm[b] > sm[b - 1] && sm[b] >= sm[b + 1] && sm[b] > sm[b - 2] && sm[b] > sm[b + 2]) {
-      const float d = 0.5f * (sm[b - 1] - sm[b + 1]) / (sm[b - 1] - 2 * sm[b] + sm[b + 1] + 1e-9f);
+      const float d = std::clamp(0.5f * (sm[b - 1] - sm[b + 1]) / (sm[b - 1] - 2 * sm[b] + sm[b + 1] - 1e-9f), -0.5f, 0.5f);
       const float fpk = 100 + (b + d) * df;
-      if (!out.empty() && fpk - out.back() < 150) { if (sm[b] > sm[static_cast<int>((out.back() - 100) / df)]) out.back() = fpk; continue; }
+      if (!out.empty() && fpk - out.back() < 150) {
+        const int prevBin = std::clamp(static_cast<int>((out.back() - 100) / df), 0, nb - 1);
+        if (sm[b] > sm[prevBin]) out.back() = fpk;
+        continue;
+      }
       out.push_back(fpk);
     }
   }
@@ -172,7 +176,7 @@ void put16(FILE* f, uint16_t v) { fwrite(&v, 2, 1, f); }
 void render(const TractShape& sh, const char* path, float seconds, float f0) {
   TransmissionLine line;
   line.init(sh.length, kFs, kSections);
-  line.setAreas(sh.sections(line.sections()));
+  line.setAreas(sh.sections(line.sections()), false);
   StringFolds folds;
   folds.reset();
   const float dt = 1.0f / (TransmissionLine::kSubsteps * kFs);
@@ -196,6 +200,7 @@ void render(const TractShape& sh, const char* path, float seconds, float f0) {
   float peak = 1e-9f;
   for (float v : out) peak = std::max(peak, std::fabs(v));
   FILE* f = std::fopen(path, "wb");
+  if (!f) { std::perror(path); return; }
   const uint32_t bytes = total * 2;
   fwrite("RIFF", 1, 4, f); put32(f, 36 + bytes); fwrite("WAVEfmt ", 1, 8, f); put32(f, 16); put16(f, 1); put16(f, 1);
   put32(f, kFs); put32(f, kFs * 2); put16(f, 2); put16(f, 16); fwrite("data", 1, 4, f); put32(f, bytes);
@@ -240,6 +245,7 @@ int main(int argc, char** argv) {
   const char* renderDir = nullptr;
   for (int i = 1; i + 1 < argc; ++i) if (!strcmp(argv[i], "--render")) renderDir = argv[i + 1];
   FILE* out = std::fopen(outPath, "w");
+  if (!out) { std::perror(outPath); return 1; }
   std::fprintf(out, "# symbol xc ac wc aLip aPharynx aOral lLip aLarynx length  F1 F2 F3 (line)  target F1 F2 F3\n");
   std::printf("%-4s %7s %7s %7s | %6s %6s %6s %6s %6s %6s %5s %5s %5s | %s\n", "ph", "F1", "F2", "F3", "xc", "ac", "wc", "aLip", "aPh", "aOr", "lLip", "aLar", "L", "target");
   const TractShape base;
@@ -271,8 +277,8 @@ int main(int argc, char** argv) {
     }
     const TractShape s = shapeOf(best.data(), base);
     const std::vector<float> f = formants(s);
-    std::printf("%-4s %7.0f %7.0f %7.0f | %6.3f %6.2f %6.2f %6.2f %6.2f %6.2f %5.2f %5.2f %5.1f | %.0f %.0f %.0f  cost %.4f\n", v.symbol, f[0], f[1], f[2], s.xc, s.ac, s.wc, s.aLip, s.aPharynx, s.aOral, s.lLip, s.aLarynx, s.length, v.f1, v.f2, v.f3, bestC);
-    std::fprintf(out, "%s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f  %.0f %.0f %.0f  %.0f %.0f %.0f\n", v.symbol, s.xc, s.ac, s.wc, s.aLip, s.aPharynx, s.aOral, s.lLip, s.aLarynx, s.length, f[0], f[1], f[2], v.f1, v.f2, v.f3);
+    std::printf("%-4s %7.0f %7.0f %7.0f | %6.3f %6.2f %6.2f %6.2f %6.2f %6.2f %5.2f %5.2f %5.1f | %.0f %.0f %.0f  cost %.4f\n", v.symbol, f[0], f[1], f[2], s.xc, s.ac, s.wc, s.aLip, s.aPharynx, s.aOral, s.lLip, s.aLarynx, s.length, target[0], target[1], target[2], bestC);
+    std::fprintf(out, "%s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f  %.0f %.0f %.0f  %.0f %.0f %.0f\n", v.symbol, s.xc, s.ac, s.wc, s.aLip, s.aPharynx, s.aOral, s.lLip, s.aLarynx, s.length, f[0], f[1], f[2], target[0], target[1], target[2]);
     if (renderDir) {
       std::string path = std::string(renderDir) + "/" + v.symbol + ".wav";
       render(s, path.c_str(), 0.7f, 110.0f);

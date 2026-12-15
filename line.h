@@ -413,7 +413,9 @@ class VocalTractLine {
   float softRe_[2] = {}, softEnv_[2] = {};
   float softMin_ = 0;  // the jet's Re, its running minimum (LINE_NOISE_SOFT_TROUGH)
   float softHoldA_ = -1.0f, softHoldRe_ = 0;  // the area and the mean Re while the envelope was last fed (LINE_NOISE_SOFT_HOLD)
-  float winMin_[32] = {}, winSum_[32] = {}, winMinOld_ = 0, winSumOld_ = 0; int winI_ = 0, winN_ = 0;  // (LINE_NOISE_SOFT_WIN_MS)
+  float winMin_[32] = {}, winSum_[32] = {}, winMinOld_ = 1e30f, winSumOld_ = 0; int winI_ = 0, winN_ = 0, winFilled_ = 0;  // (LINE_NOISE_SOFT_WIN_MS)
+  float reK0_ = 0, reEnvK_ = 0, softReK_ = 0, softAttK_ = 0, softRelAttK_ = 0, softDecK_ = 0, softTroughUp_ = 0;
+  int winBlk_ = 1, winNb_ = 1;
   float softA_ = -1.0f; int softK_ = -1;  // the area and place a substep ago (is the constriction opening?)
   Rng rng_{1611686018427387904ull};  // the frication noise's generator (rng.h), uniform in [-1, 1)
   // LINE_NASAL_SPLIT (owner 2026-12-03: "the nose has many resonances ... it likely will improve the 'ng' sound and 'n'

@@ -44,7 +44,9 @@ class Parser {
     if (err_ && err_->empty()) *err_ = std::string(what) + " at byte " + std::to_string(p_);
     return false;
   }
-  void ws() { while (p_ < s_.size() && std::strchr(" \t\r\n", s_[p_])) ++p_; }
+  void ws() {
+    while (p_ < s_.size() && (s_[p_] == ' ' || s_[p_] == '\t' || s_[p_] == '\r' || s_[p_] == '\n')) ++p_;
+  }
   bool value(Json* v) {
     if (p_ >= s_.size()) return fail("unexpected end");
     const char c = s_[p_];
@@ -87,12 +89,27 @@ class Parser {
         case 'r': out->push_back('\r'); break;
         case 't': out->push_back('\t'); break;
         case 'u': {
-          if (p_ + 4 > s_.size()) return fail("bad \\u escape");
-          unsigned cp = static_cast<unsigned>(std::strtoul(s_.substr(p_, 4).c_str(), nullptr, 16));
+          auto hex4 = [&](size_t at, unsigned* v) {
+            if (at + 4 > s_.size()) return false;
+            unsigned x = 0;
+            for (size_t k = 0; k < 4; ++k) {
+              const char ch = s_[at + k];
+              unsigned d = 0;
+              if (ch >= '0' && ch <= '9') d = static_cast<unsigned>(ch - '0');
+              else if (ch >= 'a' && ch <= 'f') d = 10u + static_cast<unsigned>(ch - 'a');
+              else if (ch >= 'A' && ch <= 'F') d = 10u + static_cast<unsigned>(ch - 'A');
+              else return false;
+              x = (x << 4) | d;
+            }
+            *v = x;
+            return true;
+          };
+          unsigned cp = 0;
+          if (!hex4(p_, &cp)) return fail("bad \\u escape");
           p_ += 4;
           if (cp >= 0xD800 && cp <= 0xDBFF && p_ + 6 <= s_.size() && s_[p_] == '\\' && s_[p_ + 1] == 'u') {  // a surrogate pair
-            const unsigned lo = static_cast<unsigned>(std::strtoul(s_.substr(p_ + 2, 4).c_str(), nullptr, 16));
-            if (lo >= 0xDC00 && lo <= 0xDFFF) { cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); p_ += 6; }
+            unsigned lo = 0;
+            if (hex4(p_ + 2, &lo) && lo >= 0xDC00 && lo <= 0xDFFF) { cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00); p_ += 6; }
           }
           if (cp < 0x80) out->push_back(static_cast<char>(cp));
           else if (cp < 0x800) { out->push_back(static_cast<char>(0xC0 | (cp >> 6))); out->push_back(static_cast<char>(0x80 | (cp & 0x3F))); }
@@ -150,6 +167,7 @@ float numberOr(const Json* j, float dflt) { return j && j->type == Json::kNumber
 }  // namespace
 
 bool ProsodyProfile::load(const std::string& path, std::string* err) {
+  *this = ProsodyProfile{};
   std::string text;
   if (FILE* f = std::fopen(path.c_str(), "rb")) {
     char buf[65536];
@@ -203,7 +221,7 @@ bool ProsodyProfile::load(const std::string& path, std::string* err) {
       bool lettered = false;
       for (unsigned char c : w.text) if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c >= 0x80) { lettered = true; break; }
       if (lettered || kept.empty()) kept.push_back(w);
-      else kept.back().pauseAfter += static_cast<float>(w.t1 - w.t0) + w.pauseAfter + static_cast<float>(w.t0 - kept.back().t1);
+      else kept.back().pauseAfter += static_cast<float>(w.t1 - w.t0) + w.pauseAfter;
     }
     words.swap(kept);
   }

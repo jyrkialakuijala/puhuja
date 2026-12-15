@@ -11,6 +11,7 @@
 #include "filters.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -167,8 +168,9 @@ __attribute__((noinline)) void traceLine(unsigned mask, float flow, float area) 
     const char* f = std::getenv("BLOCK_TRACE");
     return f ? std::fopen(f, "w") : nullptr;
   }();
-  static int traceCount = 0;
-  if (trace && (++traceCount & 3) == 0) std::fprintf(trace, "%u\t%.1f\t%.5f\n", mask, flow, area);
+  static std::atomic<int> traceCount{0};
+  if (trace && ((traceCount.fetch_add(1, std::memory_order_relaxed) + 1) & 3) == 0)
+    std::fprintf(trace, "%u\t%.1f\t%.5f\n", mask, flow, area);
 }
 
 }  // namespace
@@ -209,7 +211,7 @@ float BlockFolds::step(float h, const VocalFolds::Input& in) {
       const float stiff = layerStiff * (d == 0 ? kCoverStiff : kBodyStiff) * kDepStiff[d] * kRowStiff[j];
       for (int l = 0; l < N; ++l) {
         const int i = l & (S - 1);
-        const float taper = 1.0f - kTaper + kTaper * std::sin(kPi * (i - kFirst + 0.5f) / kMoving);
+        const float taper = std::max(1.0f - kTaper + kTaper * std::sin(kPi * (i - kFirst + 0.5f) / kMoving), 1e-3f);
         const float share = kMass[d][j] / kMoving * taper;
         mass[d][j][l] = share * kDepMass[d] * kRowMass[j] * kColMass[i];
         spring[d][j][l] = share * w0 * w0 * q2 * stiff * kColStiff[i];
@@ -392,16 +394,22 @@ float BlockFolds::step(float h, const VocalFolds::Input& in) {
   zeroAnchors(v_);
   zeroAnchors(x_);
   // The membranous area after the step.
-  float aNew = 0;
+  float aNew = 0, aPost[S] = {};
   gaps(ge);
-  for (int i = kFirst; i < kMembranousEnd; ++i) aNew += std::max(kSeg * std::min(ge[0][i], ge[1][i]), 0.0f);
+  for (int i = kFirst; i < kMembranousEnd; ++i) {
+    aPost[i] = kSeg * std::min(ge[0][i], ge[1][i]);
+    aNew += std::max(aPost[i], 0.0f);
+  }
   // Debug: BLOCK_TRACE=file writes, once per output sample (every 4th step),
   // the open-segment mask, the flow and the membranous area.
   traceLine(openMask_, uSum_, aNew);
   const bool open = aNew > 0;
   if (wasOpen_ && !open) {
     closedNow_ = true;
-    closeFrac_ = aOld > 0 ? std::clamp(aOld / (aOld - aNew + 1e-12f), 0.0f, 1.0f) : 1.0f;
+    float f = 0.0f;
+    for (int i = kFirst; i < kMembranousEnd; ++i)
+      if (aMin[i] > 0 && aPost[i] <= 0) f = std::max(f, aMin[i] / (aMin[i] - aPost[i]));
+    closeFrac_ = f > 0 ? std::clamp(f, 0.0f, 1.0f) : 1.0f;
   }
   wasOpen_ = open;
   return uOutSum_ + kSurface * surface_;

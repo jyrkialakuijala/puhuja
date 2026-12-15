@@ -3,6 +3,7 @@
 #define PUHUJA_INFLATE_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace puhuja {

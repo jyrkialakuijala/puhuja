@@ -10,6 +10,7 @@
 #include "fastmath.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -179,8 +180,9 @@ __attribute__((noinline)) void traceLine(unsigned mask, float flow, float area) 
     const char* f = std::getenv("STRING_TRACE");
     return f ? std::fopen(f, "w") : nullptr;
   }();
-  static int traceCount = 0;
-  if (trace && (++traceCount & 3) == 0) std::fprintf(trace, "%u\t%.1f\t%.5f\n", mask, flow, area);
+  static std::atomic<int> traceCount{0};
+  if (trace && ((traceCount.fetch_add(1, std::memory_order_relaxed) + 1) & 3) == 0)
+    std::fprintf(trace, "%u\t%.1f\t%.5f\n", mask, flow, area);
 }
 
 }  // namespace
@@ -223,7 +225,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const float layerMass = kMass * (j == 0 ? 1.0f - kTopMass : kTopMass);
       const float meanMass = layerMass * kMovingInv;
       for (int l = 0; l < N; ++l) {
-        const float taper = 1.0f - kTaper + kTaper * std::sin(kPi * (l - kFirst + 0.5f) * kMovingInv);
+        const float taper = std::max(1.0f - kTaper + kTaper * std::sin(kPi * (l - kFirst + 0.5f) * kMovingInv), 1e-3f);
         t.mass[j][l] = meanMass * taper;
         t.invMass[j][l] = 1.0f / t.mass[j][l];
       }
@@ -346,8 +348,8 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   {
     // Debug: PUHUJA_STRING_TRACE=file writes the glottal area (cm^2, the lanes' minima summed) every 4th substep.
     static FILE* strace = std::getenv("PUHUJA_STRING_TRACE") ? std::fopen(std::getenv("PUHUJA_STRING_TRACE"), "w") : nullptr;
-    static long scount = 0;
-    if (strace && (scount++ & 3) == 0) {
+    static std::atomic<long> scount{0};
+    if (strace && (scount.fetch_add(1, std::memory_order_relaxed) & 3) == 0) {
       float aTot = 0;
       for (int l = kFirst; l <= kLast; ++l) aTot += std::max(aMin[l], 0.0f);
       std::fprintf(strace, "%.5f\t%d\t%.5f\n", aTot, __builtin_popcount(openMask_), uOutSum_);  // (heard flow since 2026-11-07)
@@ -452,11 +454,14 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   zeroAnchors(x_);
   // The membranous area after the step.
   float aNew;
+  alignas(64) float aPost[N];
   {
     const V16 r = loadRow(restW_);
     V16 w0 = r + 2.0f * loadRow(x_[0]), w1 = r + 2.0f * loadRow(x_[1]);
     if (ownRest) w0 += moving ? V16{} + in.restLow : V16{}, w1 += moving ? V16{} + in.restTop : V16{};
-    aNew = membranousArea(kSeg * (w1 < w0 ? w1 : w0), membranous);
+    const V16 aV = kSeg * (w1 < w0 ? w1 : w0);
+    storeRow(aPost, aV);
+    aNew = membranousArea(aV, membranous);
   }
   // Debug: STRING_TRACE=file writes, once per output sample (every 4th step),
   // the open-lane mask, the flow and the membranous area.
@@ -464,7 +469,10 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   const bool open = aNew > 0;
   if (wasOpen_ && !open) {
     closedNow_ = true;
-    closeFrac_ = aOld > 0 ? std::clamp(aOld / (aOld - aNew + 1e-12f), 0.0f, 1.0f) : 1.0f;
+    float f = 0.0f;
+    for (int l = kFirst; l < kMembranousEnd; ++l)
+      if (aMin[l] > 0 && aPost[l] <= 0) f = std::max(f, aMin[l] / (aMin[l] - aPost[l]));
+    closeFrac_ = f > 0 ? std::clamp(f, 0.0f, 1.0f) : 1.0f;
   }
   wasOpen_ = open;
   return uOutSum_ + kSurface * surface_;

@@ -150,8 +150,8 @@ void latinSyllables(LatinWord& x) {
       else if (a == 'a' && b == 'u') two = true;
       else if (a == 'e' && b == 'u')
         two = laIs(w, {"seu", "ceu", "heu", "neu", "neuter", "neutrum", "neutra"}) ||
-              (i == 0 && !(x.at(2) == 'n')) || contains(w, "euch") || contains(w, "evang");
-      else if (a == 'e' && b == 'i') two = contains(w, "eleison") || laIs(w, {"dein", "deinde", "hei", "proinde"});
+              (i == 0 && !(x.at(2) == 'n')) || contains(w, "euch") || contains(w, "euang");
+      else if (a == 'e' && b == 'i') two = contains(w, "eleison") || laIs(w, {"dein", "deinde", "hei"});
       else if (a == 'u' && b == 'i') two = laIs(w, {"cui", "huic"});
       if (two) e = i + 2;
     }
@@ -172,7 +172,7 @@ void latinSyllables(LatinWord& x) {
       unit.push_back(i);
       if (x.gi[i] || x.gu[i]) { ++i; continue; }
       if (x.at(i + 1) == 'h' && in(w[i], "cptr")) { i += 2; continue; }
-      if ((w[i] == 'q' || w[i] == 'g') && i + 1 < c1 && x.gu[i + 1]) { i += 2; continue; }
+      if ((w[i] == 'q' || w[i] == 'g' || w[i] == 's') && i + 1 < c1 && x.gu[i + 1]) { i += 2; continue; }
       ++i;
     }
     // the glide u of a qu / ngu belongs to its consonant's unit, so the units are consonants and the glide i

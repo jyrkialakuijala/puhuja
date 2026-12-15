@@ -211,7 +211,7 @@ const std::map<std::string, const char*>& scriptLexicon() {
         {"عظيم", "3aZIm"}, {"نفسي", "nafsI"}, {"عام", "3Am"}, {"عيد", "3Id"}, {"انتم", "2antum"}, {"بينما", "baynamA"},
         {"لكنه", "lAkinnahu"}, {"لكنني", "lAkinnanI"}, {"اليه", "2ilayhi"}, {"اليك", "2ilayk"}, {"التحدث", "2al^taHadduv"},
         {"دعني", "da3nI"}, {"الفتاة", "2al^fatA#"}, {"اعلم", "2a3lam"}, {"قام", "qAma"}, {"لديها", "ladayhA"},
-        {"يعمل", "ya3mal"}, {"سأكون", "sa2akUn"}, {"ساكون", "sa2akUn"}, {"رفاق", "rifAq"}, {"الم", "2alam"},
+        {"يعمل", "ya3mal"}, {"ساكون", "sa2akUn"}, {"رفاق", "rifAq"}, {"الم", "2alam"},
         {"لهم", "lahum"}, {"تعمل", "ta3mal"}, {"هنالك", "hunAlika"}, {"تعرفين", "ta3rifIn"}, {"بكل", "bikull"},
         {"دولار", "dUlAr"}, {"بانك", "bi2annak"}, {"لانني", "li2annanI"}, {"الافضل", "2al^2afDal"},
         {"الخاصة", "2al^xASSa#"}, {"تعلمين", "ta3lamIn"}, {"بسرعة", "bisur3a#"}, {"المرة", "2al^marra#"},
@@ -230,7 +230,7 @@ const std::map<std::string, const char*>& scriptLexicon() {
         {"الرئيس", "2al^ra2Is"}, {"الشعب", "2al^ca3b"}, {"الوطن", "2al^waTan"}, {"العرب", "2al^3arab"},
         {"عربية", "3arabiyya#"}, {"عندي", "3indI"}, {"عندك", "3indak"}, {"عنده", "3indahu"}, {"عندها", "3indahA"},
         {"عندنا", "3indanA"}, {"كتب", "kutub"}, {"قلبي", "qalbI"}, {"ابدا", "2abadan"}, {"ايضا", "2ayDan"}, {"دائما", "dA2iman"}, {"معا", "ma3an"},
-        {"مثلا", "maValan"}, {"طبعا", "Tab3an"}, {"فورا", "fawran"}, {"قليلا", "qalIlan"}, {"كثيرا", "kavIran"},
+        {"مثلا", "mavalan"}, {"طبعا", "Tab3an"}, {"فورا", "fawran"}, {"قليلا", "qalIlan"}, {"كثيرا", "kavIran"},
         {"لماذا", "limAVA"}, {"كيف", "kayfa"}, {"متى", "matA"}, {"كم", "kam"}, {"الله", "2aLLAh"},
     };
     // (pajupilli's song words, where the speech's list has none)
@@ -493,10 +493,6 @@ std::string romanToStrict(const U& word, bool* article) {
     if (c >= 'A' && c <= 'Z') {
       cap = !allCaps && i > 0 && word[i - 1] >= 'a' && word[i - 1] <= 'z';
       c += 32;
-    } else if (c >= 0x1e00 && c <= 0x1eff && (c < 0x1e96 || c > 0x1e9f) && !(c & 1)) {
-      ++c;  // (Ṣ ṣ)
-    } else if (c >= 0x100 && c < 0x17f && !(c & 1)) {
-      ++c;  // (Ā ā)
     }
     if (romanApostrophe(c)) c = (c == 0x2bf || c == 0x2018 || c == '`' || c == 0x2bb) ? U'\x2bf' : (c == 0x2be) ? U'\x2be' : U'\'';
     w.push_back(c);
@@ -789,8 +785,6 @@ std::vector<std::string> arRules(std::string_view word, Dialect dia) {
       if (arLetter(c) || arMark(c) || c == 0x622) w.push_back(c);
     strict = scriptToStrict(w, dia, &article);
   } else {
-    U w;
-    for (char32_t c : lowerLetters(word)) w.push_back(c);
     // (the reader lowers nothing for the rules: the capitals as written)
     U raw;
     for (size_t i = 0; i < word.size();) {
@@ -946,6 +940,8 @@ void arBelow1000(unsigned v, std::vector<std::string>& out) {
   }
 }
 
+void arSpell(unsigned long long n, std::vector<std::string>& out);
+
 // A count of thousands or millions: 1 the word, 2 its dual, 3-10 the unit with the plural, more the singular.
 void arScale(unsigned long long k, const char* one, const char* two, const char* plural, std::vector<std::string>& out) {
   if (k == 1) { out.push_back(one); return; }
@@ -955,7 +951,8 @@ void arScale(unsigned long long k, const char* one, const char* two, const char*
     out.push_back(plural);
     return;
   }
-  arBelow1000(static_cast<unsigned>(k % 1000), out);
+  if (k >= 1000) arSpell(k, out);
+  else arBelow1000(static_cast<unsigned>(k), out);
   out.push_back(one);
 }
 

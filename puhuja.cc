@@ -11,7 +11,6 @@
 #endif
 
 #include <algorithm>
-#include <mutex>
 #include <cmath>
 #include <limits>
 
@@ -2492,7 +2491,8 @@ void Biquad::highShelf(float freq, float gainDb, float fs) {
 
 void Biquad::peaking(float freq, float bw, float gainDb, float fs) {
   float A = std::pow(10.0f, gainDb / 40.0f);
-  float w0 = 2.0f * kPi * std::min(freq, 0.45f * fs) / fs;
+  freq = std::clamp(freq, 1e-3f, 0.45f * fs);
+  float w0 = 2.0f * kPi * freq / fs;
   float alpha = std::sin(w0) * bw / (2.0f * freq);
   float a0 = 1 + alpha / A;
   b0_ = (1 + alpha * A) / a0;
@@ -2566,7 +2566,6 @@ Synth::Synth(float sampleRate, float baseF0) : fs_(sampleRate), baseF0_(baseF0 >
   kAspBurstDecay_ = std::exp(-1.0f / msToSamples(kAspiratedAdductMs / 3.0f, fs_));
   shelfGain_ = std::pow(10.0f, kShelfDb / 20.0f) - 1.0f;
   physTilt_.highPass1(kPhysTiltHz, fs_);
-  physTiltGain_ = std::pow(10.0f, voice_.sourceTiltDb / 20.0f) - 1.0f;
   airHp1_.highPass(kAirHz, fs_);
   airHp2_.highPass(kAirHz, fs_);
   airLp_.lowPass(kAirTopHz, fs_);
@@ -2576,19 +2575,27 @@ Synth::Synth(float sampleRate, float baseF0) : fs_(sampleRate), baseF0_(baseF0 >
   kPopSmooth_ = 1.0f - std::exp(-1.0f / msToSamples(2.0f, fs_));
   kSpeechAttack_ = 1.0f - std::exp(-1.0f / msToSamples(kSpeechAttackMs, fs_));
   speechAttackNow_ = kSpeechAttack_;
+  kLineTrillK_ = 1.0f - std::exp(-1000.0f / (5.0f * fs_));
+  kLineXShutK_ = 1.0f - std::exp(-1000.0f / (std::max(kLineXArticShutMs, 0.01f) * fs_));
+  kLineXArticK_ = kLineXArticMs > 0 ? 1.0f - std::exp(-1000.0f / (kLineXArticMs * fs_)) : 1.0f;
+  kLineRaiseK1_ = kLineRaiseMs > 0 ? 1.0f - std::exp(-4000.0f / (kLineRaiseMs * fs_)) : 1.0f;
+  kCrOnDecay_ = kCrOnMs > 0 ? std::exp(-1.0f / (kCrOnMs * 0.001f * fs_)) : 0.0f;
   voice_ = kMaleVoice;
   pulse_ = &kMalePulse;
   voice_.f0 = baseF0_;
   { static const float kChinkM = param("GAP_CHINK_M", -1.0f); if (kChinkM >= 0) voice_.glottalGap = kChinkM; }  // (GAP agent29; see setVoice)
-  larynx_ = makeLarynx(Carrier::Physical);
+  larynx_ = makeLarynx(carrier_);
   larynx_->init(fs_, voice_.f0, &rng_);
+  larynx_->setFemale(female_);
+  larynx_->setBaseF0(voice_.f0);
   larynx_->setPulse(*pulse_);
   setTract(tract_);  // the line is the default tract: initialise and attach it
   press_.set(1.0f);
   setFixedResonances();
   chestLp_.lowPass(kChestHz, fs_);
-  physUpperCut_.peaking(kPhysUpperCutHz, kPhysUpperCutBw, voice_.sourceUpperCutDb, fs_);
-  physMidLift_.peaking(kPhysMidLiftHz, kPhysMidLiftBw, voice_.sourceMidLiftDb, fs_);
+  physUpperCut_.peaking(kPhysUpperCutHz * voice_.formant[2], kPhysUpperCutBw * voice_.formant[2], voice_.sourceUpperCutDb, fs_);
+  physMidLift_.peaking(kPhysMidLiftHz * voice_.formant[1], kPhysMidLiftBw * voice_.formant[1], voice_.sourceMidLiftDb, fs_);
+  physTiltGain_ = std::pow(10.0f, voice_.sourceTiltDb / 20.0f) - 1.0f;
   trebleShelf_.highShelf(kTrebleShelfHz, voice_.treble, fs_);  // (only setVoice set it: the male shelf was never on)
   for (int i = 0; i < kNumCavities; ++i) {
     cavPole_[i].set(kCavities[i].pole, kCavities[i].bw, fs_);
@@ -2599,7 +2606,6 @@ Synth::Synth(float sampleRate, float baseF0) : fs_(sampleRate), baseF0_(baseF0 >
   headShelf_.highShelf(kHeadShelfHz, kHeadShelfDb, fs_);
   lineEqShelf_.highShelf(kLineEqShelfHz, kLineEqShelfDb, fs_);
   lineEqPeak_.peaking(kLineEqPeakHz, kLineEqPeakBw, kLineEqPeakDb, fs_);
-  for (int i = 0; i < 3; ++i) polesHigh_[i].highShelf(kPolesHigh[i][0] * voice_.highFormants, kPolesHigh[i][1], fs_);
 }
 
 // F4 and F5 travel a little. They are set mostly by the tract's length and
@@ -2630,6 +2636,7 @@ void Synth::setFixedResonances() {
     tube_[i] = kTubePoles[i].freq * s < 0.42f * fs_
                    ? (tube_[i].set(kTubePoles[i].freq * s, kTubePoles[i].bw * s, fs_), tube_[i])
                    : Resonator();
+  for (int i = 0; i < 3; ++i) polesHigh_[i].highShelf(kPolesHigh[i][0] * s, kPolesHigh[i][1], fs_);
 }
 
 void Synth::setTract(Tract t) {
@@ -2692,7 +2699,10 @@ void Synth::setVoice(VoicePreset preset) {
     // OUT_HP_HZ_F: the female voice's own first-order output high-pass (<= 0: OUT_HP_HZ; round AA VQ2 agent29)
     static const float kOutHpHzF = param("OUT_HP_HZ_F", 109.41701f);
     if (kOutHpHzF > 0) outHp_.highPass1(female_ ? kOutHpHzF : param("OUT_HP_HZ", 64.370413f), fs_);
-    if (tract_ == Tract::Line) line_.setFemale(female_);
+    if (tract_ == Tract::Line) {
+      if (t_ == 0) setTract(Tract::Line);
+      else line_.setFemale(female_);
+    }
   }
   pulse_ = preset == VoicePreset::Female ? &kFemalePulse : &kMalePulse;
   baseF0_ = voice_.f0;
@@ -2725,7 +2735,10 @@ void Synth::setVoiceBlend(float woman) {
   v.air = std::max(0.0f, mix(m.air, f.air));
   v.noiseScale = mix(m.noiseScale, f.noiseScale);
   v.shGain = mix(m.shGain, f.shGain);
-  v.glottalGap = std::max(0.0f, mix(m.glottalGap, f.glottalGap));
+  {
+    static const float kChinkM = param("GAP_CHINK_M", -1.0f), kChinkF = param("GAP_CHINK_F", -1.0f);
+    v.glottalGap = std::max(0.0f, mix(kChinkM >= 0 ? kChinkM : m.glottalGap, kChinkF >= 0 ? kChinkF : f.glottalGap));
+  }
   v.f4 = mix(m.f4, f.f4);
   v.f5 = mix(m.f5, f.f5);
   v.microGain = mix(m.microGain, f.microGain);
@@ -2752,16 +2765,28 @@ std::vector<Synth::Sound> Synth::ipaSounds(std::string_view ipa) {
   std::vector<Sound> out;
   // The reading state is set aside and put back: the sounds of the text alone, from a word's start.
   const bool hadPending = hasPending_, spoke = hasSpoken_, wordStart = atWordStart_, tie = tieNext_;
+  const bool expStress = explicitStress_, glotOnset = glottalOnsetNext_, nextWs = nextWordStart_;
+  const bool spokeBreath = spokeSinceBreath_, inhaleSnatched = nextInhaleSnatched_;
   const Token pending = pending_;
   const uint8_t mark = stressMark_;
-  const Shape next = nextShape_;
+  const uint32_t utf8Cp = utf8Cp_;
+  const int utf8Need = utf8Need_;
+  const float nPitch = nextPitch_, nPitchEnd = nextPitchEnd_, planVol = planVolume_, inhaleMs = nextInhaleMs_;
+  const Shape next = nextShape_, next2 = nextShape2_;
   hasPending_ = false, hasSpoken_ = true, atWordStart_ = true, tieNext_ = false, stressMark_ = 0, nextShape_ = Shape();
+  explicitStress_ = false, glottalOnsetNext_ = false, utf8Cp_ = 0, utf8Need_ = 0;
+  nextPitch_ = nextPitchEnd_ = kNoPitch;
+  nextShape2_ = Shape(), nextWordStart_ = false;
   capture_ = &out;
   pushText(ipa);
   if (hasPending_) emit(pending_, nullptr);
   capture_ = nullptr;
   hasPending_ = hadPending, hasSpoken_ = spoke, atWordStart_ = wordStart, tieNext_ = tie, pending_ = pending;
-  stressMark_ = mark, nextShape_ = next;
+  explicitStress_ = expStress, glottalOnsetNext_ = glotOnset, nextWordStart_ = nextWs;
+  spokeSinceBreath_ = spokeBreath, nextInhaleSnatched_ = inhaleSnatched;
+  utf8Cp_ = utf8Cp, utf8Need_ = utf8Need;
+  nextPitch_ = nPitch, nextPitchEnd_ = nPitchEnd, planVolume_ = planVol, nextInhaleMs_ = inhaleMs;
+  stressMark_ = mark, nextShape_ = next, nextShape2_ = next2;
   return out;
 }
 
@@ -2831,6 +2856,7 @@ void Synth::pushCodepoint(uint32_t cp) {
         static const float kMs = param("LINE_TAP_MS", 44.0f);
         Shape s;
         s.trill = 1.0f;
+        s.tap = true;
         s.ms = kMs;
         pushShaped(Ph::R, s);
         return;
@@ -2901,11 +2927,11 @@ void Synth::pushCodepoint(uint32_t cp) {
       // closure hides it); a soft t d lets go through a short s z (LINE_SOFT_T of an affricate's hiss, no other
       // shape: with both the vowel after it took the shape too).
       case 0x2b2:
-        if (hasPending_ && !isVowel(pending_.ph) && !pending_.shape.shapeAs && !ipaReadings_.softPalatal) {
+        if (hasPending_ && !isVowel(pending_.ph) && pending_.ph != Ph::Stop && !pending_.shape.shapeAs && !ipaReadings_.softPalatal) {
           static const float kMix = param("LINE_PALATALIZED_MIX", 0.4f);
           pending_.shape.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::I));
           pending_.shape.shapeMix = kMix;
-        } else if (hasPending_ && !isVowel(pending_.ph) && !pending_.shape.shapeAs) {
+        } else if (hasPending_ && !isVowel(pending_.ph) && pending_.ph != Ph::Stop && !pending_.shape.shapeAs) {
           static const float kSoft = param("LINE_SOFT_MIX", 0.7f), kSoftT = param("LINE_SOFT_T", 0.2f);
           if ((pending_.ph == Ph::T || pending_.ph == Ph::D) && kSoftT > 0 && !pending_.shape.affricate) {
             pending_.shape.affricate = static_cast<unsigned char>(1 + static_cast<int>(pending_.ph == Ph::T ? Ph::S : Ph::Z));
@@ -2999,6 +3025,7 @@ void Synth::pushCodepoint(uint32_t cp) {
         if (cp == 0x27d) {
           static const float kMs = param("LINE_TAP_MS", 44.0f);
           s.trill = 1.0f;
+          s.tap = true;
           s.ms = kMs;
         }
         pushShaped(cp == 0x288 ? Ph::T : cp == 0x256 ? Ph::D : cp == 0x273 ? Ph::N : Ph::R, s);
@@ -3361,15 +3388,22 @@ void Synth::push(Ph ph, bool wordStart) {
     // English: the same consonant across a word boundary ("this century",
     // "bus stop") is one long consonant too (two s of 116 and 143 ms were
     // heard as "a little funny").
-    const bool sameAcross = wordStart && aspirate_ && ph == p.ph && !isVowel(ph) && p.ph != Ph::Stop && !p.isLong;
+    const bool sameArtic = p.shape.place == shape.place && p.shape.shapeAs == shape.shapeAs &&
+                           p.shape.trill == shape.trill && p.shape.tap == shape.tap &&
+                           p.shape.nasal == shape.nasal &&
+                           (p.shape.affricate == shape.affricate || p.shape.affricate == 0);
+    const bool sameAcross = wordStart && aspirate_ && ph == p.ph && sameArtic && !isVowel(ph) && p.ph != Ph::Stop && !p.isLong;
     if ((!wordStart || sameAcross) && p.ph != Ph::Stop) {
       // (UNSTR-N agent20 round R, lab; 0: as before) LINE_HN_SPLIT 1: a hiatus ɪ before a nasal (Shape::hnctx 1) stays
       // its own syllable after eɪ's / aɪ's / ɔɪ's offglide ɪ ("saying", "dying", "enjoying": one long ɪ, heard sane / dine).
       static const float kHnSplit = param("LINE_HN_SPLIT", 1.0f);
-      if (ph == p.ph && !p.isLong && !(kHnSplit > 0.5f && (shape.hnctx & 1))) {
+      if (ph == p.ph && sameArtic && !p.isLong && !(kHnSplit > 0.5f && (shape.hnctx & 1))) {
         p.isLong = true;  // "kk", "aa": one long phoneme
         p.doubled = true;
-        if (shape.affricate) p.shape.affricate = shape.affricate;  // "tʦ": a long closure released into s
+        if (shape.affricate) {
+          p.shape.affricate = shape.affricate;  // "tʦ": a long closure released into s
+          p.shape.affricateLen = shape.affricateLen;
+        }
         if (sameAcross) p.wordJoin = true;
         p.stress = std::max(p.stress, stress);
         return;
@@ -3380,7 +3414,6 @@ void Synth::push(Ph ph, bool wordStart) {
         prosodyOverride(&p);
         emit(p, &ph);
         pending_ = Token{ph, false, wordStart, stress, false, kNoPitch, Shape()};
-  pending_.word = curWord_;
         pending_.word = curWord_;
         pending_.phraseLeft = phraseLeft_;
         pending_.pitch = pitch;
@@ -3443,6 +3476,7 @@ void Synth::setFirstBreath(float ms, float cm3, float holdMs) {
 }
 
 void Synth::breathPoint(bool sentence, bool paragraph, bool snatched, bool planned) {
+  if (capture_) return;
   if (!sentence && !planned && planVolume_ > kCommaBreathBelow) return;
   if (hasSpoken_ && !spokeSinceBreath_) return;  // "...": one breath is enough
   spokeSinceBreath_ = false;
@@ -3454,12 +3488,12 @@ void Synth::breathPoint(bool sentence, bool paragraph, bool snatched, bool plann
   nextInhaleSnatched_ = snatched;
   // Debug: PUHUJA_BREATH_TRACE=file writes every breath taken (timeline s, ms, kind, the planned air before it).
   static FILE* btrace = std::getenv("PUHUJA_BREATH_TRACE") ? std::fopen(std::getenv("PUHUJA_BREATH_TRACE"), "w") : nullptr;
-  if (btrace) std::fprintf(btrace, "%.4f\t%.0f\t%d\t%.0f\n", timeline_ / fs_, ms, paragraph ? 2 : sentence ? 1 : 0, planVolume_), std::fflush(btrace);
+  if (btrace) std::fprintf(btrace, "%.4f\t%.0f\t%d\t%.0f\n", timeline_ / fs_, nextInhaleMs_, paragraph ? 2 : sentence ? 1 : 0, planVolume_), std::fflush(btrace);
   // ... and a short silent hold after it before the first sound (the inhale
   // ran up to it: its noise just before a vowel was heard as ð, "a" -> "the").
   // (the first breath's hold, setFirstBreath: whole stops, silent after the inhale)
   const float held = !hasSpoken_ && firstBreathMs_ >= 0 ? firstBreathHoldMs_ : 0.0f;
-  const int stops = static_cast<int>(std::ceil(ms / 15.0f)) + kBreathHoldStops + static_cast<int>(std::lround(held / 15.0f));
+  const int stops = static_cast<int>(std::ceil(nextInhaleMs_ / 15.0f)) + kBreathHoldStops + static_cast<int>(std::lround(held / 15.0f));
   for (int i = 0; i < stops; ++i) push(Ph::Stop);
   atWordStart_ = true;
   planVolume_ = kLungMax;
@@ -3481,6 +3515,7 @@ void Synth::finish() {
     emit(pending_, nullptr);
     hasPending_ = false;
   }
+  prosodyCloseWord();
   for (int i = 0; i < 20 && hissFadeEnd_ > timeline_; ++i) emit(Token{Ph::Stop, false, false, 0, false, kNoPitch, Shape()}, nullptr);  // (LINE_FRIC_PAUSE_FADE_MS)
   planShapes(timeline_);
   planSentence();
@@ -4556,7 +4591,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   static const float kJhInitFricAg = param("LINE_JH_INIT_FRIC_AG", 0.40917383f);
   if (inAffricate_ && tok.ph == Ph::ZH) aero.ag = jhPos_ == 0 && kJhInitFricAg >= 0 ? kJhInitFricAg : kAgVoicedFric;
   if (inAffricate_ && chInit_ && tok.ph == Ph::SH && kChiAg >= 0) aero.ag = kChiAg;  // (LINE_CHI_AG: the ʃ part's own event wins over the release's)
-  if (tract_ == Tract::Line && jhPressed_ && e.press < 0) { e.press = 1.0f; e.pressMs = 20; jhPressed_ = false; }  // (after LINE_JH_PRESS)
+  if (tract_ == Tract::Line && jhPressed_ && !inAffricate_ && !prevWasPlosive_ && e.press < 0) { e.press = 1.0f; e.pressMs = 20; jhPressed_ = false; }  // (after LINE_JH_PRESS)
   // LINE_V_PRESS (lab 2026-11-09): the lung pressure eases to this share through a v (the voice bar and the hiss both
   // softer, an approximant-like v as the reference's) and comes back on the next sound; 1: unchanged.
   { static const float kVPress = param("LINE_V_PRESS", 0.802118f);
@@ -5157,7 +5192,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // A tap (ɾ) lets go at its own end: the next sound's event does not always clear the trill (a voiceless stop's
     // closure, a d before a final vowel), and a tap left on rolled to the end of the phrase.
     if (tok.shape.tap && tok.shape.ms > 0) {
-      Event off{t0 + tok.shape.ms * ms};
+      Event off{t0 + dur};
       off.lineTrill = 0;
       addEventAt(off);
     }
@@ -5403,9 +5438,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (tok.ph == Ph::Stop) e.lineHw = e.lineLip = -1.0f;
   }
   {
-    const bool voicedStop = tok.ph == Ph::B || tok.ph == Ph::D || tok.ph == Ph::G;
-    e.lineSoft = voicedStop ? kLineVoicedSoft : 1.0f;
-    e.lineExtra = tok.ph == Ph::B ? kLineVoicedExtraCm : 0.0f;
+    e.lineSoft = 1.0f;
+    e.lineExtra = 0.0f;
     e.lineRaise = lineRaiseOf(tok.ph);
     e.lineExpand = 0.0f;
   }
@@ -5428,7 +5462,19 @@ void Synth::emit(const Token& tok, const Ph* next) {
     bool have = lineShapeOf(shapePh, &sh);
     if (tok.shape.shapeAs) {  // (ɲ ʎ ɥ ʏ ç x χ ʁ ɣ: the tongue body of another phoneme's shape)
       TractShape as;
-      if (lineShapeOf(static_cast<Ph>(tok.shape.shapeAs - 1), &as)) {
+      const Ph asPh = static_cast<Ph>(tok.shape.shapeAs - 1);
+      bool haveAs = lineShapeOf(asPh, &as);
+      if (!have && isVowel(shapePh)) {
+        const Info& vi = info(shapePh);
+        sh = lineShapeFor(vi.f1, vi.f2, vi.f3);
+        have = true;
+      }
+      if (!haveAs && isVowel(asPh)) {
+        const Info& vi = info(asPh);
+        as = lineShapeFor(vi.f1, vi.f2, vi.f3);
+        haveAs = true;
+      }
+      if (haveAs) {
         sh = have && tok.shape.shapeMix < 1.0f ? lineShapeMix(sh, as, tok.shape.shapeMix) : as;
         have = true;
       }
@@ -6052,8 +6098,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
       if (lineShapeOf(Ph::AE, &ae)) sh = lineShapeMix(sh, ae, kLineAwStartAe);
     }
     if (have && tok.ph == Ph::A && next && *next == Ph::UH && kLineAwStartE > 0) {
-      TractShape e;  // aʊ's start toward ɛ (see kLineAwStartE)
-      if (lineShapeOf(Ph::E, &e)) sh = lineShapeMix(sh, e, kLineAwStartE);
+      TractShape eh;  // aʊ's start toward ɛ (see kLineAwStartE)
+      if (lineShapeOf(Ph::EH, &eh)) sh = lineShapeMix(sh, eh, kLineAwStartE);
     }
     if (have && tok.ph == Ph::AO && next && *next == Ph::IH) {  // ɔɪ's start (see kLineOyLipA)
       TractShape o;
@@ -6071,7 +6117,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (have && tok.ph == Ph::IH && lastPh_ == Ph::AO) {  // ɔɪ's end
       TractShape o;
       if (kLineOyEndI > 0 && lineShapeOf(Ph::I, &o)) sh = lineShapeMix(sh, o, kLineOyEndI);
-      if (kLineOyEndE > 0 && lineShapeOf(Ph::E, &o)) sh = lineShapeMix(sh, o, kLineOyEndE);
+      if (kLineOyEndE > 0 && lineShapeOf(Ph::EH, &o)) sh = lineShapeMix(sh, o, kLineOyEndE);
       sh.aOral *= kLineOyIhAor;
       sh.aLip *= kLineOyIhLipA;
     }
@@ -6419,7 +6465,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // (b p m f v w; -1: as elsewhere); LINE_UW_AOR_F: the female's mouth cavity x (on top of LINE_UW_AOR).
       static const float kUwXcF = param("LINE_UW_XC_F", 0.4319227f), kUwLabXc = param("LINE_UW_LAB_XC", -1.0f),
                          kUwAorF = param("LINE_UW_AOR_F", 0.7897495f);
-      const bool lab = lastPh_ == Ph::B || lastPh_ == Ph::P || lastPh_ == Ph::M || lastPh_ == Ph::F || lastPh_ == Ph::V || lastPh_ == Ph::W;
+      const bool lab = lastPh_ == Ph::B || lastPh_ == Ph::P || lastPh_ == Ph::M || lastPh_ == Ph::F || lastPh_ == Ph::VV || lastPh_ == Ph::W;
       const float xcCtx = lab && kUwLabXc >= 0 ? kUwLabXc : female_ && kUwXcF >= 0 ? kUwXcF : -1.0f;
       if (xcCtx >= 0) { sh.xc = xcCtx; sh.sc = lineVowelStrength(sh.xc, sh.wc, sh.length); }
       if (female_) sh.aOral *= kUwAorF;
@@ -6602,13 +6648,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
         static const float kIhOffMix = param("LINE_IH_OFF_MIX", 0.0f);
         if (tok.ph == Ph::IH && kIhOffMix > 0 && lastPh_ != Ph::E && lastPh_ != Ph::A && lastPh_ != Ph::AO) {
           TractShape s8;
-          if (lineShapeOf(Ph::Schwa, &s8)) late = lineShapeMix(late, s8, kIhOffMix);
+          if (lineShapeOf(Ph::Schwa, &s8)) { late = lineShapeMix(late, s8, kIhOffMix); lateNoUw = late; }
         }
         // The ɑ's late key mixed toward ɔ (LINE_AA_OFF_MIX; 2026-11-10 AA agent: a back offglide against the coda's fronting).
         static const float kAaOffMix = param("LINE_AA_OFF_MIX", 0.0f);
         if (tok.ph == Ph::AA && kAaOffMix > 0) {
           TractShape o;
-          if (lineShapeOf(Ph::AO, &o)) late = lineShapeMix(late, o, kAaOffMix);
+          if (lineShapeOf(Ph::AO, &o)) { late = lineShapeMix(late, o, kAaOffMix); lateNoUw = late; }
         }
         // (AA agent 10, round K, lab knobs; 0 / 1: off) the ɑ's late key opens or fronts instead: toward row LINE_AA_OFF_ROW
         // by LINE_AA_OFF_FRONT, and by LINE_AA_FINAL_OFF more before a pause; its lips x LINE_AA_LATE_LIPA. The reference's ɑ
@@ -6992,11 +7038,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
                         vW = iy ? kIyW : uwD ? kUwW : eh ? kEhW : ahD ? kAhW : aoD ? kAoW : swD ? kSwW : kUhW, vPlaceW = iy ? kIyPlaceW : uwD ? kUwPlaceW : eh ? kEhPlaceW : ahD ? kAhPlaceW : aoD ? kAoPlaceW : swD ? kSwPlaceW : kUhPlaceW;
             // ... and its lead after a plosive (LINE_UH_STOP_LEAD_MS; < 0: LINE_AFTER_STOP_LEAD_MS).
             static const float kUhStopLeadMs = param("LINE_UH_STOP_LEAD_MS", -1.0f);
-            if (uhD && !prevWasPause_ && prevWasPlosive_ && kUhStopLeadMs >= 0) preMs = kUhStopLeadMs;
+            if (uhAlone && !prevWasPause_ && prevWasPlosive_ && kUhStopLeadMs >= 0) preMs = kUhStopLeadMs;
             // ... and after a fricative, nasal or liquid (LINE_UH_LEAD_MS; 0: none, as before): the lips round in the
             // consonant ("should", "full", "look").
             static const float kUhLeadMs = param("LINE_UH_LEAD_MS", 0.0f);
-            if (uhD && !prevWasPause_ && !prevWasPlosive_ && !isVowel(lastPh_) && kUhLeadMs > 0) preMs = kUhLeadMs;
+            if (uhAlone && !prevWasPause_ && !prevWasPlosive_ && !isVowel(lastPh_) && kUhLeadMs > 0) preMs = kUhLeadMs;
             // (round-I ʌ agent, lab; 0 / 0: none, as before) the stressed ʌ's shape asked for this long before its start
             // after a pause (LINE_AH_PAUSE_LEAD_MS) and after a labial p b m f v (LINE_AH_LAB_LEAD_MS: the tongue is free
             // in the closure). The reference's word-initial ʌ ("other", "up", "us", "under") starts at F1 530-640 / F2
@@ -7175,10 +7221,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
                    : c == Cls::Plosive ? kVeS : 0.0f;
               }
               if (!prevWasPause_ && !prevWasPlosive_) {
-                const Ph p = lastPh_;
-                vo = prevWasNasal_ ? kVoNas : p == Ph::L ? kVoL : p == Ph::RR ? kVoR : p == Ph::W ? kVoW : p == Ph::J ? kVoJ
-                   : isVowel(p) ? kVoV
-                   : p == Ph::S || p == Ph::Z || p == Ph::SH || p == Ph::ZH || p == Ph::F || p == Ph::VV || p == Ph::TH || p == Ph::DH || p == Ph::H ? kVoF
+                const Ph prevPh = lastPh_;
+                vo = prevWasNasal_ ? kVoNas : prevPh == Ph::L ? kVoL : prevPh == Ph::RR ? kVoR : prevPh == Ph::W ? kVoW : prevPh == Ph::J ? kVoJ
+                   : isVowel(prevPh) ? kVoV
+                   : prevPh == Ph::S || prevPh == Ph::Z || prevPh == Ph::SH || prevPh == Ph::ZH || prevPh == Ph::F || prevPh == Ph::VV || prevPh == Ph::TH || prevPh == Ph::DH || prevPh == Ph::H ? kVoF
                    : 0.0f;
               }
               if (ve != 0.0f || vo != 0.0f) {
@@ -7351,10 +7397,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
               const bool erF = er && vqFemale && kDeclErF != 0;
               const float dPhE = erF ? kDeclErF : dPh, dOrE = erF ? 0.0f : dOr;
               if ((dPhE != 0 || dOrE != 0) && vqCsNow && !(vqFemale && (vqFemaleOff() || kDeclFOn == 0)) && isVowel(tok.ph) && (!er || erF)) {
-                const float dPh = dPhE, dOr = dOrE;
                 TractShape a = sh, b = sh;
-                a.aPharynx *= std::exp(-dPh); a.aOral *= std::exp(dOr);
-                b.aPharynx *= std::exp(dPh); b.aOral *= std::exp(-dOr);
+                a.aPharynx *= std::exp(-dPhE); a.aOral *= std::exp(dOrE);
+                b.aPharynx *= std::exp(dPhE); b.aOral *= std::exp(-dOrE);
                 addShapeDemand(t0 + kDeclA0 * dur, t0 + kDeclA1 * dur, a, tok.ph, dW * kDeclW);
                 addShapeDemand(t0 + kDeclB0 * dur, t0 + kDeclB1 * dur, b, tok.ph, dW * kDeclW);
               }
@@ -7741,9 +7786,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // after a pause (the breath onset already set the n's press: 0.8 / 1.2 rendered bit-identical).
     static const float kLineNiPress = param("LINE_NI_PRESS", -1.0f);
     const bool niHere = tok.wordStart && next && isVowel(*next) && kLineNiPress >= 0;
-    const float p = niHere ? kLineNiPress : (tok.shape.nctx & 2) && kLineFnPress >= 0 ? kLineFnPress : fin && kLineNFinalPress >= 0 ? kLineNFinalPress : kLineNPress;
-    if (tract_ == Tract::Line && tok.ph == Ph::N && p != 1.0f && e.press < 0) {
-      e.press = p;
+    const float nPress = niHere ? kLineNiPress : (tok.shape.nctx & 2) && kLineFnPress >= 0 ? kLineFnPress : fin && kLineNFinalPress >= 0 ? kLineNFinalPress : kLineNPress;
+    if (tract_ == Tract::Line && tok.ph == Ph::N && nPress != 1.0f && e.press < 0) {
+      e.press = nPress;
       e.pressMs = static_cast<float>(dur / ms);
     }
   }
@@ -7859,7 +7904,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       e.anMs = static_cast<float>(dur / ms);
     }
   }
-  if (sungNasalLeadMs_ <= 0 && tract_ == Tract::Line && isVowel(tok.ph) && next && info(*next).cls == Cls::Nasal) {
+  if (sungNasalLeadMs_ <= 0 && tract_ == Tract::Line && isVowel(tok.ph) && next && info(*next).cls == Cls::Nasal && tok.shape.nasal <= 0) {
     // (before ŋ: LINE_NG_ANTICIP instead, lab knob 2026-11-11, NG agent 3; < 0: LINE_ANTICIP_NASAL)
     static const float kLineNgAnticip = param("LINE_NG_ANTICIP", -1.0f);
     e.an = kAnNasal * (*next == Ph::NG && kLineNgAnticip >= 0 ? kLineNgAnticip : kLineAnticipNasal);
@@ -8232,6 +8277,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         pendingCreak_ = creak;
         hasPendingCreak_ = true;
       }
+      const double heldA = tok.shape.heldFrom >= 0 ? std::min(static_cast<double>(tok.shape.heldFrom), 0.25) : 0.25;
       // Micro-intonation: after a voiceless consonant the vowel starts a
       // little higher (the folds are still stiff), after a voiced obstruent
       // a little lower; the onset keyframe settles into the vowel's pitch.
@@ -8269,9 +8315,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
           // sungAt. SUNG_ONSET_AT_REACH=0: as before.
           static const bool kSungOnsetAtReach = param("SUNG_ONSET_AT_REACH", 1.0f) > 0;
           if (kSungOnsetAtReach && pitched && tok.pitchEnd != kNoPitch && tok.shape.sungAt >= 0) onAt = std::min(onAt, 0.5 * tok.shape.sungAt);
-          addKeyframe(onset, t0 + onAt * dur, true);
-          k_.back().f0Mod = onset[kF0Mul] / p[kF0Mul];
-          k_.back().edge = kFormantPointTargets;  // pitch only: not a formant point
+          if (tok.shape.heldFrom >= 0) onAt = std::min(onAt, 0.5 * heldA);
+          if (tok.shape.heldFrom < 0 || heldA > 0) {
+            addKeyframe(onset, t0 + onAt * dur, true);
+            k_.back().f0Mod = onset[kF0Mul] / p[kF0Mul];
+            k_.back().edge = kFormantPointTargets;  // pitch only: not a formant point
+          }
         }
       }
       // After a nasal, l, r or a glide the voicing level is at the vowel's
@@ -8281,8 +8330,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
       if (!prevWasVowel_ && (info(lastPh_).cls == Cls::Nasal || info(lastPh_).cls == Cls::Liquid ||
                              info(lastPh_).cls == Cls::Glide || info(lastPh_).cls == Cls::Trill)) {
         const double rise = kVowelLevelRiseMs * ms;
-        if (rise < 0.25 * dur - 1) {
-          const float s = static_cast<float>(rise / (0.25 * dur));
+        const double heldEnd = heldA * dur;
+        if (rise < heldEnd - 1) {
+          const float s = static_cast<float>(rise / heldEnd);
           Params q = p;
           for (int i = 0; i < kNumParams; ++i) q[i] = last_[i] + s * (p[i] - last_[i]);
           q[kAV] = p[kAV];
@@ -8295,18 +8345,20 @@ void Synth::emit(const Token& tok, const Ph* next) {
       {
         // (as addHeld, with a second keyframe 10 ms inside each end that was moved: two keyframes at one value keep
         // the line through them from swinging out before a leap and past it after)
-        const double a = tok.shape.heldFrom >= 0 ? std::min(tok.shape.heldFrom, 0.25f) : 0.25, b = tok.shape.heldTo >= 0 ? std::max(tok.shape.heldTo, 0.75f) : 0.75;
-        const double c = 0.5 * (a + b), w = 0.5 * (b - a) * kVowelPointSpread, in = std::min(0.010 * fs_ / std::max(dur, 1.0), 0.1);
+        const double a = heldA, b = tok.shape.heldTo >= 0 ? std::max(static_cast<double>(tok.shape.heldTo), 0.75) : 0.75;
+        const double c = 0.5 * (a + b), w = 0.5 * (b - a) * kVowelPointSpread;
+        const double maxIn = 0.45 * (b - a) * (1.0 - kVowelPointSpread);
+        const double inset = std::min({0.010 * fs_ / std::max(dur, 1.0), 0.1, maxIn});
         addKeyframe(p, t0 + a * dur, true);
         k_.back().edge = kFormantPointTargets;
-        if (tok.shape.heldFrom >= 0) addKeyframe(p, t0 + (a + in) * dur, true);
+        if (tok.shape.heldFrom >= 0) addKeyframe(p, t0 + (a + inset) * dur, true);
         if (kFormantPointTargets) {
           addKeyframe(p, t0 + (c - w) * dur, true);
           addKeyframe(p, t0 + (c + w) * dur, true);
         } else {
           addKeyframe(p, t0 + c * dur, true);
         }
-        if (tok.shape.heldTo >= 0) addKeyframe(p, t0 + (b - in) * dur, true);
+        if (tok.shape.heldTo >= 0) addKeyframe(p, t0 + (b - inset) * dur, true);
         addKeyframe(p, t0 + b * dur, true);
         k_.back().edge = kFormantPointTargets;
       }
@@ -8489,15 +8541,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // voiceless sound's full pressure it burst out (x4 in 4 ms, a snap).
       if ((tok.ph == Ph::DH || tok.ph == Ph::Z || tok.ph == Ph::ZH || tok.ph == Ph::VV) &&
           !prevVoiced_ && !prevWasPause_ && !prevWasPlosive_) {
-        pendingNoise_ = e;
-        pendingNoise_.t = std::max(e.t, t0 + kGlottalMs * ms);
-        pendingNoise_.ac = pendingNoise_.ag = pendingNoise_.an = -1;
-        pendingNoise_.speech = -1;
-        pendingNoise_.press = -1;
-        pendingNoise_.aspGain = -1;
-        pendingNoise_.expand = -1;
-        pendingNoise_.inhaleMs = 0;
-        pendingNoise_.pop = -1;
+        pendingNoise_ = Event{std::max(e.t, t0 + kGlottalMs * ms)};
+        pendingNoise_.setNoise = true;
+        pendingNoise_.shape = e.shape;
+        pendingNoise_.noiseGain = e.noiseGain;
+        pendingNoise_.noiseTract = e.noiseTract;
+        pendingNoise_.noiseTractGain = e.noiseTractGain;
+        pendingNoise_.noisePost = e.noisePost;
+        pendingNoise_.noiseFadeMs = e.noiseFadeMs;
         e.setNoise = false;
         hasPendingNoise_ = true;
       }
@@ -8604,8 +8655,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
         }
         // Its voicing is weaker still: with the vowel's shape and level it was
         // an approximant ("hand" as "land").
-        for (Keyframe& kf : k_)
-          if (kf.t >= hKeyframeT_ - 1 && kf.t <= hKeyframeT_ + 1) kf.p[kAV] *= kVoicedHVoice;
+        if (hKeyframeT_ >= 0)
+          for (Keyframe& kf : k_)
+            if (kf.t >= hKeyframeT_ - 1 && kf.t <= hKeyframeT_ + 1) kf.p[kAV] *= kVoicedHVoice;
         p[kAV] *= kVoicedHVoice;
         if (tract_ == Tract::Line && kLineVHAspMul != 1.0f) {
           e.lineAspMul = kLineVHAspMul;
@@ -8641,12 +8693,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
         const bool hf = female_ && (kHAspF >= 0 || kHGfcF >= 0 || kHAgF >= 0);
         if (tract_ == Tract::Line && csSpeech_ && !beforeJ && hf) {
           const float m = kHAspF >= 0 ? kHAspF : 1.0f;
-          if (m != 1.0f) { e.lineAspMul = (lineHAsp_ ? e.lineAspMul : 1.0f) * m; lineHAsp_ = true; }
+          if (m != 1.0f) { e.lineAspMul = (e.lineAspMul >= 0 ? e.lineAspMul : 1.0f) * m; lineHAsp_ = true; }
           if (kHGfcF >= 0) { e.lineGlotFc = kHGfcF; lineHSpec_ = true; }
           if (voicedH && !afterVless && kHAgF >= 0 && e.ag >= 0) e.ag = kHAgF;
         } else if (tract_ == Tract::Line && csSpeech_ && !beforeJ && (!female_ || kHCsF > 0.5f)) {
           const float m = kHAsp * (voicedH ? 1.0f : kHVlAsp);
-          if (m != 1.0f) { e.lineAspMul = (lineHAsp_ ? e.lineAspMul : 1.0f) * m; lineHAsp_ = true; }
+          if (m != 1.0f) { e.lineAspMul = (e.lineAspMul >= 0 ? e.lineAspMul : 1.0f) * m; lineHAsp_ = true; }
           if (voicedH && !afterVless && kHAg >= 0 && e.ag >= 0) e.ag = kHAg;
           if (kHGfcCs >= 0) { e.lineGlotFc = kHGfcCs; lineHSpec_ = true; }
         }
@@ -9559,10 +9611,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (hasVelLag) addEventAt(velLag);
     if (hasVel2) addEventAt(vel2);
     if (hasCloseFricBack) addEventAt(closeFricBack);
-  } else if (e.liqShelf >= 0 || e.lineTrill >= 0) {  // (LIQ agent31: after a plosive the release's events stand in for this one; the shelf share still lands)
+  } else if (e.liqShelf >= 0 || e.lineTrill >= 0 || e.inhaleMs > 0) {  // (LIQ agent31: after a plosive the release's events stand in for this one; the shelf share, trill and inhalation still land)
     Event q{e.t};
     q.liqShelf = e.liqShelf;
     q.lineTrill = e.lineTrill;  // ... and the trill's start or end (a trilled r after a stop, "treno"; the vowel after a stop that followed one, "carta")
+    q.inhaleMs = e.inhaleMs;
+    q.inhaleSnatched = e.inhaleSnatched;
     addEventAt(q);
   }
   // A nasal vowel after a plosive (from pajupilli's copy, 2026-12-09): the release's events stand in for the vowel's
@@ -9636,12 +9690,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
     addEvent(pendingRelax_);
     hasPendingRelax_ = false;
   }
-  else if (lineLevelNow > 0) {
+  if (prevWasPlosive_ && lineLevelNow > 0) {
     // After a plosive the release carries this sound's targets and e is not
     // queued; the line's level still needs its event ("antibody": the ɑ
     // after b kept the previous level, 2026-11-02).
     Event lv{e.t};
-    lv.lineLevel = lineLevelNow;
+    lv.lineLevel = e.lineLevel;
     lv.ac = lv.ag = lv.an = -1;
     lv.speech = -1;
     lv.press = -1;
@@ -9757,7 +9811,7 @@ void Synth::emitAffricateAt(const Token& tok, const Ph* next) {
   prevWasPlosive_ = true;
   inAffricate_ = true;
   Shape fs;
-  fs.length = tok.shape.affricateLen;
+  fs.ms = info(fric).ms * tok.shape.affricateLen;
   emit(Token{fric, false, false, 0, false, kNoPitch, fs}, next);
   inAffricate_ = false;
 }
@@ -10800,12 +10854,6 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     close.press = 1.0f;
     close.pressMs = kPressResumeMs;
   }
-  if (lateBreath) {
-    Event breath{std::max(release - kLinePauseStopPressMs * ms, t_ + 1.0)};
-    breath.press = 1.0f;
-    breath.pressMs = kLinePauseStopPressRampMs;
-    addEventAt(breath);
-  }
   close.speech = 1;  // speaking again (after a pause the level had faded)
   // A phrase that starts with a plosive (or an affricate) after a pause: the phrase-end envelope off and the onset
   // envelope on here, as emit() does for the other classes. The vowel after the plosive planned it too, but after a
@@ -10848,7 +10896,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LINE_FINAL_VSTOP_PRESS), back to 1 at the release; the stored pressure makes the pop (1: as before).
   static const float kLineDPress = param("LINE_D_PRESS", 1.0f);
   const bool dPress = tract_ == Tract::Line && tok.ph == Ph::D && !nextIsPause && kLineDPress < 1.0f;
-  if (dPress) { close.press = kLineDPress; if (close.pressMs < 0) close.pressMs = 20; }  // (after a pause the resume above set press 1: that ramp goes to this instead)
+  if (dPress) { if (close.press < 0) close.pressMs = 20; close.press = kLineDPress; }  // (after a pause the resume above set press 1: that ramp goes to this instead)
   close.ac = 0;
   // ʤ: a leak through its "closure" (LINE_JH_CLOSE_AC, cm^2; 0: sealed). Sealed, the folds weaken 15 dB over the 18 ms
   // seal ramp and restart behind it with a lone loud pulse and alternating weak ones ("a strange klik before g", Jyrki
@@ -10976,7 +11024,23 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   }
   // (the cascade's b d g burst, LINE_VSTOP_BURST; the line's is at the release)
   if (tract_ != Tract::Line && (tok.ph == Ph::B || tok.ph == Ph::D || tok.ph == Ph::G)) close.noiseGain *= kLineVStopBurst;
+  if (lineHAsp_) {
+    close.lineAspMul = 1.0f;
+    lineHAsp_ = false;
+  }
+  if (lineHSpec_) {
+    close.lineGlotFc = 1.0f;
+    if (kLineHLpr > 0) close.linePuffLpr = 0.0f;
+    if (kLineHPress != 1.0f && close.press < 0) { close.press = 1.0f; close.pressMs = 20; }
+    lineHSpec_ = false;
+  }
   addEvent(close);
+  if (lateBreath) {
+    Event breath{std::max(release - kLinePauseStopPressMs * ms, t_ + 1.0)};
+    breath.press = 1.0f;
+    breath.pressMs = kLinePauseStopPressRampMs;
+    addEventAt(breath);
+  }
   if (nasalVel) {  // the velum closes LINE_NASAL_STOP_VEL_MS before the release (the pressure for the burst builds only then)
     Event vel{std::max(release - nasalVelMs * ms, tClosed + 1.0)};
     vel.an = 0;
@@ -11222,7 +11286,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kBzFinFric = param("LINE_BZ_FIN_FRIC", 1.2817389f);
       const float bzFric = bzCtx && kBzFinFric >= 0 ? kBzFinFric : kBzFric;
       if (tract_ == Tract::Line && bzFric != 1.0f && *next == Ph::Z && pi.voiced) {
-        if (rel.lineFricMul >= 0) rel.lineFricMul *= bzFric;
+        rel.lineFricMul = (rel.lineFricMul < 0 ? 1.0f : rel.lineFricMul) * bzFric;
         dzBackFric *= bzFric;
       }
       // ... and its jet's Reynolds number x LINE_BZ_RE (1: off; back to 1 at the next phrase's first sound): the hiss
@@ -11326,13 +11390,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // shut over 40 ms as at any pause.
   static const float kNdRelAg = param("LINE_ND_REL_AG", 0.0f), kNdRelAgMs = param("LINE_ND_REL_AG_MS", 5.0f),
                      kNdRelHoldMs = param("LINE_ND_REL_HOLD_MS", 40.0f);
-  if (nextIsPause && ndFinal && kNdRelAg > 0) {
+  const bool ndRelShut = nextIsPause && ndFinal && kNdRelAg > 0;
+  if (ndRelShut) {
     rel.ag = kNdRelAg;
     rel.agMs = kNdRelAgMs;
-    Event shut{release + kNdRelHoldMs * ms};
-    shut.ag = 0;
-    shut.agMs = 40;
-    addEventAt(shut);
   } else if (nextIsPause) {
     rel.ag = 0;
     rel.agMs = 40;
@@ -12023,16 +12084,6 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const bool plJet = pkJetD > 0 && !unreleased, plPress = pkPress >= 0 && !unreleased;
   if (plJet) rel.lineJetD = pkJetD, rel.lineFricLpr = kPlJetLpr;
   if (plPress) rel.press = pkPress, rel.pressMs = 3.0f;
-  if (plJet) {
-    Event back{release + (rel.acMs + 10.0f) * ms};
-    back.lineJetD = back.lineFricLpr = 0.0f;
-    addEventAt(back);
-  }
-  if (plPress) {
-    Event back{release + 5.0f * ms};
-    back.press = 1.0f, back.pressMs = kPlPressMs;
-    addEventAt(back);
-  }
   // (VELAR-L agent15 round N, lab; < 0: off) a word-initial k / g before l ɹ opens over x LINE_VL_REL_SCALE its time.
   static const float kVlRelScale = param("LINE_VL_REL_SCALE", -1.0f);
   if (vlInit && kVlRelScale >= 0) rel.acMs *= kVlRelScale;
@@ -12087,8 +12138,22 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       rel.lineXShut = true;
   }
   addEvent(rel);
-  if (pLiqLip) addEventAt(pLiqOpen);
-  if (kLiqVel) addEventAt(kLiqOpen);
+  if (ndRelShut) {
+    Event shut{release + kNdRelHoldMs * ms};
+    shut.ag = 0;
+    shut.agMs = 40;
+    addEventAt(shut);
+  }
+  if (plJet) {
+    Event back{release + (rel.acMs + 10.0f) * ms};
+    back.lineJetD = back.lineFricLpr = 0.0f;
+    addEventAt(back);
+  }
+  if (plPress) {
+    Event back{release + 5.0f * ms};
+    back.press = 1.0f, back.pressMs = kPlPressMs;
+    addEventAt(back);
+  }
   if (pLiqNorm || vlNorm) {
     Event back{release + kPLiqNormMs * ms};
     back.lineHumpNorm = -1.0f;
@@ -12225,6 +12290,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LPR 3 142, FRIC 2 136, SLIT_AC_MS 10 125: no gain.
   static const float kTFinalSlitAcMs = param("LINE_T_FINAL_SLIT_AC_MS", -1.0f), kTFinalFric = param("LINE_T_FINAL_FRIC", -1.0f),
                      kTFinalFcMin = param("LINE_T_FINAL_FC_MIN", -1.0f), kTFinalLpr = param("LINE_T_FINAL_LPR", -1.0f);
+  bool tSlitHasLpr = false, tSlitHasFric = false, tSlitHasX = false;
   if (tBurst) {
     Event slit{release};
     // (STOP agent31 round AC, lab; < 0: LINE_T_BURST_A) LINE_T_BURST_A_CS: the t's slit area in connected speech (word 2+)
@@ -12239,15 +12305,15 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     slit.acMs = tFinalSlit && kTFinalSlitAcMs >= 0 ? kTFinalSlitAcMs : kPtkSlitAcMs >= 0 ? kPtkSlitAcMs * kTSlitAcX : 3;
     if (tSlitJetD > 0) slit.lineJetD = tSlitJetD, slit.lineJetMix = 1.0f;
     if (tFinalSlit && tSlitJetD > 0 && kTFinalFcMin >= 0) slit.lineJetFcMin = kTFinalFcMin;
-    if (tFinalSlit && kTFinalLpr >= 0) slit.lineFricLpr = kTFinalLpr;
+    if (tFinalSlit && kTFinalLpr >= 0) slit.lineFricLpr = kTFinalLpr, tSlitHasLpr = true;
     if (kLineTBurstFric >= 0) slit.lineFricMul = kLineTBurstFric;
-    if (tFinalSlit && kTFinalFric >= 0) slit.lineFricMul = kTFinalFric;
-    if (kLineTBurstX >= 0) slit.lineX = kLineTBurstX;
+    if (tFinalSlit && kTFinalFric >= 0) slit.lineFricMul = kTFinalFric, tSlitHasFric = true;
+    if (kLineTBurstX >= 0) slit.lineX = kLineTBurstX, tSlitHasX = true;
     // (STOP agent31 round AC, lab; < 0: as above) LINE_T_BURST_X_CS: the slit's place in connected speech (word 2+): the
     // t burst peaked 13 dB at 3.2-4 kHz over a flat 1.6-6.3 kHz a reference reading burst (a whistled "ts"); 0.83 moves it back.
     static const float kTBurstXCs = param("LINE_T_BURST_X_CS", -1.0f);
-    if (csSpeech_ && kTBurstXCs >= 0) slit.lineX = kTBurstXCs;
-    if (tFinalSlit && kTFinalSlitX >= 0) slit.lineX = kTFinalSlitX;
+    if (csSpeech_ && kTBurstXCs >= 0) slit.lineX = kTBurstXCs, tSlitHasX = true;
+    if (tFinalSlit && kTFinalSlitX >= 0) slit.lineX = kTFinalSlitX, tSlitHasX = true;
     if (trInit && kTrSlitA >= 0) slit.ac = kTrSlitA;
     if (twInit && kTwSlitA >= 0) slit.ac = kTwSlitA;
     if ((trInit || twInit) && kTrSlitAcMs >= 0) slit.acMs = kTrSlitAcMs;
@@ -12385,8 +12451,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     open.ac = rel.ac;
     open.acMs = rel.acMs;
     if (tSlitJetD > 0 || (trInit && kTrJetD >= 0)) open.lineJetD = 0.0f;
-    if (kLineTBurstFric >= 0) open.lineFricMul = relFricOn ? relFric : 1.0f;
+    if (tSlitHasLpr) open.lineFricLpr = 0.0f;
+    if (kLineTBurstFric >= 0 || tSlitHasFric) open.lineFricMul = relFricOn ? relFric : 1.0f;
     if (trInit && kTrFric >= 0) open.lineFricMul = relFricOn ? relFric : 1.0f;
+    if (tSlitHasX) open.lineX = rel.lineX >= 0 ? rel.lineX : kPlaceTok, open.lineXClosure = true;
     if (tSlitPlaced) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
     if (trInit && kTrOpenMs >= 0) open.acMs = kTrOpenMs;
     if (tvInit && kTvSlitJetD >= 0) open.lineJetD = 0.0f;  // (LINE_TV_SLIT_*: the release's own again)
@@ -12401,7 +12469,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (gLiqSlit || kSlitLiq) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
     if (kFrontV && kSlitXFrontK >= 0 && rel.lineX < 0) open.lineX = kPlaceTok, open.lineXClosure = true;  // (LINE_K_SLIT_X_FRONT: back to the k's place)
     if (kvEr && kKvSlitXEr >= 0 && rel.lineX < 0) open.lineX = kPlaceTok, open.lineXClosure = true;  // (LINE_KV_SLIT_X_ER: likewise)
-    if ((tok.ph == Ph::K && kLineKJetD > 0) || vJetD > 0 || (ndFinal && dFinalSlit && kNdJetD > 0)) open.lineJetD = 0.0f;  // (the slit's own jet again)
+    if ((tok.ph == Ph::K && kLineKJetD > 0) || vJetD > 0 || (ndFinal && dFinalSlit && kNdJetD > 0) || (kSlitLiq && kKSlitLiqJetD >= 0)) open.lineJetD = 0.0f;  // (the slit's own jet again)
     if (ndFinal && dFinalSlit && kNdSlitX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
     if (dInit && kDiSlitX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
     if (dMed && kDmSlitX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
@@ -12421,6 +12489,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     open.acMs = rel.acMs;
     addEventAt(open);
   }
+  if (pLiqLip) addEventAt(pLiqOpen);
+  if (kLiqVel) addEventAt(kLiqOpen);
   if (dzRel) {  // (LINE_DZ_REL_FRIC: the z's own gain once the groove has formed)
     Event back{release + (rel.acMs + 10.0f) * ms};
     back.lineFricMul = dzBackFric;
@@ -12428,7 +12498,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   }
   // LINE_VSTOP_BURST_BACK_MS (< 0: the opening + 10 ms): when a voiced stop's release gain returns to 1.
   static const float kVstopBurstBackMs = param("LINE_VSTOP_BURST_BACK_MS", -1.0f);
-  if (vstopBurst || relFricOn || nasalBurst) {
+  if (vstopBurst || relFricOn || nasalBurst || dCtxBurst || (jRel && kJRelFric >= 0)) {
     static const float kGBurstBackMs = param("LINE_G_BURST_BACK_MS", -1.0f);  // (the g's own; < 0: as above; G agent 5)
     const float vBackMs = vstopBurst && tok.ph == Ph::G && kGBurstBackMs >= 0 ? kGBurstBackMs : vstopBurst && kVstopBurstBackMs >= 0 ? kVstopBurstBackMs : -1.0f;
     Event back{release + (vBackMs >= 0 ? vBackMs : rel.acMs + 10.0f) * ms};
@@ -12446,7 +12516,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       addEventAt(full);
     }
   }
-  if (tract_ == Tract::Line && tok.ph == Ph::P && kLinePJetD > 0 && rel.lineJetD == kLinePJetD) {
+  if (tract_ == Tract::Line && tok.ph == Ph::P && kLinePJetD > 0 && (rel.lineJetD == kLinePJetD || rel.lineJetD < 0)) {
     Event back{release + (rel.acMs + 10.0f) * ms};  // (p's jet back to the slit's once the lips have parted)
     back.lineJetD = back.lineFricLpr = 0.0f;
     addEventAt(back);
@@ -12601,10 +12671,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       addEvent(ease);
     }
     if (kLineFinalClose > 0) {
-      Event close{release + (tok.ph == Ph::P && kLineFinalPAspMs >= 0 ? kLineFinalPAspMs : tok.ph == Ph::T && kLineFinalTAspMs >= 0 ? kLineFinalTAspMs : kLineFinalAspMs) * ms};
-      close.ag = 0;
-      close.agMs = kLineStopGlottalMs;
-      addEvent(close);
+      Event glClose{release + (tok.ph == Ph::P && kLineFinalPAspMs >= 0 ? kLineFinalPAspMs : tok.ph == Ph::K && kLineFinalKAspMs >= 0 ? kLineFinalKAspMs : tok.ph == Ph::T && kLineFinalTAspMs >= 0 ? kLineFinalTAspMs : kLineFinalAspMs) * ms};
+      glClose.ag = 0;
+      glClose.agMs = kLineStopGlottalMs;
+      addEvent(glClose);
     }
   }
   // t into f v θ ð (LINE_T_SOFT_BURST < 1): the burst opened at the f's place
@@ -12647,10 +12717,6 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     Event narrow{release + kLineBurstMs * ms};
     narrow.ac = tract_ == Tract::Line ? lineSlit(*next, nextAero.ac) : nextAero.ac;  // (the table's 0.1 cm^2 left the f of "not forget" leaking 380 cm^3/s)
     narrow.acMs = 8;
-    {  // (LINE_R_REL_OWN: this step also takes the ɹ's hump x LINE_R_REL_AC)
-      static const float kRRelOwn2 = param("LINE_R_REL_OWN", 1.0f), kRRelAc2 = param("LINE_R_REL_AC", 1.48245698f);
-      if (tract_ == Tract::Line && kRRelOwn2 > 0 && *next == Ph::RR) narrow.ac *= kRRelAc2;
-    }
     addEvent(narrow);
   }
   if (next && info(*next).cls == Cls::Fricative) {
@@ -12691,6 +12757,7 @@ bool Synth::startSegment() {
   while (k_.size() >= 3 && t_ >= k_[2].t) k_.pop_front();
   bool haveNext = k_.size() >= 4;
   if (k_.size() < 3 || (!haveNext && !finished_)) return false;
+  if (!finished_ && k_[3].t >= frozenBefore()) return false;
 
   const Keyframe& k0 = k_[0];
   const Keyframe& k1 = k_[1];
@@ -12739,7 +12806,6 @@ float Synth::splineAt(int i, double t) const {
     // Formants: Catmull-Rom through the keyframes that are not held
     // targets' edges (see addHeld).
     size_t idx[4];
-    int m = 0;
     size_t j = n;  // the last point at or before t
     for (size_t q = 0; q < n; ++q) {
       if (k_[q].edge) continue;
@@ -12769,7 +12835,6 @@ float Synth::splineAt(int i, double t) const {
     idx[1] = j;
     idx[2] = j2;
     idx[3] = j3 < n ? j3 : j2;
-    (void)m;
     const Keyframe& k0 = k_[idx[0]];
     const Keyframe& k1 = k_[idx[1]];
     const Keyframe& k2 = k_[idx[2]];
@@ -13137,10 +13202,9 @@ float Synth::tick() {
   // back at the trill's rate (kTrillHz); it touches the ridge for about a third of each cycle, shutting the opening,
   // with soft edges. The first contact comes a quarter cycle into the r.
   if (tract_ == Tract::Line && (lineTrill_ > 0 || lineTrillAmp_ > 1e-4f)) {
-    static const float kTrillK = 1.0f - std::exp(-1000.0f / (5.0f * fs_));  // 5 ms onset and release
     static const float kPhase0 = param("LINE_TRILL_PHASE0", 0.25f), kShut0 = param("LINE_TRILL_SHUT", 0.35f);
     if (lineTrillAmp_ <= 1e-4f) lineTrillPhase_ = kPhase0;
-    lineTrillAmp_ += (lineTrill_ - lineTrillAmp_) * kTrillK;
+    lineTrillAmp_ += (lineTrill_ - lineTrillAmp_) * kLineTrillK_;
     lineTrillPhase_ += kTrillHz / fs_;
     if (lineTrillPhase_ >= 1.0f) lineTrillPhase_ -= 1.0f;
     const float c = 0.5f * (1.0f + std::cos(2.0f * kPi * lineTrillPhase_));
@@ -13150,8 +13214,7 @@ float Synth::tick() {
   const float ag = std::max(ag_.tick(), 0.0f);
   {
     static const bool agTrace = std::getenv("PUHUJA_EVENT_TRACE") != nullptr;
-    static long agCount = 0;
-    if (agTrace && (agCount++ % 48) == 0)
+    if (agTrace && (static_cast<long long>(t_) % 48) == 0)
       std::fprintf(stderr, "ag t %.3f  ag %.4f raw %.4f  ac %.3f\n", (t_ - (outputStart_ < 0 ? 0 : outputStart_)) / fs_, ag, ag_.value(), ac);
   }
   const float an = std::max(an_.tick(), 0.0f);
@@ -13322,9 +13385,9 @@ float Synth::tick() {
       const float f3Hz = p[kF3] * voice_.formant[2];
       const float f4 = std::max(voice_.f4 * std::pow(f3, kF4FollowF3) * up, f3Hz + 250.0f);
       const float f5 = std::max(voice_.f5 * std::pow(f3, kF5FollowF3) * up, f4 + 300.0f);
-      const float s = voice_.highFormants;
-      r4_.set(std::min(f4, nyq), kF4Bw * s, fs_);
-      r5_.set(std::min(f5, nyq), kF5Bw * s, fs_);
+      const float hiScale = voice_.highFormants;
+      r4_.set(std::min(f4, nyq), kF4Bw * hiScale, fs_);
+      r5_.set(std::min(f5, nyq), kF5Bw * hiScale, fs_);
     }
   }
 
@@ -13390,9 +13453,8 @@ float Synth::tick() {
     } else if (kLineXSnapArea > 0 && ac > kLineXSnapArea && lineXSnapOk_) lineX_ = lineXTarget_, lineXArtic_ = false;
     else if (lineXArtic_ && ac < kLineXArticShutArea && shutTo && kLineXArticShutMs <= 0) lineX_ = lineXTarget_, lineXArtic_ = false;
     else if (lineXArtic_ && ((ac < kLineXArticShutArea && shutTo) || lineXShutGo_)) {
-      static const float kShutK = 1.0f - std::exp(-1000.0f / (std::max(kLineXArticShutMs, 0.01f) * fs_));
       lineXShutGo_ = true;
-      lineX_ += (lineXTarget_ - lineX_) * kShutK;
+      lineX_ += (lineXTarget_ - lineX_) * kLineXShutK_;
       if (std::fabs(lineXTarget_ - lineX_) < 0.002f) lineX_ = lineXTarget_, lineXArtic_ = false, lineXShutGo_ = false;
     }
     else if (lineXArtic_ && kLineXArticCloseWait && (kLineXArticCloseWaitV < 2 || lineXTarget_ < 0.94f) && lineAcTo_ == 0 &&
@@ -13405,16 +13467,15 @@ float Synth::tick() {
       // 2026-11-23: "a strange frequency sweeping whistle" in the f of "different").
     }
     else if (lineXArtic_) {  // (LINE_X_ARTIC_MS) the other articulator: fast, until it has arrived
-      static const float kArticK = kLineXArticMs > 0 ? 1.0f - std::exp(-1000.0f / (kLineXArticMs * fs_)) : 1.0f;
-      lineX_ += (lineXTarget_ - lineX_) * kArticK;
+      lineX_ += (lineXTarget_ - lineX_) * kLineXArticK_;
       if (std::fabs(lineXTarget_ - lineX_) < 0.002f) lineX_ = lineXTarget_, lineXArtic_ = false;
     } else lineX_ += (lineXTarget_ - lineX_) * lineXFollow_;
     lineAcPrev_ = ac;
     lineLevel_ += (lineLevelTarget_ - lineLevel_) * lineXFollow_;
     {
       static const float kHwGlideMs = param("LINE_HW_GLIDE_MS", 9.993557f);
-      static const float kHwK = kHwGlideMs > 0 ? 1.0f - std::exp(-1000.0f / (kHwGlideMs * fs_)) : 0.0f;
-      lineHw_ += (lineHwTarget_ - lineHw_) * (kHwGlideMs > 0 ? kHwK : lineXFollow_);
+      if (kLineHwK_ < 0) kLineHwK_ = kHwGlideMs > 0 ? 1.0f - std::exp(-1000.0f / (kHwGlideMs * fs_)) : 0.0f;
+      lineHw_ += (lineHwTarget_ - lineHw_) * (kHwGlideMs > 0 ? kLineHwK_ : lineXFollow_);
     }
     lineLip_ += (lineLipTarget_ - lineLip_) * lineXFollow_;
     line_.setConstriction(lineHw_, lineLip_ > 0.05f ? lineLip_ : -1.0f);
@@ -13423,8 +13484,7 @@ float Synth::tick() {
       // The shape at this time: between the two vowel shapes around it.
       while (lineKeys_.size() >= 2 && lineKeys_[1].t <= t_) lineKeys_.pop_front();
       TractShape sh;
-      static const float kLineRaiseK1 = kLineRaiseMs > 0 ? 1.0f - std::exp(-4000.0f / (kLineRaiseMs * fs_)) : 1.0f;
-      lineRaise_ += (lineRaiseTgt_ - lineRaise_) * kLineRaiseK1;
+      lineRaise_ += (lineRaiseTgt_ - lineRaise_) * kLineRaiseK1_;
       if (motion_ == FormantMotion::Planned && shapePlanAt(t_, &sh)) goto lineShapePlanned;
       static const bool kLineShapeTrace = std::getenv("PUHUJA_LINE_TRACE") != nullptr;  // (read once: this runs every 4th sample)
       if (kLineShapeTrace && (lineCount_ % 400) == 1)
@@ -13463,17 +13523,19 @@ float Synth::tick() {
       }
     lineShapePlanned:
       if (exprNeutral_ > 0.001f) {  // (singing, setExpression's neutral: towards the neutral vowel)
-        static const TractShape kSchwa = [] { TractShape a; lineShapeOf(Ph::Schwa, &a); return a; }();
+        TractShape schwa;
+        lineShapeOf(Ph::Schwa, &schwa);
         const float len = sh.length, o = std::min(exprNeutral_, 1.0f);
-        sh = lineShapeMix(sh, kSchwa, o);
-        sh.length = len + (kSchwa.length - len) * o;
+        sh = lineShapeMix(sh, schwa, o);
+        sh.length = len + (schwa.length - len) * o;
       }
       if (exprOpen_ > 0.001f) {  // (singing, setExpression's open: towards "ah", the jaw dropped, the lips flared)
-        static const TractShape kAh = [] { TractShape a; lineShapeOf(Ph::AA, &a); return a; }();
+        TractShape ah;
+        lineShapeOf(Ph::AA, &ah);
         const float o = std::min(exprOpen_, 1.0f);
         const float len = sh.length;
-        sh = lineShapeMix(sh, kAh, 0.7f * o);
-        sh.length = len + (kAh.length - len) * 0.7f * o;
+        sh = lineShapeMix(sh, ah, 0.7f * o);
+        sh.length = len + (ah.length - len) * 0.7f * o;
         // (with setExpression's tall the lips do not flare: the mouth's corners stay in)
         const float flare = 1.0f - std::min(std::max(exprTall_, 0.0f), 1.0f);
         sh.aLip *= 1.0f + 1.5f * o * (0.4f + 0.6f * flare);
@@ -13616,8 +13678,8 @@ float Synth::tick() {
     // The per-phoneme frication gain glides over LINE_FRIC_GLIDE_MS instead of stepping at the token (0: steps).
     // Jyrki 2026-11-10: "\"forebears fought\" has a snap in between" (the z's and the f's gains differ).
     static const float kLineFricGlideMs = param("LINE_FRIC_GLIDE_MS", 0.0f);
-    static const float kFricGlideK = kLineFricGlideMs > 0 ? 1.0f - std::exp(-1000.0f / (kLineFricGlideMs * fs_)) : 1.0f;
-    lineFricMulS_ += (lineFricMul_ - lineFricMulS_) * kFricGlideK;
+    if (kLineFricGlideK_ < 0) kLineFricGlideK_ = kLineFricGlideMs > 0 ? 1.0f - std::exp(-1000.0f / (kLineFricGlideMs * fs_)) : 1.0f;
+    lineFricMulS_ += (lineFricMul_ - lineFricMulS_) * kLineFricGlideK_;
     // (GAP agent29 round AA, lab; 0: off) the vowel -> voiceless fricative onset envelope (see GAP_LEAD_MS)
     float gapFric = 1.0f, gapAsp = 1.0f;
     gapOutMul_ = 1.0f, gapPsMul_ = 1.0f;
@@ -13744,14 +13806,18 @@ float Synth::tick() {
     // Smoothed over PROSODY_F0_MS and held through the reference's unvoiced frames for PROSODY_F0_HOLD_MS (the reference's
     // creaky phrase ends jitter frame to frame; raw, they made the voice irregular).
     if (prosodyGuide_) {
-      static const float f0A = 1.0f - std::exp(-1.0f / (param("PROSODY_F0_MS", 25.0f) * 0.001f * fs_));
-      static const double holdS = param("PROSODY_F0_HOLD_MS", 120.0f) * 0.001 * fs_;
+      static const float kProsodyF0Ms = param("PROSODY_F0_MS", 25.0f);
+      static const float kProsodyHoldMs = param("PROSODY_F0_HOLD_MS", 120.0f);
+      if (kProsodyF0A_ < 0) {
+        kProsodyF0A_ = 1.0f - std::exp(-1.0f / (kProsodyF0Ms * 0.001f * fs_));
+        kProsodyHoldS_ = kProsodyHoldMs * 0.001 * fs_;
+      }
       float st;
       if (prosodyGuide_->f0At(t_ / fs_, &st)) {
         if (prosodyF0HeldT_ < 0) prosodyF0St_ = st;  // (a fresh start: no glide from the old value)
-        prosodyF0St_ += f0A * (st - prosodyF0St_);
+        prosodyF0St_ += kProsodyF0A_ * (st - prosodyF0St_);
         prosodyF0HeldT_ = t_;
-      } else if (prosodyF0HeldT_ >= 0 && t_ - prosodyF0HeldT_ > holdS) {
+      } else if (prosodyF0HeldT_ >= 0 && t_ - prosodyF0HeldT_ > kProsodyHoldS_) {
         prosodyF0HeldT_ = -1;
       }
       if (prosodyF0HeldT_ >= 0) lc.f0 = baseF0_ * std::exp2(prosodyF0St_ / 12.0f) * jitter_ * (1.0f + kF0Tension * tension_);
@@ -13774,7 +13840,12 @@ float Synth::tick() {
       exprFront_ = a.front + x * (b.front - a.front);
       exprTall_ = a.tall + x * (b.tall - a.tall);
       exprTilt_ = a.tilt + x * (b.tilt - a.tilt);
-      exprShield_ = a.shield < 0 || b.shield < 0 ? std::max(a.shield, b.shield) : a.shield + x * (b.shield - a.shield);
+      if (a.shield < 0 && b.shield < 0) {
+        exprShield_ = -1.0f;
+      } else {
+        const float s0 = a.shield >= 0 ? a.shield : shield_, s1 = b.shield >= 0 ? b.shield : shield_;
+        exprShield_ = s0 >= 0 && s1 >= 0 ? s0 + x * (s1 - s0) : (x >= 1.0f ? b.shield : a.shield);
+      }
       exprPrior_ = a.prior + x * (b.prior - a.prior);
       exprThin_ = a.thin + x * (b.thin - a.thin), exprSqueeze_ = a.squeeze + x * (b.squeeze - a.squeeze);
       exprCover_ = a.cover + x * (b.cover - a.cover);
@@ -13805,7 +13876,7 @@ float Synth::tick() {
     }
     lc.pitchControl = pitchControl_;
     lc.pitchFlowMin = pitchFlowMin_;
-    if (!tensionMap_.empty()) {  // (singing: the tension known for this pitch)
+    if (!tensionMap_.empty() && tensionLoHz_ > 0) {  // (singing: the tension known for this pitch)
       const float at = std::clamp(12.0f * std::log2(std::max(lc.f0, 1.0f) / tensionLoHz_), 0.0f, static_cast<float>(tensionMap_.size() - 1));
       const size_t i = std::min(static_cast<size_t>(at), tensionMap_.size() - 1), j = std::min(i + 1, tensionMap_.size() - 1);
       lc.tensionPrior = tensionMap_[i] + (at - static_cast<float>(i)) * (tensionMap_[j] - tensionMap_[i]);
@@ -13834,10 +13905,11 @@ float Synth::tick() {
     // nicely leveled"), eased over PROSODY_LEVEL_MS; no reference: back to 0 dB.
     if (prosodyGuide_) {
       static const bool perWord = param("PROSODY_LEVEL_WORD", 1.0f) > 0;
-      static const float levelA = 1.0f - std::exp(-1.0f / (param("PROSODY_LEVEL_MS", 60.0f) * 0.001f * fs_));
+      static const float kProsodyLevelMs = param("PROSODY_LEVEL_MS", 60.0f);
+      if (kProsodyLevelA_ < 0) kProsodyLevelA_ = 1.0f - std::exp(-1.0f / (kProsodyLevelMs * 0.001f * fs_));
       float db = 0;
       prosodyGuide_->levelAt(t_ / fs_, &db, perWord);
-      prosodyLevelDb_ += levelA * (db - prosodyLevelDb_);
+      prosodyLevelDb_ += kProsodyLevelA_ * (db - prosodyLevelDb_);
       if (prosodyLevelDb_ != 0) lc.ps *= std::pow(std::pow(10.0f, prosodyLevelDb_ / 20.0f), kLineLevelExp);
     }
     lc.ag = ag;
@@ -13852,9 +13924,8 @@ float Synth::tick() {
       if (gp > 0) lc.gap += gp;
     }
     if (kCrOn) {  // (round AC CREAK agent31) the phrase-end / post-pause voice quality
-      static const float onDecay = kCrOnMs > 0 ? std::exp(-1.0f / (kCrOnMs * 0.001f * fs_)) : 0.0f;
       endNow_ = endNow_ < endTarget_ ? std::min(endTarget_, endNow_ + endStep_) : endTarget_;
-      if (ag <= kAgBreathy) onNow_ *= onDecay;
+      if (ag <= kAgBreathy) onNow_ *= kCrOnDecay_;
       const float fx = female_ ? kCrFemX : 1.0f;
       endE_ = fx * (kCrEndPow == 1.0f ? endNow_ : std::pow(endNow_, kCrEndPow));
       onO_ = fx * onNow_;
@@ -13889,14 +13960,16 @@ float Synth::tick() {
     // before (round Z's whole-voice shelf cost words in the word test). 0: everywhere (as before).
     {
       static const float open = param("LARYNX_SRC_SHELF_OPEN", 0.5302244f), openF = param("LARYNX_SRC_SHELF_OPEN_F", -1.0f);
-      static const float openA = 1.0f - std::exp(-1.0f / (param("LARYNX_SRC_SHELF_OPEN_MS", 7.997938f) * 0.001f * fs_));
+      static const float openMs = param("LARYNX_SRC_SHELF_OPEN_MS", 7.997938f);
+      if (kShelfOpenA_ < 0) kShelfOpenA_ = 1.0f - std::exp(-1.0f / (openMs * 0.001f * fs_));
       const float o = female_ && openF >= 0 ? openF : open;
       if (o > 0) {
-        shelfOpen_ += openA * (smoothstep(0.5f * o, o, ac) - shelfOpen_);
+        shelfOpen_ += kShelfOpenA_ * (smoothstep(0.5f * o, o, ac) - shelfOpen_);
         lc.shelfScale = shelfOpen_;
         if (liqShelfTarget_ != 0.0f || liqShelfNow_ != 0.0f) {  // (LIQ agent31: LIQ_R_SHELF ...)
-          static const float liqA = 1.0f - std::exp(-1.0f / (param("LIQ_SHELF_MS", 14.984536f) * 0.001f * fs_));
-          liqShelfNow_ += liqA * (liqShelfTarget_ - liqShelfNow_);
+          static const float liqMs = param("LIQ_SHELF_MS", 14.984536f);
+          if (kLiqShelfA_ < 0) kLiqShelfA_ = 1.0f - std::exp(-1.0f / (liqMs * 0.001f * fs_));
+          liqShelfNow_ += kLiqShelfA_ * (liqShelfTarget_ - liqShelfNow_);
           if (std::fabs(liqShelfNow_) < 1e-4f && liqShelfTarget_ == 0.0f) liqShelfNow_ = 0.0f;
           lc.shelfScale = shelfOpen_ + liqShelfNow_;
         }
@@ -13909,10 +13982,11 @@ float Synth::tick() {
     {
       static const float hbC = param("LINE_HF_BW_CONS", 0.0f), hbCF = param("LINE_HF_BW_CONS_F", -1.0f);
       static const float hbO = param("LINE_HF_BW_OPEN", 0.5f);
-      static const float hbA = 1.0f - std::exp(-1.0f / (param("LINE_HF_BW_OPEN_MS", 8.0f) * 0.001f * fs_));
+      static const float hbMs = param("LINE_HF_BW_OPEN_MS", 8.0f);
+      if (kLineHfOpenA_ < 0) kLineHfOpenA_ = 1.0f - std::exp(-1.0f / (hbMs * 0.001f * fs_));
       const float c = female_ && hbCF >= 0 ? hbCF : hbC;
       if (c > 0 && tract_ == Tract::Line) {
-        hfOpen_ += hbA * (smoothstep(0.5f * hbO, hbO, ac) - hfOpen_);
+        hfOpen_ += kLineHfOpenA_ * (smoothstep(0.5f * hbO, hbO, ac) - hfOpen_);
         line_.setOralHfMix(c, hfOpen_);
       }
     }
@@ -13923,10 +13997,11 @@ float Synth::tick() {
     {
       static const float hpC = param("OUT_HP_HZ_CONS", 0.0f), lcC = param("OUT_LOWCUT_HZ_CONS", 0.0f);
       static const float hpO = param("OUT_HP_OPEN", 1.5f);
-      static const float hpA = 1.0f - std::exp(-1.0f / (param("OUT_HP_OPEN_MS", 8.0f) * 0.001f * fs_));
+      static const float hpMs = param("OUT_HP_OPEN_MS", 8.0f);
+      if (kOutHpOpenA_ < 0) kOutHpOpenA_ = 1.0f - std::exp(-1.0f / (hpMs * 0.001f * fs_));
       static const float hpV = param("OUT_HP_HZ", 64.370413f);
       if (!female_ && (hpC > 0 || lcC > 0)) {
-        hpOpen_ += hpA * (smoothstep(0.5f * hpO, hpO, ac) - hpOpen_);
+        hpOpen_ += kOutHpOpenA_ * (smoothstep(0.5f * hpO, hpO, ac) - hpOpen_);
         if ((++hpTick_ & 15) == 0) {
           if (hpC > 0) outHp_.highPass1(hpC + (hpV - hpC) * hpOpen_, fs_);
           if (lcC > 0) lowCut_.highPass(lcC + (kLowCutHz - lcC) * hpOpen_, fs_);
@@ -13999,11 +14074,11 @@ float Synth::tick() {
   {
     // Turbulence saturates: a soft ceiling on the noise strength keeps a
     // fricative after a pressure build-up (k -> ð) from bursting out.
-    const float g = nNow_.gain * fricAmp;
-    nLevel_ += (g - nLevel_) * kNoiseLevelFollow_;
+    const float ng = nNow_.gain * fricAmp;
+    nLevel_ += (ng - nLevel_) * kNoiseLevelFollow_;
     nPeak_ = std::max(nLevel_, nPeak_ * kNoisePeakDecay_);
     if (noiseFilter) {
-      const float v = nf_.process(n) * nNow_.post * g / std::sqrt(1.0f + (g / kNoiseCeiling) * (g / kNoiseCeiling));
+      const float v = nf_.process(n) * nNow_.post * ng / std::sqrt(1.0f + (ng / kNoiseCeiling) * (ng / kNoiseCeiling));
       cTract += v * std::sqrt(nNow_.tract) * nNow_.tractGain;
       cPar += v * std::sqrt(1.0f - nNow_.tract);
     }
@@ -14282,6 +14357,42 @@ void solvePenta(std::vector<double>& d, std::vector<double>& e, std::vector<doub
   }
 }
 
+void solveHepta(std::vector<double>& d, std::vector<double>& e, std::vector<double>& f, std::vector<double>& g, std::vector<double>& b) {
+  const int n = static_cast<int>(d.size());
+  // Factor symmetric 7-band SPD matrix M = L D L^T with bands l1 (i,i-1), l2 (i,i-2), l3 (i,i-3).
+  std::vector<double> l1(n, 0), l2(n, 0), l3(n, 0);
+  for (int i = 0; i < n; ++i) {
+    if (i >= 3) l3[i] = g[i - 3] / d[i - 3];
+    if (i >= 2) {
+      double v = f[i - 2];
+      if (i >= 3) v -= l3[i] * d[i - 3] * l1[i - 2];
+      l2[i] = v / d[i - 2];
+    }
+    if (i >= 1) {
+      double v = e[i - 1];
+      if (i >= 2) v -= l2[i] * d[i - 2] * l1[i - 1];
+      if (i >= 3) v -= l3[i] * d[i - 3] * l2[i - 1];
+      l1[i] = v / d[i - 1];
+    }
+    double dd = d[i];
+    if (i >= 1) dd -= l1[i] * l1[i] * d[i - 1];
+    if (i >= 2) dd -= l2[i] * l2[i] * d[i - 2];
+    if (i >= 3) dd -= l3[i] * l3[i] * d[i - 3];
+    d[i] = std::max(dd, 1e-12);
+  }
+  for (int i = 0; i < n; ++i) {
+    if (i >= 1) b[i] -= l1[i] * b[i - 1];
+    if (i >= 2) b[i] -= l2[i] * b[i - 2];
+    if (i >= 3) b[i] -= l3[i] * b[i - 3];
+  }
+  for (int i = 0; i < n; ++i) b[i] /= d[i];
+  for (int i = n - 1; i >= 0; --i) {
+    if (i + 1 < n) b[i] -= l1[i + 1] * b[i + 1];
+    if (i + 2 < n) b[i] -= l2[i + 2] * b[i + 2];
+    if (i + 3 < n) b[i] -= l3[i + 3] * b[i + 3];
+  }
+}
+
 }  // namespace
 
 bool Synth::planAt(double t, float out[4]) const {
@@ -14462,7 +14573,6 @@ void Synth::planSentence() {
     // Demand coverage and the relaxation line between demands.
     std::vector<char> covered(n, 0);
     std::vector<double> r(spline);
-    std::vector<int> lastDemandEnd(n, -1);
     for (const Demand& d : demands) {
       if (d.ch != c) continue;
       for (int i = d.i0; i <= d.i1; ++i) covered[i] = 1;
@@ -14749,7 +14859,7 @@ void Synth::planShapes(double tEnd) {
   const double hop = kShapeHopMs * 0.001 * fs_;
   const size_t first = shapePlan_.size() / kShapeCh;
   const double gridStart = static_cast<double>(first) * hop;
-  const int n = static_cast<int>((tEnd - gridStart) / hop) + 1;
+  const int n = static_cast<int>(std::floor((tEnd - gridStart) / hop)) + 1;
   if (n < 1 || n > 200000) return;
   // The last two planned frames are held: the new phrase continues the old
   // one's path and speed.
@@ -14831,28 +14941,16 @@ void Synth::planShapes(double tEnd) {
         f[i - 1] += acc;
       }
       if (kTJerk > 0) {
-        // the third difference (x[i+2] - 3x[i+1] + 3x[i] - x[i-1]) squared: a 7-band system, solved by
-        // Gauss-Seidel sweeps around the pentadiagonal solution (the band beyond it as a correction).
-        std::vector<double> d0 = d, e0 = e, f0 = f, b0 = b;
-        solvePenta(d, e, f, b);
-        std::vector<double> y = b;
+        // The third difference (x[i+3] - 3x[i+2] + 3x[i+1] - x[i]) squared: exact symmetric 7-band LDL^T solve.
+        std::vector<double> g(N, 0.0);
         const double J = kTJerk;
-        const double cf[4] = {-1, 3, -3, 1};
-        for (int it = 0; it < 30; ++it) {
-          std::vector<double> rhs = b0;
-          // add the jerk term's gradient at y: J * D3^T D3 y, moved to the right side as -J D3^T D3 y + (diag part kept)
-          std::vector<double> r(N, 0.0);
-          for (int i = 0; i + 3 < N; ++i) {
-            const double v = cf[0] * y[i] + cf[1] * y[i + 1] + cf[2] * y[i + 2] + cf[3] * y[i + 3];
-            for (int k = 0; k < 4; ++k) r[i + k] += J * cf[k] * v;
-          }
-          for (int i = 0; i < N; ++i) rhs[i] -= r[i];
-          // Solve (A) z = rhs - J D3'D3 y + ... : a damped fixed point y <- y + 0.5 (A^-1 (b0 - J D3'D3 y) - y)
-          std::vector<double> dd = d0, ee = e0, ff = f0;
-          solvePenta(dd, ee, ff, rhs);
-          for (int i = 0; i < N; ++i) y[i] += 0.5 * (rhs[i] - y[i]);
+        for (int i = 0; i + 3 < N; ++i) {
+          d[i] += J; d[i + 1] += 9 * J; d[i + 2] += 9 * J; d[i + 3] += J;
+          e[i] -= 3 * J; e[i + 1] -= 9 * J; e[i + 2] -= 3 * J;
+          f[i] += 3 * J; f[i + 1] += 3 * J;
+          g[i] -= J;
         }
-        b = y;
+        solveHepta(d, e, f, g, b);
       } else {
         solvePenta(d, e, f, b);
       }

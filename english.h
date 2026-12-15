@@ -55,7 +55,7 @@ class EnglishReader {
   void endWord();
   void closeQuote();
   void addWord(const std::string& word);
-  bool expandAbbreviation(bool bare);
+  bool expandAbbreviation(bool bare, bool singleLetter, const std::string& rawWord, size_t beforePhrase);
   int phraseSyllables() const;
   bool symmetricAt(size_t j) const;  // parallel halves split at word j
   float phraseHash() const;  // after a '.': true if it was not a sentence end
@@ -86,7 +86,7 @@ class EnglishReader {
   void pushRead(std::string_view text);  // the reader proper, after the line-end decision
   std::string wrapHeld_;     // from an undecided line end on
   int wrapLineChars_ = 0;    // characters of the current input line so far
-  char wrapLast_ = 0, wrapPrev_ = 0;  // the line's last two non-blank bytes
+  unsigned char wrapTail_[4] = {};  // the line's last four non-blank bytes
   int newlines_ = 0;  // consecutive line ends (2: paragraph)
   float rate_ = 1.0f;  // speaking rate (setRate)
   bool sentenceEnd_ = false;  // the phrase being said ends a sentence

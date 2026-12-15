@@ -122,7 +122,7 @@ struct Keyframe {
 // Articulatory event: starts movements of the airway openings at time t,
 // and/or changes the constriction noise.
 struct Event {
-  double t;  // time in samples
+  double t = 0;  // time in samples
   float planAir = 0;  // air this sound was planned to use (cm^3), for the drain scale
   // Area targets (cm^2), each with its movement time (ms). < 0: no change.
   float ac = -1, ag = -1, an = -1;
@@ -259,7 +259,7 @@ class Synth {
   // -0.1 a little past him); what is one or the other (the pulse, the per-voice knobs and filters) from the
   // nearer. 0 and 1 are the presets themselves.
   void setVoiceBlend(float woman);
-  void setBaseF0(float f0) { baseF0_ = f0; }
+  void setBaseF0(float f0) { baseF0_ = voice_.f0 = f0; if (larynx_) larynx_->setBaseF0(f0); }
   // (pajupilli, singing: CHANGES.md 2026-11-25) The folds' pitch controller for this voice: the share of the pitch
   // error corrected per cycle, and the flow fluctuation (cm^3/s) from which it learns. A singer holds the pitch
   // asked; a speaker's loose control (PITCH_CONTROL 0.30, kPitchLearnVib 98) does not engage at sung pitches, where
@@ -393,7 +393,16 @@ class Synth {
     // opened this much more, cm^2 (shut as before where the mouth closes for a consonant); grit: alternate cycles strong
     // and weak this much more (setDiplo's, at that moment): the false folds' growl at half the pitch, on one vowel.
     float ring = 0; float nasal = 0; float grit = 0; };
-  void setExpression(std::vector<Expr> e) { expr_ = std::move(e); exprI_ = 0; }
+  void setExpression(std::vector<Expr> e) {
+    expr_ = std::move(e);
+    exprI_ = 0;
+    exprPhase_ = 0;
+    exprShield_ = -1;
+    exprPrior_ = exprThin_ = exprSqueeze_ = exprTilt_ = 0;
+    exprOpen_ = exprNeutral_ = exprFront_ = exprTall_ = exprCover_ = exprFry_ = 0;
+    exprRing_ = exprNasal_ = exprGrit_ = 0;
+    exprAdduct_ = 1;
+  }
   // Reference prosody: a reference reading's profile guides rhythm, pitch and level (prosody.h); nullptr: puhuja's own.
   void setProsodyGuide(ProsodyGuide* g) { prosodyGuide_ = g; }
   // Reference prosody: the reference's gap after the given input word (1-based as setWord; 0: before the first word), ms; < 0: none.
@@ -994,12 +1003,27 @@ class Synth {
   // up from the formant path (the blend of shapes is not the shape of the
   // blend: an aʊ offglide came out as an ɪ, 2026-11-02).
   struct LineKey { double t; TractShape s; };
-  Event pendingRelax_;  // a pause's mouth opening, after the breath has stopped
+  Event pendingRelax_{0};  // a pause's mouth opening, after the breath has stopped
   bool hasPendingRelax_ = false;
   double relaxAt_ = -1;  // when the current pause's mouth relaxes (samples; -1: none due)
   double pauseEventT_ = -1;  // the current pause's first event (samples)
-  Event pendingKick_;  // the glottis closing back after a voiced stop's release kick
+  Event pendingKick_{0};  // the glottis closing back after a voiced stop's release kick
   bool hasPendingKick_ = false;
+  // Per-instance fs_-dependent filter coefficients (computed from fs_ in Synth::Synth / lazily on first use).
+  float kLineTrillK_ = 0;
+  float kLineXShutK_ = 0;
+  float kLineXArticK_ = 0;
+  float kLineRaiseK1_ = 0;
+  float kCrOnDecay_ = 0;
+  float kLineHwK_ = -1;
+  float kLineFricGlideK_ = -1;
+  float kProsodyF0A_ = -1;
+  double kProsodyHoldS_ = -1;
+  float kProsodyLevelA_ = -1;
+  float kShelfOpenA_ = -1;
+  float kLiqShelfA_ = -1;
+  float kLineHfOpenA_ = -1;
+  float kOutHpOpenA_ = -1;
   std::deque<LineKey> lineKeys_;
   TractShape lastKeyShape_;  // the last shape pushed (a pause holds it until the voice stops)
   bool haveLastKeyShape_ = false;

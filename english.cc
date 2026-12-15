@@ -361,6 +361,7 @@ const char* const kTens[] = {"",      "",      "twenty",  "thirty", "forty",
                              "fifty", "sixty", "seventy", "eighty", "ninety"};
 
 void spellBelow1000(unsigned n, std::vector<std::string>& out) {
+  n %= 1000;
   if (n >= 100) {
     out.push_back(kOnes[n / 100]);
     out.push_back("hundred");
@@ -1555,7 +1556,6 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
               red *= (fem && kFwF >= 0 ? kFwF : kFw) * (vowel ? fv : fc);
             }
           }
-          if (synth_.female() && kDFem != 1.0f && m > 0) m = std::pow(m, kDFem);
           // (RHYTHM2 agent34, lab knobs; < 0: DUR_CS_M) the male's share per class: DUR_CS_M_V1 / V0 (stressed /
           // unstressed vowels), NAS, VLSTOP, VDSTOP, VLFRIC, VDFRIC, H, LIQ, GLIDE (slot 0: no token is left classless).
           static const float kDMcls[11] = {
@@ -1598,7 +1598,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
             if (vd && kDMPv >= 0) kDMaleC = kDMPv;
             if (vd && kDFPv >= 0) kDFemC = kDFPv;
           }
-          if (synth_.female() && kDFemC != kDFem && m > 0) m = std::pow(m, kDFemC / kDFem);  // (kDFem applied above)
+          if (synth_.female() && kDFemC != 1.0f && m > 0) m = std::pow(m, kDFemC);
           if (!synth_.female() && kDMaleC != 1.0f && m > 0) m = std::pow(m, kDMaleC);
           // (RHYTHM2 agent34, lab knobs; 0: off) a shortened vowel stays at least DUR_CS_VMIN_M (male) / DUR_CS_VMIN_F
           // (female) ms (or its own length, if shorter).
@@ -1878,7 +1878,9 @@ void EnglishReader::addNumber(const std::string& digits) {
   pointDigits_ = false;
   if (centsNext_) {  // $3.50: the cents ("fifty cents", "five cents")
     centsNext_ = false;
-    const unsigned n = std::stoul(digits);
+    ordinalNext_ = false;
+    pluralNext_ = false;
+    const unsigned n = std::stoul(digits.substr(0, 2));
     spellBelow1000(n, words);
     for (const auto& w : words) addWord(w);
     if (centsPence_) addWord(n == 1 ? "penny" : "pence");
@@ -1897,6 +1899,8 @@ void EnglishReader::addNumber(const std::string& digits) {
       fractionPlural_ = many;
     } else {
       addWord(w);
+      ordinalNext_ = false;
+      pluralNext_ = false;
       return;
     }
   }
@@ -2047,21 +2051,27 @@ bool loadEnglishDictionary(const std::string& path, std::string* error) {
   }
   char line[1024];
   int n = 0;
+  std::string s;
   while (fgets(line, sizeof line, f)) {
+    s.append(line);
+    if (!s.empty() && s.back() != '\n' && !feof(f)) continue;
     ++n;
-    std::string s(line);
-    if (const size_t hash = s.find('#'); hash != std::string::npos) s.resize(hash);
-    while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ' || s.back() == '\t')) s.pop_back();
-    if (s.empty()) continue;
-    const size_t tab = s.find('\t');
+    std::string cur = std::move(s);
+    s.clear();
+    if (const size_t hash = cur.find('#'); hash != std::string::npos) cur.resize(hash);
+    while (!cur.empty() && (cur.back() == '\n' || cur.back() == '\r' || cur.back() == ' ' || cur.back() == '\t')) cur.pop_back();
+    if (cur.empty()) continue;
+    const size_t tab = cur.find('\t');
     if (tab == std::string::npos) {
       if (error) *error = path + ":" + std::to_string(n) + ": expected word<TAB>[[ARPAbet]] or word<TAB>respelling";
       fclose(f);
       return false;
     }
-    const std::string word = lower(s.substr(0, tab));
-    std::string value = s.substr(tab + 1);
-    value.erase(0, value.find_first_not_of(" \t"));
+    const std::string word = lower(cur.substr(0, tab));
+    std::string value = cur.substr(tab + 1);
+    const size_t v0 = value.find_first_not_of(" \t");
+    if (v0 == std::string::npos) value.clear();
+    else value.erase(0, v0);
     UserEntry e;
     if (value.size() > 4 && value.compare(0, 2, "[[") == 0 && value.compare(value.size() - 2, 2, "]]") == 0)
       e.tokens = inlineTokens(std::string_view(value).substr(2, value.size() - 4));
@@ -2727,8 +2737,9 @@ void EnglishReader::sayPhrase(char end) {
       // "people", "trouble"): a syllabic l (l̩), no schwa (with it "little"
       // was "lit-tuhl", a schwa and an l of 90 ms each).
       static const uint8_t kL = tokenOf("L");
-      if (n >= 4 && t[n - 1] == kL && t[n - 2] == kAH0 && !isVowelToken(t[n - 3]) && t[n - 3] != kL &&
-          baseName(t[n - 3]) != "R" && baseName(t[n - 3]) != "N" && baseName(t[n - 3]) != "M" && baseName(t[n - 3]) != "NG") {
+      const size_t n2 = t.size();
+      if (n2 >= 4 && t[n2 - 1] == kL && t[n2 - 2] == kAH0 && !isVowelToken(t[n2 - 3]) && t[n2 - 3] != kL &&
+          baseName(t[n2 - 3]) != "R" && baseName(t[n2 - 3]) != "N" && baseName(t[n2 - 3]) != "M" && baseName(t[n2 - 3]) != "NG") {
         t.erase(t.end() - 2);
         word.syllabicL = true;
       }
@@ -4175,7 +4186,7 @@ const char* const kUnits[][3] = {
     {"kwh", "kilowatt hour", "kilowatt hours"}};
 
 void EnglishReader::endWord() {
-  if (!word_.empty()) ++sourceWord_;
+  if (!word_.empty() || (!digits_.empty() && !pointDigits_ && !centsNext_ && !fractionNext_)) ++sourceWord_;
   capsWord_ = !word_.empty() && wordCaps_ == static_cast<int>(word_.size());
   wordCaps_ = 0;
   if (!word_.empty()) {
@@ -4202,6 +4213,7 @@ void EnglishReader::endWord() {
       addWord(word_);
     }
     numberJustSaid_ = false;
+    dollarNext_ = 0;
   }
   capsWord_ = false;
   if (!digits_.empty()) addNumber(digits_);
@@ -4235,12 +4247,11 @@ const Abbreviation kAbbreviations[] = {
     {"gov", "governor"}, {"sen", "senator"}, {"rep", "representative"}, {"mt", "mount"},
     {"etc", "et cetera", true}, {"approx", "approximately", true}, {"dept", "department", true}};
 
-bool EnglishReader::expandAbbreviation(bool bare) {
-  Word& last = phrase_.back();
-  if (last.text.size() == 1) return true;  // an initial: keep reading
+bool EnglishReader::expandAbbreviation(bool bare, bool singleLetter, const std::string& rawWord, size_t beforePhrase) {
+  if (singleLetter && phrase_.back().text.size() == 1) return true;  // an initial: keep reading
   for (const Abbreviation& a : kAbbreviations) {
-    if (last.text != a.abbr || (bare && !a.bare)) continue;
-    phrase_.pop_back();
+    if (rawWord != a.abbr || (bare && !a.bare)) continue;
+    phrase_.resize(beforePhrase);
     std::string full = a.full;
     size_t p = 0;
     while (p < full.size()) {
@@ -4257,10 +4268,11 @@ bool EnglishReader::expandAbbreviation(bool bare) {
 // Latin-1 letters (second byte of the UTF-8 pair C3 xx, both cases) folded
 // to ASCII, so that "Schöneberg" or "café" stay one word.
 const char* foldLatin1(unsigned char b) {
-  static const char* const kFold[64] = {
+  static const char* const kFold[32] = {
       "a", "a", "a", "a", "a", "a", "ae", "c", "e", "e", "e", "e", "i", "i", "i", "i",
       "d", "n", "o", "o", "o", "o", "o", "", "o", "u", "u", "u", "u", "y", "th", "ss"};
   if (b < 0x80 || b > 0xbf) return "";
+  if (b == 0xbf) return "y";  // ÿ (U+00FF; 0x9F is ß "ss")
   return kFold[(b - 0x80) & 0x1f];
 }
 
@@ -4314,24 +4326,30 @@ void EnglishReader::push(std::string_view input) {
       out += c;
       if (c == '\r') continue;
       if ((static_cast<unsigned char>(c) & 0xc0) != 0x80) ++wrapLineChars_;
-      if (c != ' ' && c != '\t') wrapPrev_ = wrapLast_, wrapLast_ = c;
+      if (c != ' ' && c != '\t') {
+        wrapTail_[0] = wrapTail_[1];
+        wrapTail_[1] = wrapTail_[2];
+        wrapTail_[2] = wrapTail_[3];
+        wrapTail_[3] = static_cast<unsigned char>(c);
+      }
       continue;
     }
     size_t j = i + 1;
     while (j < b.size() && (b[j] == ' ' || b[j] == '\t' || b[j] == '\r')) ++j;
     if (j == b.size()) break;  // the next line has not come yet
     const unsigned char next = static_cast<unsigned char>(b[j]);
-    // ” is E2 80 9D: its last byte follows the mark
-    const bool closer = wrapLast_ == '"' || wrapLast_ == '\'' || wrapLast_ == ')' || wrapLast_ == ']' ||
-                        static_cast<unsigned char>(wrapLast_) == 0x9d;
-    const char mark = closer ? wrapPrev_ : wrapLast_;
+    // ” is E2 80 9D (’ is E2 80 99): check the byte before the 3-byte closer.
+    const bool curlyCloser = wrapTail_[1] == 0xe2 && wrapTail_[2] == 0x80 &&
+                             (wrapTail_[3] == 0x9d || wrapTail_[3] == 0x99);
+    const bool asciiCloser = wrapTail_[3] == '"' || wrapTail_[3] == '\'' || wrapTail_[3] == ')' || wrapTail_[3] == ']';
+    const unsigned char mark = curlyCloser ? wrapTail_[0] : asciiCloser ? wrapTail_[2] : wrapTail_[3];
     const bool closed = mark == '.' || mark == '!' || mark == '?' || mark == ':' || mark == ';';
     const bool item = next == '-' || next == '*' || isdigit(next) || next == 0xe2;  // • is E2 80 A2
     const bool wrap = !closed && next != '\n' && !item &&
                       ((next >= 'a' && next <= 'z' && wrapLineChars_ >= kUnwrapMin) || wrapLineChars_ >= kUnwrapLong);
     out += wrap ? ' ' : '\n';
     wrapLineChars_ = 0;
-    wrapLast_ = wrapPrev_ = 0;
+    wrapTail_[0] = wrapTail_[1] = wrapTail_[2] = wrapTail_[3] = 0;
   }
   wrapHeld_.erase(0, i);
   if (!out.empty()) pushRead(out);
@@ -4410,6 +4428,8 @@ void EnglishReader::pushRead(std::string_view input) {
         endWord();
         ++sourceWord_;
         addWord("[[" + std::string(text.substr(i + 2, close - i - 2)) + "]]");
+        newlines_ = 0;
+        sentenceEnded_ = false;
         i = close + 1;
         continue;
       }
@@ -4418,6 +4438,8 @@ void EnglishReader::pushRead(std::string_view input) {
     if (c == 0xc2 && i + 1 < text.size() && static_cast<unsigned char>(text[i + 1]) == 0xa3) {
       endWord();
       dollarNext_ = 2;
+      newlines_ = 0;
+      sentenceEnded_ = false;
       ++i;
       continue;
     }
@@ -4425,6 +4447,8 @@ void EnglishReader::pushRead(std::string_view input) {
         static_cast<unsigned char>(text[i + 2]) == 0xac) {
       endWord();
       dollarNext_ = 3;
+      newlines_ = 0;
+      sentenceEnded_ = false;
       i += 2;
       continue;
     }
@@ -4433,6 +4457,8 @@ void EnglishReader::pushRead(std::string_view input) {
       endWord();
       numberJustSaid_ = false;
       addWord(one ? "degree" : "degrees");
+      newlines_ = 0;
+      sentenceEnded_ = false;
       ++i;
       const char s = i + 1 < text.size() ? static_cast<char>(text[i + 1] | 0x20) : 0;
       const bool alone = i + 2 >= text.size() || !isalpha(static_cast<unsigned char>(text[i + 2]));
@@ -4478,6 +4504,8 @@ void EnglishReader::pushRead(std::string_view input) {
       if (*f) {
         if (!digits_.empty()) endWord();
         word_ += f;
+        newlines_ = 0;
+        sentenceEnded_ = false;
         ++i;
         continue;
       }
@@ -4492,8 +4520,7 @@ void EnglishReader::pushRead(std::string_view input) {
         if (d == 0x9d) closeQuote();  // ” closes a quotation
         i += 2;
       }
-    }
-    if (c == '"') {  // straight quote: opening if it does not follow a word
+    } else if (c == '"') {  // straight quote: opening if it does not follow a word
       const bool opening = i == 0 || text[i - 1] == ' ' || text[i - 1] == '\n' || text[i - 1] == '(';
       if (!opening) closeQuote();  // a closing quote
       c = opening ? '"' : ' ';
@@ -4534,7 +4561,7 @@ void EnglishReader::pushRead(std::string_view input) {
       digits_ += static_cast<char>(c);
       continue;
     }
-    if (c == ',' && !digits_.empty() && i + 1 < text.size() && text[i + 1] >= '0' &&
+    if (c == ',' && !centsNext_ && !pointDigits_ && !digits_.empty() && i + 1 < text.size() && text[i + 1] >= '0' &&
         text[i + 1] <= '9')
       continue;  // 1,000
     // $3.50: "three dollars and fifty cents"
@@ -4568,13 +4595,19 @@ void EnglishReader::pushRead(std::string_view input) {
       continue;
     }
     const bool afterWord = !word_.empty();
+    const bool singleLetter = word_.size() == 1;
+    const size_t beforePhrase = phrase_.size();
+    const std::string rawWord = word_;
     endWord();
     if (c == '%') addWord("percent");
     if (c == '$') dollarNext_ = 1;
+    else if (c != ' ' && c != '\t' && c != '-') dollarNext_ = 0;
     // A full stop right after an abbreviation or a single letter ("Mr.",
     // "U.S.", "John F. Kennedy") does not end the sentence.
-    if (c == '.' && afterWord && !phrase_.empty() && expandAbbreviation(false)) continue;
-    if (c != '.' && afterWord && !phrase_.empty()) expandAbbreviation(true);
+    if (c == '.' && afterWord && phrase_.size() > beforePhrase &&
+        expandAbbreviation(false, singleLetter, rawWord, beforePhrase)) continue;
+    if (c != '.' && afterWord && phrase_.size() > beforePhrase)
+      expandAbbreviation(true, false, rawWord, beforePhrase);
     // Repeated punctuation ("?!", "...", ",,") is one break: after a break
     // with nothing said since, further marks are ignored.
     const bool words = !phrase_.empty();

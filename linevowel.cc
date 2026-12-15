@@ -43,19 +43,21 @@ void put16(FILE* f, uint16_t v) { fwrite(&v, 2, 1, f); }
 int main(int argc, char** argv) {
   if (argc < 4) { std::fprintf(stderr, "linevowel uniform|a|i|u|schwa seconds out.wav [f0] [ps]\n"); return 1; }
   const float seconds = std::atof(argv[2]);
+  if (!(seconds > 0)) { std::fprintf(stderr, "linevowel: seconds must be positive\n"); return 1; }
   const float f0 = argc > 4 ? std::atof(argv[4]) : 110.0f;
   const float ps = argc > 5 ? std::atof(argv[5]) : 7840.0f;
   TransmissionLine line;
   const int sections = std::getenv("LINE_SECTIONS") ? std::atoi(std::getenv("LINE_SECTIONS")) : 0;
   line.init(kLength, kFs, sections);
   const std::vector<float> a = areas(argv[1], line.sections(), line.dx());
-  line.setAreas(a);
+  line.setAreas(a, false);
   StringFolds folds;
   folds.reset();
   const float dt = 1.0f / (TransmissionLine::kSubsteps * kFs);
   // Tension: the string's natural f0 is STRING_F0 (118.5) at q = 1.
   const float q = f0 / 118.5f;
   const int total = static_cast<int>(seconds * kFs);
+  if (total <= 0) { std::fprintf(stderr, "linevowel: duration too short\n"); return 1; }
   std::vector<float> out(total);
   float p1 = 0, lp = 0;
   const float aa = 1.0f - std::exp(-2 * 3.14159f * 16000.0f * dt);  // a mild anti-alias before decimation
@@ -79,6 +81,7 @@ int main(int argc, char** argv) {
   float peak = 1e-9f;
   for (float v : out) peak = std::max(peak, std::fabs(v));
   FILE* f = std::fopen(argv[3], "wb");
+  if (!f) { std::perror(argv[3]); return 1; }
   const uint32_t bytes = total * 2;
   fwrite("RIFF", 1, 4, f); put32(f, 36 + bytes); fwrite("WAVEfmt ", 1, 8, f); put32(f, 16); put16(f, 1); put16(f, 1);
   put32(f, kFs); put32(f, kFs * 2); put16(f, 2); put16(f, 16); fwrite("data", 1, 4, f); put32(f, bytes);

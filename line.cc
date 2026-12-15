@@ -1,9 +1,11 @@
 #include "line.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #if defined(__SSE__)
 #include <xmmintrin.h>
 #endif
@@ -94,7 +96,7 @@ void TransmissionLine::init(float length, float fs, int sections) {
   // A fixed count (Jyrki: 64, four AVX-512 blocks) as long as it keeps the
   // Courant number under 0.98: at 48 kHz x 4 and 17.5 cm, 64 sections of
   // 2.7 mm give 0.67; the formants moved under 1 % against 86 sections.
-  if (sections > 0) n_ = std::min({sections, kMaxSections, static_cast<int>(length * 0.98f / (kC * dt_))});
+  if (sections > 0) n_ = std::max(2, std::min({sections, kMaxSections, static_cast<int>(length * 0.98f / (kC * dt_))}));
   dx_ = dxGeo_ = length / n_;
   dxLeft_ = 0;
   invDx_ = 1.0f / dx_;
@@ -130,6 +132,7 @@ void TransmissionLine::setLength(float length, bool glide) {
 
 void TransmissionLine::setAreas(const std::vector<float>& a, bool glide) {
   static_assert(kGlide == 16, "the glide step is the 16th root: four square roots");
+  if (a.empty()) return;
   for (int k = 0; k < n_; ++k) {
     aTarget_[k] = std::min(std::max(k < static_cast<int>(a.size()) ? a[k] : a.back(), kClosureMin), 1e3f);
     if (glide) {
@@ -505,6 +508,28 @@ void VocalTractLine::init(float fs, float nasalScale) {
   aaNoiseDef_ = aaNoise_;
   out_ = uNasal_ = an_ = 0;
   anT_ = -1, anStep_ = 0, subSinceShape_ = 0;
+  winMinOld_ = 1e30f; winSumOld_ = 0; winI_ = 0; winN_ = 0; winFilled_ = 0;
+  {
+    static const float kNoiseReMs = param("LINE_NOISE_RE_MS", 10.0f);
+    static const float kReEnvMs = param("LINE_NOISE_RE_ENV_MS", 3.998969f);
+    static const float kVReEnvMs = param("LINE_V_RE_ENV_MS", 4.0f);
+    static const float kSoft = param("LINE_NOISE_SOFT", 1.0f);
+    reK0_ = kNoiseReMs > 0 ? 1.0f - std::exp(-dt_ * 1000.0f / kNoiseReMs) : 0.0f;
+    const float envMs = kReEnvMs > 0 ? kReEnvMs : kVReEnvMs;
+    reEnvK_ = envMs > 0 ? 1.0f - std::exp(-dt_ * 1000.0f / envMs) : 0.0f;
+    if (kSoft > 0) {
+      static const float kSoftReMs = param("LINE_NOISE_SOFT_RE_MS", 2.0f), kSoftAttMs = param("LINE_NOISE_SOFT_ATT_MS", 1.0f),
+                         kSoftRelAttMs = param("LINE_NOISE_SOFT_REL_ATT_MS", 3.0f), kSoftDecMs = param("LINE_NOISE_SOFT_DEC_MS", 10.0f),
+                         kSoftTroughMs = param("LINE_NOISE_SOFT_TROUGH_MS", 8.0f), kSoftWinMs = param("LINE_NOISE_SOFT_WIN_MS", 0.0f);
+      softReK_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftReMs);
+      softAttK_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftAttMs);
+      softRelAttK_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftRelAttMs);
+      softDecK_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftDecMs);
+      softTroughUp_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftTroughMs);
+      winBlk_ = std::max(1, static_cast<int>(std::lround(0.001f / dt_)));
+      winNb_ = kSoftWinMs > 0 ? std::clamp(static_cast<int>(std::lround(kSoftWinMs)), 1, 31) : 1;
+    }
+  }
 }
 
 void VocalTractLine::setNoiseLp(float hz, bool asDefault) {
@@ -568,7 +593,8 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     float gNorm = 1.0f;  // LINE_HUMP_NORM: 1 / (the largest sampled cos)^k
     const float humpNorm = humpNorm_ >= 0 ? humpNorm_ : kHumpNorm;  // (setHumpNorm: a p's release into l ɹ, LINE_P_LIQ_NORM)
     if (humpNorm > 0) {
-      const float dmin = std::fabs((std::floor(xc / oral_.dx()) + 0.5f) * oral_.dx() - xc) / humpHw_;  // the nearest centre
+      float dmin = std::fabs((std::floor(xc / oral_.dx()) + 0.5f) * oral_.dx() - xc) / hwEff;  // the nearest centre
+      if (flatEff > 0) dmin = std::max(0.0f, dmin - flatEff) / (1.0f - flatEff);
       const float gmax = std::cos(0.5f * kPiL * std::min(dmin, 1.0f));
       if (gmax > 1e-3f) gNorm = std::pow(gmax, -humpNorm);
     }
@@ -607,8 +633,8 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     }
     // A soft closure: the hump's sections lose closureSoft_ times more.
     {
-      const int k0 = std::max(1, static_cast<int>((xc - humpHw_) / oral_.dx()));
-      const int k1 = std::min(oral_.sections(), static_cast<int>((xc + humpHw_) / oral_.dx()) + 1);
+      const int k0 = std::max(1, static_cast<int>((xc - hwEff) / oral_.dx()));
+      const int k1 = std::min(oral_.sections(), static_cast<int>((xc + hwEff) / oral_.dx()) + 1);
       oral_.setSectionLoss(k0, k1, depth > 0.5f ? closureSoft_ : 1.0f);
     }
     noiseK_ = std::min(oral_.sections() - 2, static_cast<int>((xc + kNoiseDx + hwEff) / oral_.dx()));  // (-1: at the last interface, the lip load took the drive: "votes" lost its s)
@@ -634,9 +660,9 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     velarInv2A2_ = 1.0f / (2.0f * an_ * an_);
   }
   subSinceShape_ = 0;
-  static int calls = 0;
+  static std::atomic<int> calls{0};
   static const bool kShapeTrace = std::getenv("PUHUJA_LINE_TRACE") != nullptr;  // (read once: this runs every 4th sample)
-  if (kShapeTrace && (calls++ % 50) == 0) {
+  if (kShapeTrace && (calls.fetch_add(1, std::memory_order_relaxed) % 50) == 0) {
     float mn = 1e9f; int at = 0;
     for (int k = 0; k < oral_.sections(); ++k) if (a[k] < mn) { mn = a[k]; at = k; }
     std::fprintf(stderr, "shape: x %.3f ac %.3f an %.3f  L %.1f  min area %.3f at %d\n", x, ac, an, shapeLength, mn, at);
@@ -830,8 +856,7 @@ float VocalTractLine::substep(float u0) {
     if (kNoiseReMs > 0) {
       // ... except while the constriction opens (a release: p t k bursts must start at once; LINE_NOISE_RE_REL 1,
       // 0: the lag everywhere, which cost ~100 words1000 at 10 ms)
-      static const float kReK0 = 1.0f - std::exp(-dt_ * 1000.0f / kNoiseReMs);
-      const float kReK = reKNow_ > 0 ? reKNow_ : kReK0;  // (GAP agent29: setReMs)
+      const float kReK = reKNow_ > 0 ? reKNow_ : reK0_;  // (GAP agent29: setReMs)
       static const bool kReRel = param("LINE_NOISE_RE_REL", 1.0f) > 0;
       const bool opening = kReRel && noiseKc_ == reK_ && a > reA_ * 1.0005f;
       // The lag on Re itself (LINE_NOISE_RE_ENV_MS 0) follows its running minimum: down at once, up over 10 ms, and
@@ -846,8 +871,7 @@ float VocalTractLine::substep(float u0) {
       // global one the female Kennedy passage gained a 17-19 dB click at a z, a t and an s)
       static const float kVReEnvMs = param("LINE_V_RE_ENV_MS", 4.0f);
       if (kReEnvMs > 0 || (fricReSmooth_ > 0 && kVReEnvMs > 0)) {
-        static const float kEnvK = 1.0f - std::exp(-dt_ * 1000.0f / (kReEnvMs > 0 ? kReEnvMs : kVReEnvMs));
-        reMean_ += (re - reMean_) * kEnvK;
+        reMean_ += (re - reMean_) * reEnvK_;
         reLp_ = opening || (reMean_ < reLp_ && !fricReBoth_) ? reMean_ : reLp_ + (reMean_ - reLp_) * kReK;
         if (reMean_ > 1.0f) re *= std::min(1.0f, reLp_ / reMean_);
         else re = reLp_;  // (no flow to speak of: as without the envelope)
@@ -875,39 +899,34 @@ float VocalTractLine::substep(float u0) {
     static const float kSoft = param("LINE_NOISE_SOFT", 1.0f);
     float softDrive = 0.0f;
     if (kSoft > 0) {
-      static const float kSoftReMs = param("LINE_NOISE_SOFT_RE_MS", 2.0f), kSoftAttMs = param("LINE_NOISE_SOFT_ATT_MS", 1.0f),
-                         kSoftRelAttMs = param("LINE_NOISE_SOFT_REL_ATT_MS", 3.0f), kSoftDecMs = param("LINE_NOISE_SOFT_DEC_MS", 10.0f),
-                         kSoftMod = param("LINE_NOISE_SOFT_MOD", 0.5f);
-      static const float kRe = 1.0f - std::exp(-dt_ * 1000.0f / kSoftReMs), kAtt = 1.0f - std::exp(-dt_ * 1000.0f / kSoftAttMs),
-                         kRelAtt = 1.0f - std::exp(-dt_ * 1000.0f / kSoftRelAttMs), kDec = 1.0f - std::exp(-dt_ * 1000.0f / kSoftDecMs);
-      softRe_[0] += kRe * (reRaw - softRe_[0]);
-      softRe_[1] += kRe * (softRe_[0] - softRe_[1]);
+      static const float kSoftMod = param("LINE_NOISE_SOFT_MOD", 0.5f);
+      softRe_[0] += softReK_ * (reRaw - softRe_[0]);
+      softRe_[1] += softReK_ * (softRe_[0] - softRe_[1]);
       // LINE_NOISE_SOFT_TROUGH (0..1): the share of the law's Re taken from the pulses' troughs (a running minimum: down at
       // once, up over 15 ms) rather than their mean. A voiceless jet is steady (trough = mean, nothing changes); in a
       // voiced fricative only the steady part of the jet keeps the turbulence up: on the mean alone the ð of "which this"
       // hissed as loud as the ʧ before it.
       static const float kSoftTrough = param("LINE_NOISE_SOFT_TROUGH", 0.7f);
-      static const float kTroughUp = 1.0f - std::exp(-dt_ * 1000.0f / param("LINE_NOISE_SOFT_TROUGH_MS", 8.0f));
-      softMin_ = reRaw < softMin_ ? reRaw : softMin_ + kTroughUp * (reRaw - softMin_);
+      softMin_ = reRaw < softMin_ ? reRaw : softMin_ + softTroughUp_ * (reRaw - softMin_);
       float reEff = softRe_[1] + kSoftTrough * (std::min(softMin_, softRe_[1]) - softRe_[1]);
       // LINE_NOISE_SOFT_WIN_MS (> 0): the mean and the trough over a true window of this length (1 ms blocks) instead of
       // the poles: a steady jet counts in full once it has lasted the window, where the poles took 30-40 ms and left a
       // silent gap between a vowel and its sh (in the reference readings the hiss is at its level while the voice still fades).
       static const float kSoftWinMs = param("LINE_NOISE_SOFT_WIN_MS", 0.0f);
       if (kSoftWinMs > 0) {
-        static const int kBlk = std::max(1, (int)std::lround(0.001f / dt_)), kNb = std::clamp((int)std::lround(kSoftWinMs), 1, 31);
         if (winN_ == 0) { winMin_[winI_] = reRaw; winSum_[winI_] = 0; }
         winMin_[winI_] = std::min(winMin_[winI_], reRaw); winSum_[winI_] += reRaw;
-        float mn = winMin_[winI_], sum = winSum_[winI_];
-        if (++winN_ >= kBlk) {
+        ++winN_;
+        const float mn = std::min(winMin_[winI_], winMinOld_);
+        const float mean = (winSum_[winI_] + winSumOld_) / static_cast<float>(winFilled_ * winBlk_ + winN_);
+        reEff = mean + kSoftTrough * (std::min(mn, mean) - mean);
+        if (winN_ >= winBlk_) {
           winN_ = 0; winI_ = (winI_ + 1) & 31;
+          winFilled_ = std::min(winFilled_ + 1, winNb_ - 1);
           float m2 = 1e30f, s2 = 0;
-          for (int i = 1; i < kNb; ++i) { m2 = std::min(m2, winMin_[(winI_ - i) & 31]); s2 += winSum_[(winI_ - i) & 31]; }
+          for (int i = 1; i <= winFilled_; ++i) { m2 = std::min(m2, winMin_[(winI_ - i) & 31]); s2 += winSum_[(winI_ - i) & 31]; }
           winMinOld_ = m2; winSumOld_ = s2;
         }
-        mn = std::min(mn, winMinOld_); 
-        const float mean = (sum + winSumOld_) / (float)((kNb - 1) * kBlk + std::max(winN_, 1));
-        reEff = mean + kSoftTrough * (std::min(mn, mean) - mean);
       }
       const bool opens = noiseKc_ == softK_ && a > softA_ * 1.0005f;
       softA_ = a; softK_ = noiseKc_;
@@ -923,7 +942,7 @@ float VocalTractLine::substep(float u0) {
       static const float kSoftKnee = param("LINE_NOISE_SOFT_KNEE", 2.0f);
       float target = kSoftGain * slit * fricGain_ * areaGain_ * r2 * r2 / (1.0f + r2);
       if (kSoftKnee != 1.0f) { const float q = std::pow(r2, kSoftKnee); target = kSoftGain * slit * fricGain_ * areaGain_ * r2 * q / (1.0f + q); }
-      const float k = target > softEnv_[1] ? (opens ? kRelAtt : kAtt) : kDec;
+      const float k = target > softEnv_[1] ? (opens ? softRelAttK_ : softAttK_) : softDecK_;
       softEnv_[0] += k * (target - softEnv_[0]);
       softEnv_[1] += k * (softEnv_[0] - softEnv_[1]);
       float mod = 1.0f;
@@ -987,15 +1006,20 @@ float VocalTractLine::substep(float u0) {
       }
     }
     static FILE* ntrace = std::getenv("PUHUJA_NOISE_TRACE") ? std::fopen(std::getenv("PUHUJA_NOISE_TRACE"), "w") : nullptr;
-    static long ncount = 0;
-    if (ntrace && (ncount++ % 192) == 0) {
-      std::fprintf(ntrace, "%ld\t%d\t%d\t%.4f\t%.4f\t%.1f\t%.0f\t%.3f\t%.1f", ncount / 192, noiseKc_, noiseK_, a, oral_.areaAt(noiseK_), u, re,
-                   re > kReynoldsCrit ? (re * re - reC2) / reC2 : 0.0f, oral_.areaAt(oral_.sections() - 1));
-      for (int k = oral_.sections() - 12; k < oral_.sections(); ++k) std::fprintf(ntrace, "\t%.3f", oral_.areaAt(k));
-      const float fcF = stAlphaF_ > 0 && stAlphaF_ < 1 ? -std::log(1.0f - stAlphaF_) / (2.0f * kPiL * dt_) : 0.0f;
-      const float fcG = stAlphaG_ > 0 && stAlphaG_ < 1 ? -std::log(1.0f - stAlphaG_) / (2.0f * kPiL * dt_) : 0.0f;
-      std::fprintf(ntrace, "\t%.1f\t%.1f\t%.1f\t%.1f\t%.3f\t%.2f\t%.2f\t%.0f\t%.0f\t%.4f\t%.1f\n", oral_.lipFlow(), lungPressure_, expandFlow_,
-                   oral_.pressureAt(std::max(velumK_ - 4, 1)), slit, fricGain_, aspGain_, fcF, fcG, glotArea_, u0);
+    static std::atomic<long> ncount{0};
+    if (ntrace) {
+      const long idx = ncount.fetch_add(1, std::memory_order_relaxed);
+      if ((idx % 192) == 0) {
+        static std::mutex ntraceMu;
+        std::lock_guard<std::mutex> lock(ntraceMu);
+        std::fprintf(ntrace, "%ld\t%d\t%d\t%.4f\t%.4f\t%.1f\t%.0f\t%.3f\t%.1f", (idx + 1) / 192, noiseKc_, noiseK_, a, oral_.areaAt(noiseK_), u, re,
+                     re > kReynoldsCrit ? (re * re - reC2) / reC2 : 0.0f, oral_.areaAt(oral_.sections() - 1));
+        for (int k = oral_.sections() - 12; k < oral_.sections(); ++k) std::fprintf(ntrace, "\t%.3f", oral_.areaAt(k));
+        const float fcF = stAlphaF_ > 0 && stAlphaF_ < 1 ? -std::log(1.0f - stAlphaF_) / (2.0f * kPiL * dt_) : 0.0f;
+        const float fcG = stAlphaG_ > 0 && stAlphaG_ < 1 ? -std::log(1.0f - stAlphaG_) / (2.0f * kPiL * dt_) : 0.0f;
+        std::fprintf(ntrace, "\t%.1f\t%.1f\t%.1f\t%.1f\t%.3f\t%.2f\t%.2f\t%.0f\t%.0f\t%.4f\t%.1f\n", oral_.lipFlow(), lungPressure_, expandFlow_,
+                     oral_.pressureAt(std::max(velumK_ - 4, 1)), slit, fricGain_, aspGain_, fcF, fcG, glotArea_, u0);
+      }
     }
   }
   oral_.traceExtra_ = nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow();  // the nostril flow, for the trace

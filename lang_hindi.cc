@@ -290,14 +290,14 @@ std::vector<Tok> readWord(std::string_view word) {
     x = readDeva(letters);
     int vowels = 0;
     for (const Tok& y : x) vowels += y.vowel;
-    // (the last inherent a after a consonant, when the word has another vowel)
-    if (vowels >= 2 && !x.empty() && x.back().vowel && x.back().inherent && x.size() >= 2 && !x[x.size() - 2].vowel) {
+    // (the last inherent a after a consonant, when the word has another vowel; keep if nasalized)
+    if (vowels >= 2 && !x.empty() && x.back().vowel && x.back().inherent && !x.back().nasal && x.size() >= 2 && !x[x.size() - 2].vowel) {
       x.pop_back();
       --vowels;
     }
-    // (V C ə C V: the ə not said)
+    // (V C ə C V: the ə not said; keep if nasalized)
     for (size_t q = x.size(); q-- > 2 && vowels >= 3;) {
-      if (!(x[q].vowel && x[q].inherent)) continue;
+      if (!(x[q].vowel && x[q].inherent && !x[q].nasal)) continue;
       if (q + 2 < x.size() && !x[q + 1].vowel && x[q + 2].vowel && !x[q - 1].vowel && x[q - 2].vowel) {
         x.erase(x.begin() + static_cast<long>(q));
         --vowels;

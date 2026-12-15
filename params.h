@@ -16,7 +16,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
+#include <mutex>
 #include <set>
 #include <string>
 
@@ -87,6 +89,11 @@ inline const ParamFiles& paramFiles() {
         char line[512], name[64];
         double v;
         while (std::fgets(line, sizeof line, fp)) {
+          // Discard the rest of any line longer than sizeof(line) - 1 so continuation chunks are not misparsed.
+          if (std::strchr(line, '\n') == nullptr) {
+            int ch;
+            while ((ch = std::fgetc(fp)) != EOF && ch != '\n') {}
+          }
           if (line[0] == '#') continue;  // "# cost 0.0391... stops-c32-mf": the optimizer's header
           if (std::sscanf(line, "%63s %lf", name, &v) == 2) {
             std::string s(name);
@@ -131,7 +138,9 @@ inline float tunedDefault(const char* name, float def) { return tunedDefault(nam
 inline void paramLog(const char* name, float def) {
   static FILE* f = [] { const char* p = std::getenv("PUHUJA_PARAM_LOG"); return p ? std::fopen(p, "a") : nullptr; }();
   if (!f) return;
+  static std::mutex mu;
   static std::set<std::string> seen;
+  std::lock_guard<std::mutex> lock(mu);
   if (seen.insert(name).second) std::fprintf(f, "%s %.9g\n", name, def), std::fflush(f);
 }
 
