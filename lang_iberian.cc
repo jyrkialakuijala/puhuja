@@ -703,9 +703,11 @@ bool oneOf(const std::string& s, std::initializer_list<const char*> set) {
 // consonant z; a final n by the next consonant's place; sinalefa.
 void esSandhi(std::vector<std::vector<std::string>>& words) {
   for (size_t i = 1; i < words.size(); ++i) {
-    std::vector<std::string>& a = words[i - 1];
+    size_t p = i;
+    while (p > 0 && words[p - 1].empty()) --p;
+    if (p == 0 || words[i].empty()) continue;
+    std::vector<std::string>& a = words[p - 1];
     std::vector<std::string>& b = words[i];
-    if (a.empty() || b.empty()) continue;
     const size_t f = firstSound(b);
     if (f >= b.size()) continue;
     std::string& first = b[f];
@@ -725,9 +727,11 @@ void esSandhi(std::vector<std::vector<std::string>>& words) {
 void ptSandhi(std::vector<std::vector<std::string>>& words, bool eu) {
   static const int kChiado = static_cast<int>(param("PT_CODA_S", 0.0f));
   for (size_t i = 1; i < words.size(); ++i) {
-    std::vector<std::string>& a = words[i - 1];
+    size_t p = i;
+    while (p > 0 && words[p - 1].empty()) --p;
+    if (p == 0 || words[i].empty()) continue;
+    std::vector<std::string>& a = words[p - 1];
     std::vector<std::string>& b = words[i];
-    if (a.empty() || b.empty()) continue;
     const size_t f = firstSound(b);
     if (f >= b.size()) continue;
     if (a.back() == "s" || a.back() == "ʃ") {

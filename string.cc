@@ -371,8 +371,11 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const V16 pShut = j == 0 ? (g0 <= 0 ? p1 : ps) : p1;
       const V16 w = kSeg * gj;
       const V16 vel = u / (w < 1e-6f ? V16{} + 1e-6f : w);
-      const V16 pBelow = (kRevFlow ? (u < 0.0f ? p1 : ps) : ps) - 0.5f * kRho * vel * vel;  // (reversed: upstream is the tract)
-      const V16 pOpen = j == 0 ? pBelow : (oneNarrower ? pBelow : p1);  // up to the narrowest layer, then the tract's
+      const I16 rev = kRevFlow ? (u < 0.0f) : I16{};
+      const V16 pBelow = (rev ? p1 : ps) - 0.5f * kRho * vel * vel;  // (reversed: upstream is the tract)
+      const V16 pFwd = j == 0 ? pBelow : (oneNarrower ? pBelow : p1);  // up to the narrowest layer, then the tract's
+      const V16 pRev = j == 1 ? pBelow : (oneNarrower ? ps : pBelow);  // reversed: upstream is layer 1, separated below it if narrower
+      const V16 pOpen = rev ? pRev : pFwd;
       const V16 p = shut ? pShut : pOpen;
       storeRow(fAir[j], (moving ? p - pRef : V16{}) * kSeg * kLayer * kappa);
     }
@@ -417,6 +420,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   }
   for (int j = 0; j < L; ++j)
     for (int l = 0; l < N; ++l) v_[j][l] += h * force[j][l] * invMass[j][l];
+  zeroAnchors(v_);
   // Continuity of the velocities.
   if (kVSmoothMs > 0) {
     const float mix = relaxShare(h, kVSmoothMs);
@@ -424,6 +428,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     neighbourMean(v_, mean);
     for (int j = 0; j < L; ++j)
       for (int l = 0; l < N; ++l) v_[j][l] += mix * (mean[j][l] - v_[j][l]);
+    zeroAnchors(v_);
   }
   // Closed lanes share their layer's velocity.
   if (kClosedSmoothMs > 0 && !plain) {
@@ -435,6 +440,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
         v_[j][l] += touching * mix * (m - v_[j][l]);
       }
     }
+    zeroAnchors(v_);
   }
   {
     const V16 v0 = loadRow(v_[0]), v1 = loadRow(v_[1]);
@@ -449,9 +455,8 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     neighbourMean(x_, mean);
     for (int j = 0; j < L; ++j)
       for (int l = 0; l < N; ++l) x_[j][l] += mix * (mean[j][l] - x_[j][l]);
+    zeroAnchors(x_);
   }
-  zeroAnchors(v_);
-  zeroAnchors(x_);
   // The membranous area after the step.
   float aNew;
   alignas(64) float aPost[N];

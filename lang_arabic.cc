@@ -355,7 +355,7 @@ std::string scriptToStrict(const U& w, Dialect dia, bool* article) {
   bool open = false;
   // (where the article is: at the start, or after one of wa- fa- bi- ka-; li- takes its alif away)
   auto articleAt = [&](size_t k) {
-    return k + 2 < u.size() && u[k].c == '1' && u[k].v == 0 && u[k + 1].c == 'l' && !u[k + 1].shadda &&
+    return k + 2 < u.size() && u[k].c == '1' && (u[k].v == 0 || u[k].v == 'a') && u[k + 1].c == 'l' && !u[k + 1].shadda &&
            (u[k + 1].v == 0 || u[k + 1].v == '0');
   };
   std::string marked;

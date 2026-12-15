@@ -443,16 +443,16 @@ int main(int argc, char** argv) {
       s2.setVoice(female ? puhuja::VoicePreset::Male : puhuja::VoicePreset::Female);
       configure(s2);
       s2.setLeak(leak);
-      puhuja::EnglishReader r2(s2);
-      r2.setRate(rate);
-      if (!english) {
-        s2.setSpellingRules(true);
-        s2.setFricationGain(1);
-      }
+      std::unique_ptr<puhuja::EnglishReader> r2;
       std::unique_ptr<puhuja::LangReader> l2;
-      if (lang && !english) l2.reset(new puhuja::LangReader(s2, *lang));
+      if (english) {
+        r2 = std::make_unique<puhuja::EnglishReader>(s2);
+        r2->setRate(rate);
+      } else if (lang) {
+        l2 = std::make_unique<puhuja::LangReader>(s2, *lang);
+      }
       s2.pushText(" ");
-      if (english) r2.push(duetText), r2.flush();
+      if (r2) r2->push(duetText), r2->flush();
       else if (l2) l2->push(duetText), l2->flush();
       else s2.pushText(duetText);
       s2.pushText(" ");
@@ -471,21 +471,21 @@ int main(int argc, char** argv) {
     fflush(out);
   };
 
-  puhuja::EnglishReader reader(synth);
-  reader.setRate(rate);
-  if (!english) {  // the reader set these up for English
-    synth.setSpellingRules(true);
-    synth.setFricationGain(1);
-  }
+  std::unique_ptr<puhuja::EnglishReader> reader;
   std::unique_ptr<puhuja::LangReader> langReader;
-  if (lang && !english) langReader.reset(new puhuja::LangReader(synth, *lang));
+  if (english) {
+    reader = std::make_unique<puhuja::EnglishReader>(synth);
+    reader->setRate(rate);
+  } else if (lang) {
+    langReader = std::make_unique<puhuja::LangReader>(synth, *lang);
+  }
   auto feed = [&](const char* s) {
-    if (english) reader.push(s); else if (langReader) langReader->push(s); else synth.pushText(s);
+    if (reader) reader->push(s); else if (langReader) langReader->push(s); else synth.pushText(s);
   };
   synth.pushText(" ");  // short lead-in silence
   if (!text.empty()) {
     feed(text.c_str());
-    if (english) reader.flush();
+    if (reader) reader->flush();
     if (langReader) langReader->flush();
     drain();
   } else {
@@ -521,7 +521,7 @@ int main(int argc, char** argv) {
         drain();
       }
     }
-    if (english) reader.flush();
+    if (reader) reader->flush();
     if (langReader) langReader->flush();
   }
   synth.pushText(" ");  // let the last vowel fade out

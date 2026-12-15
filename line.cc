@@ -68,7 +68,7 @@ void TransmissionLine::hfLoss(int nb) {
   // (setHfF2: a loss whose bandwidth grows as f^2, the flow diffusing along the line: u_k += D (u_{k-1} - 2 u_k + u_{k+1});
   // a mode of wavenumber 2 pi f / c decays at D (2 pi f dx / c)^2 per substep; no effect on a steady flow)
   if (hfF2Bw_ > 0) {
-    const float w = 2.0f * kPiL * 8000.0f * dx_ / kC, d = std::min(0.4f, hfF2Bw_ * kPiL * dt_ / (w * w));
+    const float w = 2.0f * kPiL * 8000.0f * dx_ / kC, d = std::min(0.4f, 2.0f * kPiL * hfF2Bw_ * dt_ / (w * w));
     float prev = u_[0];
     for (int k = 1; k < nb; ++k) {
       const float cur = u_[k];
@@ -177,7 +177,8 @@ void TransmissionLine::coefficients() {
     const float invAh = behind ? invA_[k - 1] : invA_[k], invAw = behind ? invA_[k] : invA_[k - 1];
     const float sqrtAh = behind ? sqrtA_[k - 1] : sqrtA_[k];
     const float lm = lossMul_[k] > 0 ? lossMul_[k] : 1.0f;
-    cU_[k] = (kIfaceHmean ? 2.0f / (invA_[k - 1] + invA_[k]) : ah) * dtOverRhoDx;
+    const float aEff = kIfaceHmean ? 2.0f / (invA_[k - 1] + invA_[k]) : ah;
+    cU_[k] = aEff * dtOverRhoDx;
     gU_[k] = 1.0f / (1.0f + gK * lm * sqrtAh * invAh);  // the loss, implicit
     // The Borda-Carnot loss of an area change: rho u|u| / (2 A^2) times
     // (1 - A_small / A_large)^2 at this interface, applied implicitly in
@@ -186,7 +187,7 @@ void TransmissionLine::coefficients() {
     // every interface it added ~30 Hz to every formant's bandwidth, growing
     // with the section count, review 2026-11-01.)
     const float contraction = 1.0f - ah * invAw;
-    oriInv_[k] = halfDtOverDx * invAh * contraction * contraction;
+    oriInv_[k] = halfDtOverDx * aEff * invAh * invAh * contraction * contraction;
   }
   // LINE_JET_SEP (0: off, 1: full; 2026-11-23): the jet out of a narrowing stays separated while the tract widens, so
   // an expansion loses (1/Amin - 1/Aend)^2 of rho u^2 / 2 whatever the number of sections it is drawn over: at each
@@ -200,9 +201,9 @@ void TransmissionLine::coefficients() {
     for (int k = 1; k < n; ++k) {
       if (a_[k] < a_[k - 1]) jetMin = a_[k];
       else if (a_[k] > a_[k - 1] && jetMin > 0) {
-        const float ah = std::min(a_[k], a_[k - 1]);
+        const float aEff = kIfaceHmean ? 2.0f / (invA_[k - 1] + invA_[k]) : std::min(a_[k], a_[k - 1]);
         const float i0 = 1.0f / jetMin, d1 = i0 - 1.0f / a_[k], d0 = std::max(0.0f, i0 - 1.0f / a_[k - 1]);
-        const float sep = halfDtOverDx * ah * (d1 * d1 - d0 * d0);
+        const float sep = halfDtOverDx * aEff * (d1 * d1 - d0 * d0);
         oriInv_[k] += kJetSep * (sep - oriInv_[k]);
       }
     }
@@ -547,7 +548,7 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
   // the tract (the ɪ search took it to 23 cm to lower every formant,
   // 2026-11-02). (Re-initialising the line here wiped its state every
   // update, 2026-11-01.)
-  const float shapeLength = std::clamp(length + closureExtra_, 15.5f, 19.5f);  // (the hump's place x is a share of the tube that exists: with an unclamped 32 cm every constriction fell past the lips, 2026-11-02)
+  const float shapeLength = std::clamp(length + closureExtra_, 12.5f, 19.5f);  // (12.5 cm stays above the 64-section Courant floor while letting female / LINE_TRACT_F lengths and b/larynx/cover offsets act)
   // LINE_LEN_GLIDE (0: off; 2026-12-09): the section length glides over the 16 substeps to the next call instead of
   // stepping every 4th sample. Every coefficient of the line, and the walls' radiating surface, stepped with it: bursts
   // of a pure 12 kHz tone, 15-65 ms long, inside voiceless stops and f while the length moves (ref/ping/tools/tonal.py
@@ -575,6 +576,18 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
   else humpAc_ += (ac - humpAc_) * std::min(1.0f, step / kHumpReleaseMs);
   const float acH = humpAc_;
   const float depth = 1.0f - std::clamp((acH - 0.7f) / 0.3f, 0.0f, 1.0f);
+  // The lips rounded over the last 1.5 cm (ʃ: its front cavity needs the
+  // rounding to sit near 2.5-3.5 kHz; open-lipped the hiss peaked at 10 kHz).
+  // LINE_LIP_CAP_GLIDE_MS (0: at once; 2026-11-23; 10 since 2026-11-25): the rounding comes and goes over this long (in log area). At once,
+  // the lips of a sh went 1.5 -> 5.7 cm^2 in one step where it met an n, under the hiss: a 4 ms full-band click.
+  // Keep gliding even when depth == 0 (vowels) so lipCapLn_ does not stay frozen until the next consonant.
+  static const float kLipGlideMs = param("LINE_LIP_CAP_GLIDE_MS", 10.0f);
+  float lipCap = lipCap_;
+  if (kLipGlideMs > 0) {
+    const float target = std::log(lipCap_ > 0 ? lipCap_ : 8.0f);
+    lipCapLn_ += (target - lipCapLn_) * std::min(1.0f, step / kLipGlideMs);
+    lipCap = lipCapLn_ < 2.07f ? std::exp(lipCapLn_) : -1.0f;  // (ln 8 = 2.079: open)
+  }
   if (x >= 0 && depth > 0) {
     // (floor 0.01 cm^2 let 35 cm^3/s leak through every stop closure, Re 2400:
     // a faint hiss in each closure; 0.002 leaks 7 cm^3/s, below the gate)
@@ -611,17 +624,6 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     // meets the wide section again (~1.2 cm past the centre): a dipole at a
     // tiny-area interface moves almost no flow (cU ~ A), downstream it does.
     // The Reynolds number is the constriction's own (flow through its centre).
-    // The lips rounded over the last 1.5 cm (ʃ: its front cavity needs the
-    // rounding to sit near 2.5-3.5 kHz; open-lipped the hiss peaked at 10 kHz).
-    // LINE_LIP_CAP_GLIDE_MS (0: at once; 2026-11-23; 10 since 2026-11-25): the rounding comes and goes over this long (in log area). At once,
-    // the lips of a sh went 1.5 -> 5.7 cm^2 in one step where it met an n, under the hiss: a 4 ms full-band click.
-    static const float kLipGlideMs = param("LINE_LIP_CAP_GLIDE_MS", 10.0f);
-    float lipCap = lipCap_;
-    if (kLipGlideMs > 0) {
-      const float target = std::log(lipCap_ > 0 ? lipCap_ : 8.0f);
-      lipCapLn_ += (target - lipCapLn_) * std::min(1.0f, step / kLipGlideMs);
-      lipCap = lipCapLn_ < 2.07f ? std::exp(lipCapLn_) : -1.0f;  // (ln 8 = 2.079: open)
-    }
     if (lipCap > 0) {
       const float round = depth;
       const float lnC = std::log(lipCap);  // (loop-invariant)
@@ -1021,6 +1023,32 @@ float VocalTractLine::substep(float u0) {
                      oral_.pressureAt(std::max(velumK_ - 4, 1)), slit, fricGain_, aspGain_, fcF, fcG, glotArea_, u0);
       }
     }
+  } else {
+    // Keep noise-gate envelopes decaying across vowels and pauses so stale frication
+    // state does not wake up and fire at the next consonant's onset.
+    reLp_ = 0.0f;
+    reMean_ = 0.0f;
+    reA_ = 0.0f;
+    reK_ = -1;
+    softRe_[0] *= (1.0f - softReK_);
+    softRe_[1] += softReK_ * (softRe_[0] - softRe_[1]);
+    softMin_ = 0.0f;
+    softA_ = -1.0f;
+    softK_ = -1;
+    winN_ = 0;
+    winFilled_ = 0;
+    winMinOld_ = 1e30f;
+    winSumOld_ = 0.0f;
+    softEnv_[0] *= (1.0f - softDecK_);
+    softEnv_[1] += softDecK_ * (softEnv_[0] - softEnv_[1]);
+    if (softEnv_[1] < 1e-7f) {
+      softEnv_[0] = softEnv_[1] = 0.0f;
+      softRe_[0] = softRe_[1] = 0.0f;
+      softHoldA_ = -1.0f;
+      softHoldRe_ = 0.0f;
+    }
+    riseEnv_ = -1.0f;
+    fallEnv_ = 0.0f;
   }
   oral_.traceExtra_ = nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow();  // the nostril flow, for the trace
   const float expandLp = expandLpHz_ >= 0 ? expandLpHz_ : kExpandLp;  // (setExpandLp: a closure's own, BDG-Z agent20)

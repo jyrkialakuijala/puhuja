@@ -561,11 +561,16 @@ void PulseLarynx::step(const LarynxControl& c, LarynxOutput& out) {
   // Each slope step is smoothed over the sample before and after it (the
   // one at the restart has no "before": the folds decide when it comes).
   for (int i = 0; i < n; ++i) {
-    const float t = sPhase_ - pulseAt_[i];
-    if (t >= 0 && t < sDt_)
-      slope += 0.5f * (pulseSlope_[i] - pulseSlope_[(i + n - 1) % n]) * polyBlep(t, sDt_);
-    else if (t < 0 && t > -sDt_)
-      slope += 0.5f * (pulseSlope_[i] - pulseSlope_[(i + n - 1) % n]) * polyBlep(1.0f + t, sDt_);
+    const float jump = 0.5f * (pulseSlope_[i] - pulseSlope_[(i + n - 1) % n]);
+    float t = sPhase_ - pulseAt_[i];
+    if (!kShapedLocked) {
+      if (t < 0) t += 1.0f;
+      slope += jump * polyBlep(t, sDt_);
+    } else if (t >= 0 && t < sDt_) {
+      slope += jump * polyBlep(t, sDt_);
+    } else if (t < 0 && t > -sDt_) {
+      slope += jump * polyBlep(1.0f + t, sDt_);
+    }
   }
   tri_ += slope * sDt_;
   tri_ -= tri_ * kTriLeak_;

@@ -335,7 +335,7 @@ int stressByEnding(const U& w, int n) {
 // A word's sounds as IPA tokens. w: its letters (Cyrillic, lower case, the accents taken out: accentAt the letter one
 // stood on, -1 none). stress: -2 by the word itself, -1 none (an acronym's letter), else the vowel's number.
 std::vector<std::string> read(const U& w, int accentAt, bool church, int forceStress = -2) {
-  const int reduce = church ? 0 : reduceKnob();
+  const int reduce = church || forceStress == -1 ? 0 : reduceKnob();
   const bool light = forceStress == -2 && lightWords().count(w) > 0;
   std::vector<Unit> u;
   std::vector<int> unitOf(w.size(), -1);
@@ -477,7 +477,7 @@ std::vector<std::string> read(const U& w, int accentAt, bool church, int forceSt
         case U'э':
           if (pos == 0) x.ipa = x.afterSoft && softNext ? "e" : "ɛ";
           else if (x.afterSoft) x.ipa = "ɪ";  // (здравствуйте -tʲɪ; я at the end ə: время)
-          else if (initial) x.ipa = "ɪ";
+          else if (initial) x.ipa = "ɛ";
           else x.ipa = final && pos > 0 ? "ə" : "ɨ";
           break;
         case U'и': x.ipa = pos == 0 ? "i" : "ɪ"; break;

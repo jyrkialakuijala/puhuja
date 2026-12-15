@@ -2588,6 +2588,16 @@ void EnglishReader::sayPhrase(char end) {
     if (pw.text == "can" && cannotSentences_ > 0) pw.accent = true;
     if (pw.text == "cannot" || pw.text == "can't") cannotSentences_ = 2;
   }
+  // Demonstrative "that" (after a preposition, before a content word: "to
+  // that day") is accented; the conjunction and relative "that" are not.
+  // Must run before weak-form reduction so "that" keeps DH AE1 T.
+  static const char* const kPrep[] = {"to", "on", "in", "at", "of", "for", "from", "with", "by",
+                                      "about", "like", "into"};
+  for (size_t w = 1; w + 1 < phrase_.size(); ++w) {
+    if (phrase_[w].text != "that" || !phrase_[w + 1].accent) continue;
+    for (const char* p : kPrep)
+      if (phrase_[w - 1].text == p) phrase_[w].accent = true;
+  }
   applyForeign(phrase_, kGerman);
   applyForeign(phrase_, kLatin);
   // Weak forms: an unaccented function word inside a phrase is said with a
@@ -2616,15 +2626,6 @@ void EnglishReader::sayPhrase(char end) {
     // "for" keeps the rounded back vowel under the r colour (the reference F2 865-1334, "beliefs for which" 1097): a short ɔ + ɹ.
     static const float kForWeakRounded = param("EN_FOR_ROUNDED", 1.0f);  // Jyrki 2026-11-06: "forwhich-ro.wav is good" (kennedy 856, unchanged)
     if (t == "for" && kForWeakRounded > 0.5f) phrase_[w].tokens = arpaTokens("F AO0 R");
-  }
-  // Demonstrative "that" (after a preposition, before a content word: "to
-  // that day") is accented; the conjunction and relative "that" are not.
-  static const char* const kPrep[] = {"to", "on", "in", "at", "of", "for", "from", "with", "by",
-                                      "about", "like", "into"};
-  for (size_t w = 1; w + 1 < phrase_.size(); ++w) {
-    if (phrase_[w].text != "that" || !phrase_[w + 1].accent) continue;
-    for (const char* p : kPrep)
-      if (phrase_[w - 1].text == p) phrase_[w].accent = true;
   }
   // Opposites contrasted in the phrase ("well or ill", "the rich and the
   // poor") are both emphasised; not when they form one term ("black and

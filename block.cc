@@ -345,6 +345,7 @@ float BlockFolds::step(float h, const VocalFolds::Input& in) {
   for (int d = 0; d < D; ++d)
     for (int j = 0; j < L; ++j)
       for (int l = 0; l < N; ++l) v_[d][j][l] += h * force[d][j][l] * invMass[d][j][l];
+  zeroAnchors(v_);
   // Continuity of the velocities: they relax toward the neighbours' mean.
   for (int r = 0; r < kSmoothRounds && kVSmoothMs > 0; ++r) {
     const float mix = relaxShare(h, kVSmoothMs);
@@ -353,6 +354,7 @@ float BlockFolds::step(float h, const VocalFolds::Input& in) {
     for (int d = 0; d < D; ++d)
       for (int j = 0; j < L; ++j)
         for (int l = 0; l < N; ++l) v_[d][j][l] += mix * (mean[d][j][l] - v_[d][j][l]);
+    zeroAnchors(v_);
   }
   // Closed points share their fold's velocity: each touching lane relaxes
   // toward the mean velocity of its fold's block (both depths, both layers,
@@ -374,6 +376,7 @@ float BlockFolds::step(float h, const VocalFolds::Input& in) {
           const float touching = gl[j][l] < 0 ? 1.0f : 0.0f;
           v_[d][j][l] += touching * mix * (blockMean[l] - v_[d][j][l]);
         }
+    zeroAnchors(v_);
   }
   surface_ = 0;
   for (int d = 0; d < D; ++d)
@@ -390,9 +393,8 @@ float BlockFolds::step(float h, const VocalFolds::Input& in) {
     for (int d = 0; d < D; ++d)
       for (int j = 0; j < L; ++j)
         for (int l = 0; l < N; ++l) x_[d][j][l] += mix * (mean[d][j][l] - x_[d][j][l]);
+    zeroAnchors(x_);
   }
-  zeroAnchors(v_);
-  zeroAnchors(x_);
   // The membranous area after the step.
   float aNew = 0, aPost[S] = {};
   gaps(ge);

@@ -294,7 +294,7 @@ void frBelow100(unsigned n, std::vector<std::string>& out) {
     return;
   }
   out.push_back("/katʁə");  // quatre-vingts: katʁəvɛ̃
-  out.push_back(n == 80 ? "vingts" : "vingt");
+  out.push_back(n == 80 ? "vingts" : n == 81 ? "/vɛ̃" : "vingt");  // quatre-vingt-un: no liaison
   if (n > 80) teen(n - 80);
 }
 
@@ -882,8 +882,8 @@ int sonority(const std::string& tok) {
   if (tok.size() > 2 && !tok.compare(tok.size() - 2, 2, "ʲ")) return sonority(tok.substr(0, tok.size() - 2));  // (lʲ)
   if (tok == "j̆") return 4;  // (Russian: the short j after a soft consonant)
   static const char* const kGlides[] = {"j", "w", "ɥ"};
-  static const char* const kLiquids[] = {"l", "r", "ʁ", "ʎ", "ɾ", "ʀ"};
-  static const char* const kNasals[] = {"m", "n", "ɲ", "ŋ", "ɱ"};
+  static const char* const kLiquids[] = {"l", "ɫ", "lˤ", "r", "ʁ", "ʎ", "ɾ", "ʀ", "ɻ", "ɽ"};
+  static const char* const kNasals[] = {"m", "n", "ɲ", "ŋ", "ɱ", "ɳ"};
   for (const char* g : kGlides) if (tok == g) return 4;
   for (const char* g : kLiquids) if (tok == g) return 3;
   for (const char* g : kNasals) if (tok == g) return 2;
@@ -1071,7 +1071,7 @@ std::string LangReader::wordIpa(const std::string& word, bool stressed, bool* st
   if (sv > 0) {
     int j = sv - 1;
     int prevSon = 5;
-    while (j >= 0 && !vowel[j]) {
+    while (j >= 0 && !vowel[j] && toks[j].find("̯") == std::string::npos) {
       const int son = sonority(toks[j]);
       const bool geminate = j + 1 < sv && toks[j] == toks[j + 1];
       const bool sCluster = lang_.sOnset && toks[j] == "s" && j + 1 < sv && son <= sonority(toks[j + 1]);
@@ -1119,7 +1119,7 @@ void LangReader::addWord(const std::string& raw, int source) {
     sentenceStart_ = false;
     whSentence_ = false;
     for (const char* const* w = lang_.whFall; w && *w; ++w)
-      if (lw0 == *w) whSentence_ = true;
+      if (lw0 == *w || (!std::strcmp(*w, "que") && lw0.compare(0, 3, "qu'") == 0)) whSentence_ = true;
   }
   // Hyphenated words (French): one said as a whole (est-ce ɛs), else each part; the inversion's t (a-t-il, dit-il)
   // is a liaison into the pronoun.
@@ -1141,8 +1141,9 @@ void LangReader::addWord(const std::string& raw, int source) {
         if (lp == "t") { liaison_ = "t"; prev.clear(); continue; }
         const bool pron = lp == "il" || lp == "elle" || lp == "on" || lp == "ils" || lp == "elles";
         if (pron && !prev.empty() && (prev.back() == 't' || prev.back() == 'd')) liaison_ = "t";
-        // Number words: vingt-deux vɛ̃t (not in quatre-vingt-deux), quatre-vingts katʁə, dix-sept dis, dix-huit diz.
+        // Number words: vingt-deux vɛ̃t (not in quatre-vingt-deux; quatre-vingt-un has no liaison), quatre-vingts katʁə, dix-sept dis, dix-huit diz.
         if (lp == "vingt" && !next.empty() && prev != "quatre") part = "/vɛ̃t";
+        else if (lp == "vingt" && prev == "quatre" && next == "un") part = "/vɛ̃";
         else if (lp == "quatre" && next.compare(0, 5, "vingt") == 0) part = "/katʁə";
         else if (lp == "dix" && next == "sept") part = "/dis";
         else if (lp == "dix" && (next == "huit" || next == "neuf")) part = "/diz";
@@ -1177,6 +1178,7 @@ void LangReader::addWord(const std::string& raw, int source) {
     ipa = wordIpa(lang_.rules ? raw : raw.substr(0, ap) + raw.substr(ap + 1), true, &stressFinal);
   } else if (ap != std::string::npos && ap > 0) {
     std::string clitic = raw.substr(0, ap), host = raw.substr(ap + 1);
+    if (phrase_.empty() && lang_.whWords && asciiLower(clitic) == "qu") whPhrase_ = true;
     std::string c = wordIpa(clitic + (lang_.elidedVowel ? lang_.elidedVowel : ""), false);
     if (lang_.elidedVowel) {  // less the vowel: the last character(s) of its IPA, a vowel and any length mark
       std::string v = lang_.elidedIpa ? lang_.elidedIpa : lang_.elidedVowel;
@@ -1252,7 +1254,7 @@ void LangReader::addWord(const std::string& raw, int source) {
   }
   // Liaison: the last word's latent consonant becomes this word's onset when this word starts with a vowel.
   if (lang_.liaison) {
-    if (phrase_.empty() && lang_.whWords) whPhrase_ = inList(lang_.whWords, key);
+    if (phrase_.empty() && lang_.whWords) whPhrase_ = whPhrase_ || inList(lang_.whWords, key);
     size_t v0 = ipa.compare(0, strlen("ˈ"), "ˈ") == 0 ? strlen("ˈ") : 0;
     size_t v1 = v0;
     std::string firstSound;
@@ -1450,6 +1452,8 @@ template <class Items> static void halfLongLast(Items& phrase) {
       const size_t at = k;
       decodeUtf8(t, k);
       if (!isVowelText(t.substr(at, k - at).c_str())) continue;
+      size_t peek = k;
+      if (k < t.size() && decodeUtf8(t, peek) == 0x32f) { k = peek; continue; }  // non-syllabic offglide
       size_t e = k;  // past the vowel's combining marks
       while (e < t.size()) {
         size_t n = e;
@@ -1503,6 +1507,41 @@ void LangReader::endPhrase(char mark) {
   }
   static const float kDeHalfLong = param("DE_FINAL_HALF_LONG", 1.0f);
   if (kDeHalfLong > 0 && !std::strcmp(lang_.code, "de")) halfLongLast(phrase_);
+  // Collapse modifier-bearing geminate consonants (<C><mod>[ˈ]<C><mod> -> [ˈ]<C><mod>ː)
+  // so Synth::push lengthens the modified consonant instead of emitting two separate bursts.
+  {
+    auto hasModifier = [](const std::string& tok) {
+      size_t k = 0;
+      const uint32_t cp = decodeUtf8(tok, k);
+      if (k >= tok.size() || cp == 0x2c8 || cp == 0x2cc) return false;
+      if (tok.find("ː") != std::string::npos || tok.find("͡") != std::string::npos || tok.find("͜") != std::string::npos) return false;
+      return !isVowelText(tok.c_str());
+    };
+    for (Item& it : phrase_) {
+      auto toks = splitIpa(it.ipa);
+      bool changed = false;
+      std::string out;
+      for (size_t i = 0; i < toks.size(); ++i) {
+        if (i + 1 < toks.size() && toks[i] == toks[i + 1] && hasModifier(toks[i])) {
+          out += toks[i];
+          out += "ː";
+          ++i;
+          changed = true;
+          continue;
+        }
+        if (i + 2 < toks.size() && toks[i + 1] == "ˈ" && toks[i] == toks[i + 2] && hasModifier(toks[i])) {
+          out += "ˈ";
+          out += toks[i];
+          out += "ː";
+          i += 2;
+          changed = true;
+          continue;
+        }
+        out += toks[i];
+      }
+      if (changed) it.ipa = std::move(out);
+    }
+  }
   const bool wh = whPhrase_;
   whPhrase_ = false;
   liaison_.clear();
@@ -1819,7 +1858,11 @@ void LangReader::process(std::string_view text, bool final) {
         if (!suf.empty() && inList(kSuffixes, suf)) {
           std::vector<std::string> ws;
           lang_.ordinal(std::stoull(num), suf, ws);
-          for (const std::string& w : ws) addWord(w, source);
+          for (size_t wi = 0; wi < ws.size(); ++wi) {
+            unaccented_ = lang_.finalStress && wi + 1 < ws.size();
+            addWord(ws[wi], source);
+          }
+          unaccented_ = false;
           i = m;
           continue;
         }
