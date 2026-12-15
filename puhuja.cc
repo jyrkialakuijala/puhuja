@@ -2381,7 +2381,7 @@ float lineSlit(Ph ph, float ac) {
   { static const float kLineDhAc = param("LINE_DH_AC", 1.3547899f); if (ph == Ph::DH) ac *= kLineDhAc; }
   // ... and θ's x LINE_TH_AC (TH agent23, round U; 1: as ð's base): a wider slit, a louder and lower hiss for the same flow
   // (puhuja's θ body 5-15 dB under the reference's: "Path" -37 dB re the word's peak, the reference -28).
-  { static const float kLineThAc = param("LINE_TH_AC", 1.0515146f); if (ph == Ph::TH) ac *= kLineThAc; }
+  { static const float kLineThAc = param("LINE_TH_AC", 0.9919949f); if (ph == Ph::TH) ac *= kLineThAc; }
   if (ph == Ph::F) ac *= kLineFAc;
   // ʃ ʒ ʧ ʤ: how much the groove opens (x the table's 0.08 cm^2; Jyrki 2026-11-08: "how wide the opening is vs
   // how much the opening is -- if these matter"; its width along the tract is LINE_POST_HW, the jet follows its height)
@@ -4780,7 +4780,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // l's lateral opening by its place (L agent, round E; 1: LINE_L_AC alone): a coda l (no vowel next) x LINE_L_CODA_AC
   // (a wider opening raises its F1 toward the reference's 450), an l after a plosive x LINE_L_STOP_AC.
   if (tract_ == Tract::Line && tok.ph == Ph::L) {
-    static const float kLCodaAc = param("LINE_L_CODA_AC", 0.9298895f), kLStopAc = param("LINE_L_STOP_AC", 1.1121525f);
+    static const float kLCodaAc = param("LINE_L_CODA_AC", 0.98568286f), kLStopAc = param("LINE_L_STOP_AC", 1.1121525f);
     if (!(next && isVowel(*next))) e.ac *= kLCodaAc;
     else if (prevWasPlosive_) e.ac *= kLStopAc;
   }
@@ -6397,7 +6397,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (have && tok.ph == Ph::U && shapePh == Ph::U) {
       static const float kUwLipA = param("LINE_UW_LIPA", 1.076218f), kUwLipL = param("LINE_UW_LIPL", 1.03832725f);
       static const float kUwXc = param("LINE_UW_XC", 0.4641867f), kUwAc = param("LINE_UW_AC", 0.9726529f), kUwWc = param("LINE_UW_WC", 0.741936f);
-      static const float kUwAph = param("LINE_UW_APH", 1.0233056f), kUwAor = param("LINE_UW_AOR", 1.3838245f), kUwAlar = param("LINE_UW_ALAR", 1.11947016f);
+      static const float kUwAph = param("LINE_UW_APH", 1.08470397f), kUwAor = param("LINE_UW_AOR", 1.3838245f), kUwAlar = param("LINE_UW_ALAR", 1.11947016f);
       static const float kUwLen = param("LINE_UW_LEN", 0.0f);  // cm added (larynx lowering + lip protrusion)
       // after a coronal (t d s z n l θ ð ʃ ʒ ʧ ʤ ɹ) the American uː is fronted (F2 1100-1500): share of ɪ's row mixed in
       static const float kUwCorFront = param("LINE_UW_COR_FRONT", 0.0f);
