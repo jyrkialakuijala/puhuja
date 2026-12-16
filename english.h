@@ -49,10 +49,11 @@ class EnglishReader {
     bool contrast = false;   // one of a pair of opposites contrasted in the phrase ("well or ill")
     int repeat = 0;          // 1: a content word said again soon after, 2: the repetition ("help them help")
     size_t repeatOf = 0;     // for repeat 2: the first occurrence
+    bool userGiven = false;  // from -dict or [[ARPAbet]]: skip automatic weak/foreign rewrites
   };
 
  private:
-  void endWord();
+  bool endWord();
   void closeQuote();
   void addWord(const std::string& word);
   bool expandAbbreviation(bool bare, bool singleLetter, const std::string& rawWord, size_t beforePhrase);
@@ -115,6 +116,8 @@ class EnglishReader {
   bool fractionNext_ = false, fractionPlural_ = false;  // 1/2, 2/5: the denominator
   unsigned long numerator_ = 0;
   bool pluralNext_ = false;   // 1990s: the number is a decade
+  bool numberHadComma_ = false;  // 1,950: comma-grouped number, not a year
+  size_t lastWordStart_ = 0;  // phrase_ index where the last addWord() started
   bool inQuote_ = false;      // inside a quotation (dialogue)
   bool speechTag_ = false;    // the next phrase follows a closed quotation ("said Mum")
   bool flushing_ = false;     // flush(): the held-back last word is read now

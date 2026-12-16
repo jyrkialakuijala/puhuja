@@ -8163,8 +8163,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // between ɪ and a dark l, "loyalty", it was an extra up-down step).
       if (darkL_ && tok.ph == Ph::Schwa && !tok.stress) {
         const float before = last_[kF2];
-        const float after = next ? (isVowel(*next) ? nextVowelF(*next, 1)
-                                    : *next == Ph::L ? kPullF2DarkL : info(*next).f2) : before;
+        const float nf2 = next ? (isVowel(*next) ? nextVowelF(*next, 1)
+                                  : *next == Ph::L ? kPullF2DarkL : info(*next).f2) : 0.0f;
+        const float after = nf2 > 0 ? nf2 : before;
         p[kF2] += kSchwaContext * (0.5f * (before + after) - p[kF2]);
       }
       // English: a vowel next to w, a dark l or r does not reach its full F2
@@ -8696,7 +8697,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       }
       break;
     }
-    case Cls::Stop:
+    case Cls::Stop: {
       // The glottis closes; the mouth stays as it was (a trill keeps rolling
       // until the airflow runs out).
       if (!prevWasPause_) {
@@ -8717,21 +8718,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
         }
       }
       e.ac = -1;
+      const bool prevWasVoiced = prevWasPlosive_ ? (prevVoicedObstruent_ != 0) : prevVoiced_;
+      e.inhaleMs = nextInhaleMs_;
+      e.inhaleSnatched = nextInhaleSnatched_;
+      nextInhaleMs_ = 0;
+      nextInhaleSnatched_ = false;
+      e.agMs = tract_ == Tract::Line ? kLineStopGlottalMs : kStopGlottalMs;
       if (tract_ == Tract::Line) {
-        // The mouth relaxes open in a pause: left at a final s's 0.05 cm^2, the
-        // next word's vowel opened from a constriction like a stop's release
-        // (the word test heard "at", "an", "is" as "Dad", "Dave", 2026-11-02). It
-        // relaxes only once the breath has stopped: opening the groove with
-        // the glottis still apart and the lungs still pushing let out a puff
-        // 10 dB over the ʃ at the end of "abolish" (2026-11-03).
-        e.ac = -1;
-        // Once per pause, at its own time: a pause comes as several tokens
-        // (15 ms each at the start of the text), and each queued its relax
-        // 80 ms ahead; since events start in order, every later event, the
-        // next word's lip closure, glottal opening and breath included, was
-        // held back behind it: the initial f of "forget" began 70-95 ms late
-        // and sounded for ~28 ms of its 93 (2026-11-03).
-        if (!prevWasPause_) relaxAt_ = e.t + kLinePausePressMs * ms;
         // After a final z (lab knobs 2026-11-11): the groove eases open from the pause's start to LINE_Z_FINAL_OPEN_A
         // cm^2 over LINE_Z_FINAL_OPEN_MS (0: off; the slit held 0.044 cm^2 for 70 ms into the pause, a voiceless hiss
         // twice the z's own length), and the glottis goes to LINE_Z_FINAL_AG over 30 ms (< 0: unchanged).
@@ -8771,6 +8764,38 @@ void Synth::emit(const Token& tok, const Ph* next) {
             addEventAt(op);
           }
         }
+      }
+      // After a final voiceless plosive the glottis stays open through the
+      // release and its aspiration before it closes for the pause (reference
+      // a male reference voice's final k: 60-130 ms of release noise; closing with the release
+      // left a 10 ms click, "make", "take" 2026-11-02).
+      if (tract_ == Tract::Line && prevWasPlosive_ && !prevWasVoiced) e.t += kLineFinalAspMs * ms;
+      // ... and after a voiceless fricative the glottis stays open while the
+      // groove relaxes: closing it inside the ʃ of "abolish" drove a last
+      // puff of flow through the narrowing folds, a sharp s-like tail 10 dB
+      // louder than the ʃ itself ("abolisz", 2026-11-03). The recorded ʃ
+      // decays smoothly.
+      else if (tract_ == Tract::Line && !prevWasPlosive_ && !prevWasVoiced && !prevWasPause_) {
+        static const float kLineFinalThMs = param("LINE_FINAL_TH_MS", -1.0f);  // ... the wait after a final θ (< 0: LINE_FINAL_FRIC_MS; lab 2026-11-09)
+        static const float kLineFinalSMs = param("LINE_FINAL_S_MS", -1.0f);  // ... after a final s (< 0: LINE_FINAL_FRIC_MS; ZS-CONTRAST agent22)
+        e.t += (lastPh_ == Ph::TH && kLineFinalThMs >= 0 ? kLineFinalThMs : lastPh_ == Ph::S && kLineFinalSMs >= 0 ? kLineFinalSMs : kLineFinalFricMs) * ms;
+      }
+      // At a pause the lungs stop pushing (press -> 0 over kLinePausePressMs)
+      // and the glottis is left where it is after a voiceless sound: closing
+      // it from the open s/ʃ position passed through the breathy zone, where
+      // the string folds restart, and put a voiced grunt (flow 460 cm^3/s) or,
+      // closed fast, a click at the end of every final s, ʃ, f, t. With the
+      // breath gone the hiss decays as the groove relaxes (2026-11-03).
+      if (tract_ == Tract::Line) {
+        e.ac = -1;
+        e.press = 0.0f;
+        e.pressMs = kLinePausePressMs;
+        // (FN-PLACE agent27 round Y, lab; < 0: as above) after a final nasal the breath stops over LINE_FNAS_PAUSE_PRESS_MS:
+        // a reference reading's phrase-final n fades over ~50 ms (Kennedy: "Americans," -2 -6 -13 -24 dB per 10 ms re the vowel).
+        static const float kFnasPausePressMs = param("LINE_FNAS_PAUSE_PRESS_MS", -1.0f);
+        if (prevWasNasal_ && !prevWasPause_ && kFnasPausePressMs >= 0) e.pressMs = kFnasPausePressMs;
+        // Once per pause, after e.t and e.pressMs are finalised: mouth relaxation waits until the breath stops.
+        if (!prevWasPause_) relaxAt_ = e.t + e.pressMs * ms;
         if (!prevWasPause_) pauseEventT_ = e.t;
         const bool relaxNow = relaxAt_ >= 0 && relaxAt_ < t0 + dur;
         pendingRelax_ = Event{relaxNow ? relaxAt_ : e.t};
@@ -8785,47 +8810,16 @@ void Synth::emit(const Token& tok, const Ph* next) {
         pendingRelax_.pop = -1;
         hasPendingRelax_ = relaxNow;
         if (relaxNow) relaxAt_ = -1;
-      }
-      e.inhaleMs = nextInhaleMs_;
-      e.inhaleSnatched = nextInhaleSnatched_;
-      nextInhaleMs_ = 0;
-      nextInhaleSnatched_ = false;
-      e.agMs = tract_ == Tract::Line ? kLineStopGlottalMs : kStopGlottalMs;
-      // After a final voiceless plosive the glottis stays open through the
-      // release and its aspiration before it closes for the pause (reference
-      // a male reference voice's final k: 60-130 ms of release noise; closing with the release
-      // left a 10 ms click, "make", "take" 2026-11-02).
-      if (tract_ == Tract::Line && prevWasPlosive_ && !prevVoiced_) e.t += kLineFinalAspMs * ms;
-      // ... and after a voiceless fricative the glottis stays open while the
-      // groove relaxes: closing it inside the ʃ of "abolish" drove a last
-      // puff of flow through the narrowing folds, a sharp s-like tail 10 dB
-      // louder than the ʃ itself ("abolisz", 2026-11-03). The recorded ʃ
-      // decays smoothly.
-      else if (tract_ == Tract::Line && !prevWasPlosive_ && !prevVoiced_ && !prevWasPause_) {
-        static const float kLineFinalThMs = param("LINE_FINAL_TH_MS", -1.0f);  // ... the wait after a final θ (< 0: LINE_FINAL_FRIC_MS; lab 2026-11-09)
-        static const float kLineFinalSMs = param("LINE_FINAL_S_MS", -1.0f);  // ... after a final s (< 0: LINE_FINAL_FRIC_MS; ZS-CONTRAST agent22)
-        e.t += (lastPh_ == Ph::TH && kLineFinalThMs >= 0 ? kLineFinalThMs : lastPh_ == Ph::S && kLineFinalSMs >= 0 ? kLineFinalSMs : kLineFinalFricMs) * ms;
-      }
-      // At a pause the lungs stop pushing (press -> 0 over kLinePausePressMs)
-      // and the glottis is left where it is after a voiceless sound: closing
-      // it from the open s/ʃ position passed through the breathy zone, where
-      // the string folds restart, and put a voiced grunt (flow 460 cm^3/s) or,
-      // closed fast, a click at the end of every final s, ʃ, f, t. With the
-      // breath gone the hiss decays as the groove relaxes (2026-11-03).
-      if (tract_ == Tract::Line) {
-        e.press = 0.0f;
-        e.pressMs = kLinePausePressMs;
-        // (FN-PLACE agent27 round Y, lab; < 0: as above) after a final nasal the breath stops over LINE_FNAS_PAUSE_PRESS_MS:
-        // a reference reading's phrase-final n fades over ~50 ms (Kennedy: "Americans," -2 -6 -13 -24 dB per 10 ms re the vowel).
-        static const float kFnasPausePressMs = param("LINE_FNAS_PAUSE_PRESS_MS", -1.0f);
-        if (prevWasNasal_ && !prevWasPause_ && kFnasPausePressMs >= 0) e.pressMs = kFnasPausePressMs;
-        if (!prevVoiced_ && !prevWasPause_) e.ag = -1;
+        if (!prevWasVoiced && !prevWasPause_) e.ag = -1;
         // The pause's later tokens (15 ms each) change nothing: each one
         // re-sent the closed glottis, the zero pressure and the silence, and
         // so undid the next phrase's breath and voicing queued inside the
         // pause (the initial n of "Name." stayed 45 dB down, 2026-11-04).
+        static const float kTFinalPressMsStop = param("LINE_T_FINAL_PRESS_MS", -1.0f);
+        const bool plosiveAlreadyCutPress = prevWasPlosive_ && !prevWasVoiced &&
+                                            (lastPh_ == Ph::T && kTFinalPressMsStop >= 0 ? kTFinalPressMsStop : kLineFinalPressMs) > 0;
         if (prevWasPause_) e.ag = e.an = e.press = e.speech = -1;
-        else if (e.t > timeline_) pauseCutT_ = e.t, pauseCutT0_ = timeline_;  // (it waits: see emit()'s beginning)
+        else if (e.t > timeline_ && !plosiveAlreadyCutPress) pauseCutT_ = e.t, pauseCutT0_ = timeline_;  // (it waits: see emit()'s beginning)
         // After a final nasal the velum stays open: the mouth is still shut,
         // and closing the port sealed the airway, cutting the n off within
         // 10 ms ("revolution." ended abruptly, Jyrki 2026-11-03; the readers'
@@ -8857,6 +8851,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       addKeyframe(p, t0 + 0.25 * dur, true);
       addKeyframe(p, t0 + 0.75 * dur, true);
       break;
+    }
     case Cls::Plosive:
       break;
   }
@@ -9022,7 +9017,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // (prePress is the rise; e's own, at the sound, would cut the push)
       if (pulseFric) e.press = -1;
     }
-    if (tract_ == Tract::Line && !prevWasPlosive_ && (in.cls == Cls::Vowel || in.cls == Cls::Nasal || in.cls == Cls::Liquid ||
+    if (tract_ == Tract::Line && !prevWasPlosive_ && e.ag >= 0 && (in.cls == Cls::Vowel || in.cls == Cls::Nasal || in.cls == Cls::Liquid ||
                                   in.cls == Cls::Glide || in.cls == Cls::Trill)) {
       // (not after a plosive: prevWasPause_ still held from the pause before
       // "Time", and the breathy pre-opening left the whole vowel at 0.125)
@@ -9605,12 +9600,17 @@ void Synth::emit(const Token& tok, const Ph* next) {
   } else {
     const bool fwdH = in.cls == Cls::H;
     const bool fwdFricRe = tok.ph == Ph::VV || (tok.ph == Ph::ZH && !inAffricate_);
+    static const float kTFinalPressMsFwd = param("LINE_T_FINAL_PRESS_MS", -1.0f);
+    const bool stopNeedsPress = in.cls == Cls::Stop && e.press >= 0 &&
+                                !(tract_ == Tract::Line && prevVoicedObstruent_ == 0 &&
+                                  (lastPh_ == Ph::T && kTFinalPressMsFwd >= 0 ? kTFinalPressMsFwd : kLineFinalPressMs) > 0);
+    const bool fwdStop = in.cls == Cls::Stop && (stopNeedsPress || e.speech >= 0 || (tract_ != Tract::Line && (e.ag >= 0 || e.an >= 0)));
     const bool fwdPress = (tok.ph == Ph::VV || tok.ph == Ph::NG) && e.press >= 0;
-    if (fwdH || e.liqShelf >= 0 || e.lineTrill >= 0 || e.inhaleMs > 0 ||
+    if (fwdH || fwdStop || e.liqShelf >= 0 || e.lineTrill >= 0 || e.inhaleMs > 0 ||
         e.lineNasRad >= 0 || e.lineNasGeom >= 0 || e.lineNasSin >= 0 ||
         e.lineNasK >= 0 || e.lineNasHf >= 0 ||
         (fwdFricRe && (e.lineFricReSmooth >= 0 || e.lineFricReMul >= 0 || e.lineFricReBoth >= 0)) ||
-        fwdPress) {  // (after a plosive the release's events stand in for this one; h, sticky nasal/trill/shelf/breath/v-ng state still land)
+        fwdPress) {  // (after a plosive the release's events stand in for this one; h, pause cut, sticky nasal/trill/shelf/breath/v-ng state still land)
       Event q{fwdH ? std::max(e.t, t0) : e.t};
       q.liqShelf = e.liqShelf;
       q.lineTrill = e.lineTrill;  // ... and the trill's start or end (a trilled r after a stop, "treno"; the vowel after a stop that followed one, "carta")
@@ -9621,6 +9621,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
       q.lineNasSin = e.lineNasSin;
       q.lineNasK = e.lineNasK;
       q.lineNasHf = e.lineNasHf;
+      if (fwdStop) {
+        if (stopNeedsPress) { q.press = e.press; q.pressMs = e.pressMs; }
+        if (e.speech >= 0) q.speech = e.speech;
+        if (tract_ != Tract::Line) {
+          if (e.ag >= 0) { q.ag = e.ag; q.agMs = e.agMs; }
+          if (e.an >= 0) { q.an = e.an; q.anMs = e.anMs; }
+        }
+      }
       if (fwdH) {
         q.ag = e.ag;
         q.agMs = e.agMs;
@@ -9873,6 +9881,8 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
   if (jhPos_ >= 0 && closure.shape.ms > 0) closure.shape.ms *= kLineJhPosClose[jhPos_];
   if (chInit_ && closure.shape.ms > 0 && kChiClose != 1.0f) closure.shape.ms *= kChiClose;
   emitPlosive(closure, &fric);  // a fricative next: no aspiration, no voice onset
+  prevWasPause_ = false;
+  relaxAt_ = -1;
   prevWasPlosive_ = true;
   inAffricate_ = true;
   // The English reader times the closure (tok.shape.ms); the frication
@@ -10287,7 +10297,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                       (((kPl2Liq & 1) && lastPh_ == Ph::RR) || ((kPl2Liq & 2) && lastPh_ == Ph::L)) &&
                       (!next || *next == Ph::Stop || !isVowel(*next));
   const float pl2X = !pl2Ctx ? -1.0f : tok.ph == Ph::T ? kPl2XT : tok.ph == Ph::K ? kPl2XK : -1.0f;
-  const float kPlaceTok = pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
+  const float kPlaceTok = tok.shape.place >= 0 ? tok.shape.place : pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
   PlosiveInfo pi = plosiveInfo(tok.ph);
   // English b not between vowels ("I said bat", "big"): a mostly devoiced
   // closure and a clear release. Fully voiced with almost no burst it was
@@ -10397,7 +10407,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   float prevF2 = last_[kF2];
   float nextF2 = next && isVowel(*next) ? nextVowelF(*next, 1) : prevF2;
   double closure = (tok.shape.ms > 0 ? tok.shape.ms
-                                      : (tok.isLong ? pi.longClosureMs : pi.closureMs)) *
+                                      : (tok.isLong ? pi.longClosureMs : pi.closureMs) * tok.shape.length) *
                    voice_.rate * 0.001 * fs_;
   // A voiceless plosive before ð or θ ("that the", "at this") is glottalised
   // in English: a short closure with creaky (pressed, weak) voicing instead
@@ -10512,7 +10522,22 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // key code, so until now no stop pushed a shape key.
   if (tract_ == Tract::Line) {
     TractShape sh;
-    if (lineShapeOf(tok.ph, &sh)) {
+    bool have = lineShapeOf(tok.ph, &sh);
+    if (tok.shape.shapeAs) {  // (q, tˤ, dˤ, ʈ, ɖ, c, ɟ, k͡p, ɡ͡b, pʲ, kʲ: tongue body of another phoneme's shape)
+      TractShape as;
+      const Ph asPh = static_cast<Ph>(tok.shape.shapeAs - 1);
+      bool haveAs = lineShapeOf(asPh, &as);
+      if (!haveAs && isVowel(asPh)) {
+        const Info& vi = info(asPh);
+        as = lineShapeFor(vi.f1, vi.f2, vi.f3);
+        haveAs = true;
+      }
+      if (haveAs) {
+        sh = have && tok.shape.shapeMix < 1.0f ? lineShapeMix(sh, as, tok.shape.shapeMix) : as;
+        have = true;
+      }
+    }
+    if (have) {
       // A b / p before a ʊ in this share of ʊ's own shape instead of o's (LINE_UH_LABIAL_OWN, round-H ʊ agent, lab; 0:
       // off): the o behind the closed lips made the ʊ start as o, F1 falling 620 -> 530 Hz (female "Put", "Book",
       // "Pull"; the reference's rises), an oʊ: "pulls" -> polls, "bull" -> bowl, "Brooke" -> broke.
@@ -11071,6 +11096,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   }
   // (the cascade's b d g burst, LINE_VSTOP_BURST; the line's is at the release)
   if (tract_ != Tract::Line && (tok.ph == Ph::B || tok.ph == Ph::D || tok.ph == Ph::G)) close.noiseGain *= kLineVStopBurst;
+  if (tok.shape.level != 1.0f) {
+    close.noiseGain *= tok.shape.level;
+    close.pop *= tok.shape.level;
+  }
   if (lineHAsp_) {
     close.lineAspMul = 1.0f;
     lineHAsp_ = false;
@@ -11691,7 +11720,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (pi.voiced && dInit && kDiVotMs >= 0) rel.agMs = kDiVotMs;  // (LINE_DI_VOT_MS)
     static const float kVlGVotMs = param("LINE_VL_G_VOT_MS", -1.0f);  // (VELAR-L agent15 round N, lab; < 0: off) an initial gl gɹ's
     if (pi.voiced && vlG && kVlGVotMs >= 0) rel.agMs = kVlGVotMs;
-    if (tract_ == Tract::Line && tok.ph == Ph::JH && kLineJhAg >= 0) rel.ag = jhPos_ >= 0 && kLineJhPosAg[jhPos_] >= 0 ? kLineJhPosAg[jhPos_] : kLineJhAg;  // (half-devoiced ʤ)
+    static const float kJhInitFricAg = param("LINE_JH_INIT_FRIC_AG", 0.40917383f);
+    if (tract_ == Tract::Line && tok.ph == Ph::JH && kLineJhAg >= 0) {
+      rel.ag = jhPos_ >= 0 && kLineJhPosAg[jhPos_] >= 0 ? kLineJhPosAg[jhPos_]
+             : jhPos_ == 0 && kJhInitFricAg >= 0 ? kJhInitFricAg : kLineJhAg;  // (half-devoiced ʤ)
+    }
     // (LINE_JH_H_AG; < 0: as above) the male voice's glottis for the release of a j before an h: at LINE_JH_AG 0.40 its
     // hiss ran voiceless into the h ("huge horse": 80-1000 Hz at -31 dB under the hiss; before a vowel -8..-13, a reference reading
     // -15..-20, the female voice -19..-22 as it is)
@@ -11706,6 +11739,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kVstopFricAgMs = param("LINE_VSTOP_FRIC_AGMS", -1.0f);
       if (tract_ == Tract::Line && pi.voiced && kVstopFricAgMs >= 0 && next && info(*next).cls == Cls::Fricative && *next != Ph::VV && *next != Ph::Z && *next != Ph::ZH && *next != Ph::DH) rel.agMs = kVstopFricAgMs;
     }
+  }
+  if (tract_ == Tract::Line && tok.ph == Ph::CH && chInit_ && kChiAg >= 0) {
+    rel.ag = kChiAg;
+    rel.agMs = kGlottalMs;
   }
   if (tract_ == Tract::Line && kLineReleaseKick > 0 && pi.voiced && !nextIsPause && !unreleased && next && isVowel(*next)) {
     // A voiced stop into a vowel: the folds part briefly at the release and
@@ -12225,6 +12262,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (nf && (unreleased || (pi.voiced && *next != Ph::VV && *next != Ph::Z && *next != Ph::ZH && *next != Ph::DH && kVstopFricBurst0 <= 0)))
       rel.lineXShut = true;
   }
+  const bool shapeLevelFric = tract_ == Tract::Line && tok.shape.level != 1.0f && !unreleased && !nextFric;
+  if (shapeLevelFric) rel.lineFricMul = (rel.lineFricMul >= 0 ? rel.lineFricMul : 1.0f) * tok.shape.level;
   addEvent(rel);
   if (softFricFade) {  // (flap / soft d: keep lineFricFade = 0.2 through opening, then restore so the next stop's burst is not muted)
     static const float vFade = param("LINE_VFRIC_FADE", 0.92966575f), shFade = param("LINE_SH_FADE", 0.9296005f);
@@ -12263,7 +12302,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // (PK-INITIAL agent19, lab; < 0: as above) a word-initial p's own LINE_PV_BURST_MS / LINE_PV_BURST_A.
   static const float kPvBurstMs = param("LINE_PV_BURST_MS", -1.0f), kPvBurstA = param("LINE_PV_BURST_A", -1.0f);
   const float pBurstMs = pvInit && kPvBurstMs >= 0 ? kPvBurstMs : kPBurstMs;
-  if (tract_ == Tract::Line && tok.ph == Ph::P && pBurstMs > 0 && !unreleased && next && isVowel(*next)) {
+  const bool pBurst = tract_ == Tract::Line && tok.ph == Ph::P && pBurstMs > 0 && !unreleased && next && isVowel(*next);
+  if (pBurst) {
     Event slit{release};
     slit.ac = pvInit && kPvBurstA >= 0 ? kPvBurstA : kPBurstA;
     slit.acMs = 3;
@@ -12593,10 +12633,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   }
   // LINE_VSTOP_BURST_BACK_MS (< 0: the opening + 10 ms): when a voiced stop's release gain returns to 1.
   static const float kVstopBurstBackMs = param("LINE_VSTOP_BURST_BACK_MS", -1.0f);
-  if (vstopBurst || relFricOn || nasalBurst || dCtxBurst || (jRel && kJRelFric >= 0)) {
+  if (vstopBurst || relFricOn || nasalBurst || dCtxBurst || (jRel && kJRelFric >= 0) || shapeLevelFric) {
     static const float kGBurstBackMs = param("LINE_G_BURST_BACK_MS", -1.0f);  // (the g's own; < 0: as above; G agent 5)
     const float vBackMs = vstopBurst && tok.ph == Ph::G && kGBurstBackMs >= 0 ? kGBurstBackMs : vstopBurst && kVstopBurstBackMs >= 0 ? kVstopBurstBackMs : -1.0f;
-    Event back{release + (vBackMs >= 0 ? vBackMs : rel.acMs + 10.0f) * ms};
+    const float slitDelay = tBurst ? tSlitMs : kBurst ? slitMsK : jBurst ? kJBurstMs : pBurst ? pBurstMs : 0.0f;
+    Event back{release + (vBackMs >= 0 ? vBackMs : slitDelay + rel.acMs + 10.0f) * ms};
     back.lineFricMul = 1.0f;
     // (P agent 10 round K, lab; < 0: 1) a p before l ɹ: the frication gain from here to the puff's end x LINE_P_LIQ_FRIC
     // (the liquid's hump hisses with the puff's flow through it: a tongue-body noise, the k's cue).
@@ -12810,7 +12851,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     burst.acMs = 3;
     addEvent(burst);
     Event narrow{release + kLineBurstMs * ms};
-    narrow.ac = tract_ == Tract::Line ? lineSlit(*next, nextAero.ac) : nextAero.ac;  // (the table's 0.1 cm^2 left the f of "not forget" leaking 380 cm^3/s)
+    narrow.ac = rel.ac;  // preserve rel.ac (including LINE_STOP_DH_AC and lineSlit)
     narrow.acMs = 8;
     addEvent(narrow);
   }

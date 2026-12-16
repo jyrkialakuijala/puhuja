@@ -98,7 +98,14 @@ float VocalFolds::step(float dt, const Input& in) {
     } else {
       const float vel = u_ / a1;
       pm1 = in.ps - 0.5f * kRho * vel * vel;
-      pm2 = in.p1;
+      // Converging glottis (a2 < a1): flow separates after mass 2, so mass 2
+      // sees Bernoulli pressure rather than downstream p1 (Ishizaka-Flanagan Eq. 40).
+      if (a2 < a1) {
+        const float vel2 = u_ / a2;
+        pm2 = in.ps - 0.5f * kRho * vel2 * vel2;
+      } else {
+        pm2 = in.p1;
+      }
     }
     if (h != p1LpH_) p1LpH_ = h, p1LpA_ = 1.0f - std::exp(-2.0f * kPi * kP1SupHz * h);
     p1Lp_ += p1LpA_ * (in.p1 - p1Lp_);
