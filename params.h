@@ -14,6 +14,8 @@
 
 #include <unistd.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -172,5 +174,44 @@ struct VoiceKnob {
   }
   float operator()(bool female) const { return female ? f : m; }
 };
+
+// PUHUJA_PARAM_SCHEMA=file: log typed parameter metadata ("name\tkind\tdefault\tlo\thi\tsearchable")
+// so optimizers never treat flags, enums, or pinned voice-identity knobs (e.g., F0) as unconstrained floats.
+inline void paramSchemaLog(const char* name, const char* kind, float def, float lo, float hi, bool searchable) {
+  static FILE* f = [] { const char* p = std::getenv("PUHUJA_PARAM_SCHEMA"); return p ? std::fopen(p, "a") : nullptr; }();
+  if (!f) return;
+  static std::mutex mu;
+  static std::set<std::string> seen;
+  std::lock_guard<std::mutex> lock(mu);
+  if (seen.insert(name).second) {
+    std::fprintf(f, "%s\t%s\t%.9g\t%.9g\t%.9g\t%d\n", name, kind, def, lo, hi, searchable ? 1 : 0);
+    std::fflush(f);
+  }
+}
+
+// Boolean switch knob (never searched as a continuous float).
+inline bool paramFlag(const char* name, bool def) {
+  const float d = def ? 1.0f : 0.0f;
+  paramSchemaLog(name, "flag", tunedDefault(name, d), 0.0f, 1.0f, false);
+  return param(name, d) > 0.5f;
+}
+
+// Discrete integer mode / index knob clamped to [lo, hi] (never searched continuously).
+inline int paramEnum(const char* name, int def, int lo, int hi) {
+  const float d = static_cast<float>(def);
+  paramSchemaLog(name, "enum", tunedDefault(name, d), static_cast<float>(lo), static_cast<float>(hi), false);
+  const int v = static_cast<int>(std::lround(param(name, d)));
+  return std::clamp(v, lo, hi);
+}
+
+// Continuous physiological / acoustic parameter clamped to [lo, hi].
+// Set searchable=false for speaker-identity anchors (such as base F0) that optimizers must not drift.
+inline float paramPhysVoice(const char* name, float def, float lo, float hi, bool female, bool searchable = true) {
+  paramSchemaLog(name, "phys", tunedDefault(name, def, female), lo, hi, searchable);
+  return std::clamp(param(name, def, female), lo, hi);
+}
+inline float paramPhys(const char* name, float def, float lo, float hi, bool searchable = true) {
+  return paramPhysVoice(name, def, lo, hi, paramVoiceFemale(), searchable);
+}
 
 #endif  // PUHUJA_PARAMS_H_

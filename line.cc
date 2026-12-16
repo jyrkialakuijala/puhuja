@@ -431,6 +431,8 @@ void VocalTractLine::setOralHfMix(float consBw, float openness) {  // (round AB 
 void VocalTractLine::init(float fs, float nasalScale) {
   fs_ = fs;
   dt_ = 1.0f / (TransmissionLine::kSubsteps * fs);
+  for (auto& ch : artics_) ch = ArticChannel{};
+  humpAc_ = 2.0f;
   oral_.init(17.5f, fs, kOralSections);
   nasal_.init(nasalScale == 1.0f ? kNasalLength : nasalScale * kNasalLength, fs, kNasalSections);
   // LINE_NASAL_SPLIT 1: two passages from the choanae on (line.h, nasR_); LINE_NASAL_LEN_ASYM: the right one this much
@@ -571,13 +573,6 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
   // depth. The constriction's own area, humpAc_, closes at once, opens fast
   // to kHumpFastTo, the acoustic release, and from there slowly.)
   const float step = 4.0f / (fs_ * 0.001f);  // this is called every 4th sample: ms per call
-  if (ac <= humpAc_) humpAc_ = ac;
-  else if (humpAc_ < kHumpFastTo) humpAc_ += (std::min(ac, kHumpFastTo) - humpAc_) * std::min(1.0f, step / 6.0f);
-  else humpAc_ += (ac - humpAc_) * std::min(1.0f, step / kHumpReleaseMs);
-  const float acH = humpAc_;
-  const float depth = 1.0f - std::clamp((acH - 0.7f) / 0.3f, 0.0f, 1.0f);
-  // The lips rounded over the last 1.5 cm (ʃ: its front cavity needs the
-  // rounding to sit near 2.5-3.5 kHz; open-lipped the hiss peaked at 10 kHz).
   // LINE_LIP_CAP_GLIDE_MS (0: at once; 2026-11-23; 10 since 2026-11-25): the rounding comes and goes over this long (in log area). At once,
   // the lips of a sh went 1.5 -> 5.7 cm^2 in one step where it met an n, under the hiss: a 4 ms full-band click.
   // Keep gliding even when depth == 0 (vowels) so lipCapLn_ does not stay frozen until the next consonant.
@@ -588,30 +583,22 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     lipCapLn_ += (target - lipCapLn_) * std::min(1.0f, step / kLipGlideMs);
     lipCap = lipCapLn_ < 2.07f ? std::exp(lipCapLn_) : -1.0f;  // (ln 8 = 2.079: open)
   }
-  if (x >= 0 && depth > 0) {
-    // (floor 0.01 cm^2 let 35 cm^3/s leak through every stop closure, Re 2400:
-    // a faint hiss in each closure; 0.002 leaks 7 cm^3/s, below the gate)
+  static const float kPostChHw = param("LINE_POST_CH_HW", 0.0f), kPostChFlat = param("LINE_POST_CH_FLAT", 0.55f);
+  static const float kPostHwRef = param("LINE_POST_HW", 4.059699f);
+  auto applyHump = [&](float cx, float acH, float depth, float hwIn, float normIn, float* outXc, float* outHw) {
     const float acEff = std::max(acH, kClosureMin);
-    const float xc = x * shapeLength;
-    // LINE_POST_CH_HW (cm, 0: off; 2026-11-23): the post-alveolar groove (the hump of LINE_POST_HW, 4 cm each way) as a
-    // channel instead: this half-width, its middle share LINE_POST_CH_FLAT at the constriction's area, cos^2 ends. The
-    // 8 cm log-area hump is an exponential horn (flare 1.45 / cm, cutoff m c / 4 pi = 4 kHz): above 4-5 kHz nothing
-    // reflects at it, the sh's hiss took the whole tract's modes (a comb every c / 2L = 1.05 kHz up to 12 kHz) and its
-    // source, at the hump's edge, sat at the lips.
-    static const float kPostChHw = param("LINE_POST_CH_HW", 0.0f), kPostChFlat = param("LINE_POST_CH_FLAT", 0.55f);
-    // (by how far the half-width, which glides, is on its way from 1 cm to the groove's: no step where a sh meets an n)
-    static const float kPostHwRef = param("LINE_POST_HW", 4.059699f);
-    const float postW = kPostChHw > 0 && kPostHwRef > 1.0f ? std::clamp((humpHw_ - 1.0f) / (kPostHwRef - 1.0f), 0.0f, 1.0f) : 0.0f;
-    const float hwEff = postW > 0 ? 1.0f + postW * (kPostChHw - 1.0f) : humpHw_, flatEff = postW * kPostChFlat;
+    const float xc = cx * shapeLength;
+    const float postW = kPostChHw > 0 && kPostHwRef > 1.0f ? std::clamp((hwIn - 1.0f) / (kPostHwRef - 1.0f), 0.0f, 1.0f) : 0.0f;
+    const float hwEff = postW > 0 ? 1.0f + postW * (kPostChHw - 1.0f) : hwIn, flatEff = postW * kPostChFlat;
     float gNorm = 1.0f;  // LINE_HUMP_NORM: 1 / (the largest sampled cos)^k
-    const float humpNorm = humpNorm_ >= 0 ? humpNorm_ : kHumpNorm;  // (setHumpNorm: a p's release into l ɹ, LINE_P_LIQ_NORM)
+    const float humpNorm = normIn >= 0 ? normIn : kHumpNorm;
     if (humpNorm > 0) {
-      float dmin = std::fabs((std::floor(xc / oral_.dx()) + 0.5f) * oral_.dx() - xc) / hwEff;  // the nearest centre
+      float dmin = std::fabs((std::floor(xc / oral_.dx()) + 0.5f) * oral_.dx() - xc) / hwEff;
       if (flatEff > 0) dmin = std::max(0.0f, dmin - flatEff) / (1.0f - flatEff);
       const float gmax = std::cos(0.5f * kPiL * std::min(dmin, 1.0f));
       if (gmax > 1e-3f) gNorm = std::pow(gmax, -humpNorm);
     }
-    const float lnC = std::log(acEff);  // (loop-invariant)
+    const float lnC = std::log(acEff);
     for (int k = 0; k < oral_.sections(); ++k) {
       float d = ((k + 0.5f) * oral_.dx() - xc) / hwEff;
       if (std::fabs(d) >= 1.0f) continue;
@@ -620,29 +607,95 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
       const float lnA = std::log(a[k]);
       if (lnC < lnA) a[k] = std::exp(lnA + (lnC - lnA) * g * g * depth);
     }
-    // The turbulence source sits where the jet leaves the constriction and
-    // meets the wide section again (~1.2 cm past the centre): a dipole at a
-    // tiny-area interface moves almost no flow (cU ~ A), downstream it does.
-    // The Reynolds number is the constriction's own (flow through its centre).
-    if (lipCap > 0) {
-      const float round = depth;
-      const float lnC = std::log(lipCap);  // (loop-invariant)
-      for (int k = 0; k < oral_.sections(); ++k) {
-        if ((k + 0.5f) * oral_.dx() < shapeLength - 1.5f) continue;
-        const float lnA = std::log(a[k]);
-        if (lnC < lnA) a[k] = std::exp(lnA + (lnC - lnA) * round);
+    *outXc = xc;
+    *outHw = hwEff;
+  };
+  static const bool kMultiConstr = paramFlag("LINE_MULTI_CONSTR", false);
+  if (kMultiConstr) {
+    static const float kDorsalMax = paramPhys("LINE_MULTI_CONSTR_DORSAL_MAX", 0.70f, 0.50f, 0.80f);
+    static const float kLabialMin = paramPhys("LINE_MULTI_CONSTR_LABIAL_MIN", 0.94f, 0.88f, 0.99f);
+    const int act = x < 0 ? -1 : x >= kLabialMin ? 2 : x >= kDorsalMax ? 1 : 0;
+    float minAc = 2.0f;
+    for (int c = 0; c < 3; ++c) {
+      ArticChannel& ch = artics_[c];
+      const float targetAc = c == act ? ac : 2.0f;
+      if (c == act) {
+        ch.x = x;
+        ch.hw = humpHw_;
+        ch.soft = closureSoft_;
+        ch.norm = humpNorm_;
       }
+      if (targetAc <= ch.ac) ch.ac = targetAc;
+      else if (ch.ac < kHumpFastTo) ch.ac += (std::min(targetAc, kHumpFastTo) - ch.ac) * std::min(1.0f, step / 6.0f);
+      else ch.ac += (targetAc - ch.ac) * std::min(1.0f, step / kHumpReleaseMs);
+      if (c != act && ch.ac >= 1.999f) ch.x = -1.0f;
+      if (ch.x >= 0) minAc = std::min(minAc, ch.ac);
     }
-    // A soft closure: the hump's sections lose closureSoft_ times more.
-    {
+    humpAc_ = minAc;
+    oral_.setSectionLoss(0, 0, 1.0f);
+    float bestAc = 1e9f, bestXc = 0.0f, bestHw = 1.0f, maxDepth = 0.0f;
+    for (int c = 0; c < 3; ++c) {
+      const ArticChannel& ch = artics_[c];
+      if (ch.x < 0) continue;
+      const float depth = 1.0f - std::clamp((ch.ac - 0.7f) / 0.3f, 0.0f, 1.0f);
+      if (depth <= 0.0f) continue;
+      float xc = 0.0f, hwEff = 1.0f;
+      applyHump(ch.x, ch.ac, depth, ch.hw, ch.norm, &xc, &hwEff);
       const int k0 = std::max(1, static_cast<int>((xc - hwEff) / oral_.dx()));
       const int k1 = std::min(oral_.sections(), static_cast<int>((xc + hwEff) / oral_.dx()) + 1);
-      oral_.setSectionLoss(k0, k1, depth > 0.5f ? closureSoft_ : 1.0f);
+      oral_.addSectionLoss(k0, k1, depth > 0.5f ? ch.soft : 1.0f);
+      maxDepth = std::max(maxDepth, depth);
+      if (ch.ac < bestAc) {
+        bestAc = ch.ac;
+        bestXc = xc;
+        bestHw = hwEff;
+      }
     }
-    noiseK_ = std::min(oral_.sections() - 2, static_cast<int>((xc + kNoiseDx + hwEff) / oral_.dx()));  // (-1: at the last interface, the lip load took the drive: "votes" lost its s)
-    noiseKc_ = std::min(oral_.sections() - 1, static_cast<int>(xc / oral_.dx()));
+    if (maxDepth > 0.0f) {
+      if (lipCap > 0) {
+        const float lnC = std::log(lipCap);
+        for (int k = 0; k < oral_.sections(); ++k) {
+          if ((k + 0.5f) * oral_.dx() < shapeLength - 1.5f) continue;
+          const float lnA = std::log(a[k]);
+          if (lnC < lnA) a[k] = std::exp(lnA + (lnC - lnA) * maxDepth);
+        }
+      }
+      noiseK_ = std::min(oral_.sections() - 2, static_cast<int>((bestXc + kNoiseDx + bestHw) / oral_.dx()));
+      noiseKc_ = std::min(oral_.sections() - 1, static_cast<int>(bestXc / oral_.dx()));
+    }
+  } else {
+    if (ac <= humpAc_) humpAc_ = ac;
+    else if (humpAc_ < kHumpFastTo) humpAc_ += (std::min(ac, kHumpFastTo) - humpAc_) * std::min(1.0f, step / 6.0f);
+    else humpAc_ += (ac - humpAc_) * std::min(1.0f, step / kHumpReleaseMs);
+    const float acH = humpAc_;
+    const float depth = 1.0f - std::clamp((acH - 0.7f) / 0.3f, 0.0f, 1.0f);
+    if (x >= 0 && depth > 0) {
+      float xc = 0.0f, hwEff = 1.0f;
+      applyHump(x, acH, depth, humpHw_, humpNorm_, &xc, &hwEff);
+      // The turbulence source sits where the jet leaves the constriction and
+      // meets the wide section again (~1.2 cm past the centre): a dipole at a
+      // tiny-area interface moves almost no flow (cU ~ A), downstream it does.
+      // The Reynolds number is the constriction's own (flow through its centre).
+      if (lipCap > 0) {
+        const float round = depth;
+        const float lnC = std::log(lipCap);  // (loop-invariant)
+        for (int k = 0; k < oral_.sections(); ++k) {
+          if ((k + 0.5f) * oral_.dx() < shapeLength - 1.5f) continue;
+          const float lnA = std::log(a[k]);
+          if (lnC < lnA) a[k] = std::exp(lnA + (lnC - lnA) * round);
+        }
+      }
+      // A soft closure: the hump's sections lose closureSoft_ times more.
+      {
+        const int k0 = std::max(1, static_cast<int>((xc - hwEff) / oral_.dx()));
+        const int k1 = std::min(oral_.sections(), static_cast<int>((xc + hwEff) / oral_.dx()) + 1);
+        oral_.setSectionLoss(k0, k1, depth > 0.5f ? closureSoft_ : 1.0f);
+      }
+      noiseK_ = std::min(oral_.sections() - 2, static_cast<int>((xc + kNoiseDx + hwEff) / oral_.dx()));  // (-1: at the last interface, the lip load took the drive: "votes" lost its s)
+      noiseKc_ = std::min(oral_.sections() - 1, static_cast<int>(xc / oral_.dx()));
+    }
+    if (!(x >= 0 && depth > 0)) oral_.setSectionLoss(0, 0, 1.0f);
   }
-  if (!(x >= 0 && depth > 0)) oral_.setSectionLoss(0, 0, 1.0f);
   oral_.setAreas(a);
   velumK_ = std::min(oral_.sections() - 2, static_cast<int>(0.55f * oral_.sections()));
   // The port's area: never shut by a switch, the orifice loss closes it. It glides to the new value over the substeps

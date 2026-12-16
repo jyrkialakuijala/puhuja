@@ -791,6 +791,33 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
             if (j + 1 == tok.size() && baseName(tok[j]) == "S") whole *= kPreFinalSWhole;
           }
         }
+        // Clinical pre-fortis / pre-lenis clipping across all word-final obstruent codas
+        // (including after sonorants r/l/n/m/ŋ and in plural/past clusters like "caps"/"cabs", "cart"/"card"):
+        // human English vowel duration before voiceless vs voiced codas is ~0.65-0.75 (puhuja baseline ~0.95).
+        // Default 1.0 = unchanged; try EN_PRE_FORTIS_WHOLE=0.80 EN_PRE_LENIS_WHOLE=1.10 for A/B listening.
+        {
+          static const float kPreFortisWhole = paramPhys("EN_PRE_FORTIS_WHOLE", 1.0f, 0.55f, 1.15f);
+          static const float kPreLenisWhole = paramPhys("EN_PRE_LENIS_WHOLE", 1.0f, 0.85f, 1.45f);
+          if (kPreFortisWhole != 1.0f || kPreLenisWhole != 1.0f) {
+            size_t j = i + 1;
+            if (j < tok.size()) {
+              const std::string sb = baseName(tok[j]);
+              if (sb == "R" || sb == "L" || sb == "N" || sb == "M" || sb == "NG") ++j;
+            }
+            if (j < tok.size()) {
+              const std::string c1 = baseName(tok[j]);
+              const bool atEnd = j + 1 == tok.size();
+              const bool clusterEnd = j + 2 == tok.size() && (baseName(tok[j + 1]) == "S" || baseName(tok[j + 1]) == "Z" ||
+                                                              baseName(tok[j + 1]) == "T" || baseName(tok[j + 1]) == "D");
+              if (atEnd || clusterEnd) {
+                const bool fortis = isVoicelessPlosive(c1) || c1 == "F" || c1 == "TH" || c1 == "S" || c1 == "SH" || c1 == "CH";
+                const bool lenis = isVoicedPlosive(c1) || isVoicedFricative(c1) || c1 == "JH";
+                if (fortis) whole *= kPreFortisWhole;
+                else if (lenis) whole *= kPreLenisWhole;
+              }
+            }
+          }
+        }
         // The vowel before a ŋ in the same word x EN_PRE_NG_VOWEL_LEN (lab knob 2026-11-11, NG agent 3; 1: as before): the
         // vowel carries the velar pinch (F2 and F3 converging into the ŋ), the cue that tells ŋ from n.
         if (i + 1 < tok.size() && baseName(tok[i + 1]) == "NG") {
@@ -4758,9 +4785,19 @@ void EnglishReader::pushRead(std::string_view input) {
         sayPhrase(static_cast<char>(c));
         commaRun_ = 0;
         // Pause hierarchy: a sentence end is never a shorter break than a
-        // comma inside the sentence.
+        // comma inside the sentence. EN_SENT_COMMA_RATIO (> 0, e.g. 1.7) enforces
+        // a human sentence-to-comma pause ratio (baseline ~1.13 vs human 1.6-2.0).
         // (a one-word sentence, the dictionary stream's "Word.", keeps its pause)
-        pauseScaled(std::max(static_cast<int>(kSentencePauseStops * vary + 0.5f), maxCommaStops_), multiWord ? 1 : 4);
+        static const float kSentCommaRatio = paramPhys("EN_SENT_COMMA_RATIO", 0.0f, 0.0f, 3.0f);
+        static const float kCommaScaleRef = param("EN_PAUSE_COMMA_SCALE", 0.7f);
+        static const float kSentScaleRef = param("EN_PAUSE_SENT_SCALE", 0.6f);
+        int sentStops = std::max(static_cast<int>(kSentencePauseStops * vary + 0.5f), maxCommaStops_);
+        if (multiWord && kSentCommaRatio > 0.0f && kSentScaleRef > 0.0f) {
+          const float refCommaScaled = std::max(maxCommaStops_, kCommaPauseStops) * kCommaScaleRef;
+          const int minSentRaw = static_cast<int>(std::lround(refCommaScaled * kSentCommaRatio / kSentScaleRef));
+          sentStops = std::max(sentStops, minSentRaw);
+        }
+        pauseScaled(sentStops, multiWord ? 1 : 4);
         maxCommaStops_ = 0;
         // A breath before every sentence (the user's choice; goog.wav's
         // sentence gaps: median 0.43 s), taken when the next one starts:

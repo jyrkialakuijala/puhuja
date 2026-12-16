@@ -93,6 +93,10 @@ class TransmissionLine {
   // Extra loss over sections [k0, k1): a soft closure (the lips' or tongue's
   // tissue damping the tube where it is shut). Takes effect at the next setAreas.
   void setSectionLoss(int k0, int k1, float mul) { for (int k = 0; k < kMaxSections; ++k) lossMul_[k] = (k >= k0 && k < k1) ? mul : 1.0f; }
+  void addSectionLoss(int k0, int k1, float mul) {
+    const int lo = std::max(0, k0), hi = std::min(kMaxSections, k1);
+    for (int k = lo; k < hi; ++k) lossMul_[k] = std::max(lossMul_[k], mul);
+  }
   void setViscLoss(float mul) { viscLoss_ = mul; }
   void setHfLoss(float bandwidthHz, float cornerHz);  // the losses that grow with frequency (after init)
   void setHfF2(float bwHzAt8k) { hfF2Bw_ = bwHzAt8k; }  // a loss ~ f^2: this many Hz of bandwidth at 8 kHz (0: none)
@@ -451,6 +455,17 @@ class VocalTractLine {
   bool chestApart_ = false;
   LineLowPass chestLp1_, chestLp2_;
   float chestAcc_ = 0, chestPrev_ = 0, chestOut_ = 0;
+  // LINE_MULTI_CONSTR (0: single sliding hump as before; 1: three independent
+  // articulators — dorsal < 0.70, coronal 0.70..0.94, labial >= 0.94 — that
+  // close and release in parallel without sliding across the tract).
+  struct ArticChannel {
+    float x = -1.0f;
+    float ac = 2.0f;
+    float hw = 1.0f;
+    float soft = 1.0f;
+    float norm = -1.0f;
+  };
+  ArticChannel artics_[3];
 };
 
 }  // namespace puhuja

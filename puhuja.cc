@@ -13584,8 +13584,16 @@ float Synth::tick() {
     // (only into a slit or another closure, LINE_X_ARTIC_SHUT_OPEN 0: a stop released into an l, an r or a vowel opens
     // where it is. Without this "blue" and "brick" released their b at the tongue's place, 252ea2e.)
     static const bool kShutOpen = param("LINE_X_ARTIC_SHUT_OPEN", 0.0f) > 0;
+    static const bool kMultiConstr = paramFlag("LINE_MULTI_CONSTR", false);
+    static const float kMultiDorsalMax = paramPhys("LINE_MULTI_CONSTR_DORSAL_MAX", 0.70f, 0.50f, 0.80f);
+    static const float kMultiLabialMin = paramPhys("LINE_MULTI_CONSTR_LABIAL_MIN", 0.94f, 0.88f, 0.99f);
+    auto articZone = [&](float px) { return px < 0 ? -1 : px >= kMultiLabialMin ? 2 : px >= kMultiDorsalMax ? 1 : 0; };
     const bool shutTo = kShutOpen || lineAcTo_ == 0 || (lineXShutEv_ && lineAcTo_ >= 0 && lineAcTo_ < kLineXArticOpenArea);
     if (t_ < lineXHoldUntil_) {
+    } else if (kMultiConstr && lineXTarget_ >= 0 && articZone(lineX_) != articZone(lineXTarget_)) {
+      // Independent dorsal/coronal/labial channels in VocalTractLine let the previous articulator
+      // release smoothly in place while the new articulator begins closing immediately.
+      lineX_ = lineXTarget_, lineXArtic_ = false, lineXShutGo_ = false;
     } else if (kLineXSnapArea > 0 && ac > kLineXSnapArea && lineXSnapOk_) lineX_ = lineXTarget_, lineXArtic_ = false;
     else if (lineXArtic_ && ac < kLineXArticShutArea && shutTo && kLineXArticShutMs <= 0) lineX_ = lineXTarget_, lineXArtic_ = false;
     else if (lineXArtic_ && ((ac < kLineXArticShutArea && shutTo) || lineXShutGo_)) {
