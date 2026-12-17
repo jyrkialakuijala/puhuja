@@ -140,7 +140,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_16_HL", -1.04545102f},  // force1 (2026-12-04)
     {"EN_ACC_DIP_ST_F", 5.54938957f},  // force1 (2026-12-04)
     {"LINE_CAV_4_HL", -0.143411762f},  // force1 (2026-12-04)
-    {"RED_S_N_W", 0.14150944f},  // force2 (2026-12-05)
+    {"RED_S_N_W", 0.150000006f},  // fast5 (2026-12-17)
   };
   return m;
 }
