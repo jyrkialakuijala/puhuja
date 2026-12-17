@@ -23,7 +23,7 @@ constexpr float kM2PiL = -2.0f * kPiL;
 // resistance (dyn s/cm^3), stiffness (dyn/cm^3).
 const float kLungR = param("LINE_LUNG_R", 7.5780698f) /* cost 852 composite 23.90/26.04 92b-cheap9 */, kLungRInv = 1.0f / kLungR;  // the respiratory system's DC resistance (dyn s/cm^5)
 const float kWallMass = param("LINE_WALL_M", 0.98594326f) /* cost 852 composite 23.90/26.04 92b-cheap9 */, kWallMassInv = 1.0f / kWallMass;
-const float kNoiseSt = param("LINE_NOISE_ST", 0.07503119f);         // Strouhal number of the noise corners (0: the fixed LINE_NOISE_HP; 0.1 on 2026-11-04: the s spectrum near the reference readings', word test neutral)
+const float kNoiseSt = param("LINE_NOISE_ST", 0.070784144f);         // Strouhal number of the noise corners (0: the fixed LINE_NOISE_HP; 0.1 on 2026-11-04: the s spectrum near the reference readings', word test neutral)
 const float kNoiseLpRatio = param("LINE_NOISE_LPR", 9.6152113f);  // (2.5 -> 10 on 2026-11-04: in a 1.3-octave band the noise's peak hopped 0.30 octave per 10 ms frame, the readers' 0.06-0.08: the "zipping, zonking, pinging" Jyrki heard; at 10: 0.11; word test neutral)
 const float kNoiseStSmoothGMs = param("LINE_NOISE_ST_SMOOTH_G_MS", 15.001933f);  // 2026-11-05: the glottal jet's corner smoothed over this alone (ms; < 0: LINE_NOISE_ST_SMOOTH_MS). Its corner zips 200 <-> 12000 Hz once per pitch period in every voiced sound.
 const float kNoiseStSmoothFMs = param("LINE_NOISE_ST_SMOOTH_F_MS", -1.0f);  // ... the constriction's jet's
@@ -1589,7 +1589,7 @@ void VocalTractLine::nasalAreas(float portA, float cavA, float nostA, float endX
 void VocalTractLine::nasalSinuses(float vx1, float vx2, float qx, bool init) {
   const float v1 = param("LINE_SINUS1_V", 20.431513f), a1 = param("LINE_SINUS1_A", 0.098856103f), l1 = param("LINE_SINUS1_L", 0.6242561f);
   const float v2 = param("LINE_SINUS2_V", 0.0f), a2 = param("LINE_SINUS2_A", 0.09755848f), l2 = param("LINE_SINUS2_L", 0.48846771f);
-  const float q = param("LINE_SINUS_Q", 5.3f) * qx;
+  const float q = param("LINE_SINUS_Q", 5.618f) * qx;
   // The maxillary pair as two cavities, one LINE_SINUS1_SPLIT times the other's volume (0: one cavity for both).
   // Jyrki 2026-11-10: "make one sinus 12 % larger in volume than the other". Each half gets half the neck, so the
   // pair's mean resonance stays near the single cavity's and the two zeros part by sqrt(split).

@@ -26,7 +26,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_10_FA", 0.449146883f},
     {"LINE_CAV_10_FL", 0.710911393f},  // force2 (2026-12-06)
     {"LINE_CAV_11_FA", -0.180531219f},
-    {"LINE_CAV_11_FL", -0.549784358f},  // force2 (2026-12-05)
+    {"LINE_CAV_11_FL", -0.518664489f},  // fast4 (2026-12-17)
     {"LINE_CAV_11_HA", 0.232067825f},
     {"LINE_CAV_12_FA", -0.380344693f},
     {"LINE_CAV_12_FL", -0.659646676f},
@@ -37,7 +37,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_14_FA", -0.196082872f},
     {"LINE_CAV_14_FL", -0.0195905548f},
     {"LINE_CAV_14_HL", 0.806874037f},
-    {"LINE_CAV_16_FA", -0.156658016f},  // force2 (2026-12-05)
+    {"LINE_CAV_16_FA", -0.147790581f},  // fast4 (2026-12-16)
     {"LINE_CAV_16_FL", -0.776623548f},
     {"LINE_CAV_16_HA", -0.414881408f},
     {"LINE_CAV_1_FL", 0.180880255f},  // force2 (2026-12-05)
@@ -72,7 +72,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LIQ_RC_APH", 0.585995378f},
     {"LIQ_RC_LIPA", 0.944742613f},  // force2 (2026-12-05)
     {"LIQ_RC_LIPL", 1.08955974f},
-    {"LIQ_R_LIPL", 1.0264461f},
+    {"LIQ_R_LIPL", 1.08803287f},  // fast4 (2026-12-16)
     {"LIQ_W_APH", 0.954823953f},
     {"LIQ_W_LIPA", 1.09931291f},
     {"LIQ_W_LIPL", 0.946931811f},
@@ -81,13 +81,13 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"RED_I_N_PAL", 0.965984226f},
     {"RED_I_N_VEL", 0.935625222f},
     {"RED_I_P_L", 1.05291677f},
-    {"RED_I_P_R", 0.824325213f},
+    {"RED_I_P_R", 0.777665295f},  // fast4 (2026-12-16)
     {"RED_I_P_W", 0.541296661f},
     {"RED_S_N_COR", 0.487793949f},
     {"RED_S_N_L", 1.01909375f},
     {"RED_S_N_PAL", 0.377568552f},
     {"RED_S_N_V", 1.1031792f},
-    {"RED_S_N_VEL", 0.0951722629f},
+    {"RED_S_N_VEL", 0.0897851537f},  // fast4 (2026-12-16)
     {"RED_S_P_COR", 0.286075177f},
     {"RED_S_P_R", 0.105216203f},
     {"RED_S_P_V", 0.523298179f},  // force2 (2026-12-06)
