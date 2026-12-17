@@ -73,6 +73,7 @@ struct LarynxControl {
   double t = 0;        // time (samples), for sub-sample closure timing
   float f0 = 100;      // the pitch aimed at (Hz): melody, micro-intonation and the slow
                        // tension that abduction adds; the model's pitch control follows it
+  float f0Track = 0;   // note-center pitch for the pitch-correction ear (> 0: decouples vibrato from pitchCorr_)
   float f0Wave = 100;  // the pitch of a drawn waveform (Hz): f0 with the fast aerodynamic effects
   float phase = 0;     // the commanded pitch phase (0..1) and its step, for the drawn waveforms
   float phaseStep = 0;
@@ -87,6 +88,7 @@ struct LarynxControl {
   float bw[3] = {80, 100, 120};
   float vibDrive = 0;  // the aerodynamic vibration estimate (0..1) for the drawn waveforms
   bool female = false;  // (round Z VQ: per-voice source shelves)
+  float womanBlend = -1.0f;  // continuous male..female blend [0, 1] (< 0: use female ? 1 : 0)
   float shelfScale = 1;  // round AA VQ2: the source shelves' dB x this (LARYNX_SRC_SHELF_OPEN: vowels only)
   float creakJ = 0, creakS = 0;  // round AC CREAK agent31: extra per-cycle tension / pressure deviation (creak; 0: none)
   float diplo = 0;  // round AC CREAK agent31: alternate cycles' pressure +-diplo (and tension +-CREAK_DIPLO_Q x diplo): creak's period doubling

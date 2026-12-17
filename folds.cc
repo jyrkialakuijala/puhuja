@@ -70,7 +70,7 @@ float VocalFolds::step(float dt, const Input& in) {
       u_ = 0;
     } else {
       const float A = 0.5f * kRho / (amin * amin);
-      const float B = kInertance / h;
+      const float B = kInertance / h + in.tractZ;
       const float C = B * u_ + drive;
       // Root of A u^2 + B u - C = 0 in the cancellation-free form.
       u_ = C <= 0 ? 0.0f : 2 * C / (B + std::sqrt(B * B + 4 * A * C));
@@ -86,7 +86,7 @@ float VocalFolds::step(float dt, const Input& in) {
       // 0.06 cm^2: a flat-topped pulse with no 2nd harmonic, a hollow voice).
       const float af = sm > 30.0f * kRound ? sm : kRound * std::log1p(std::exp(sm / kRound));
       const float A = 0.5f * kRho / (af * af + 1e-12f);
-      const float B = kInertance / h;
+      const float B = kInertance / h + in.tractZ;
       const float C = B * uOut_ + drive;
       uOut_ = C <= 0 ? 0.0f : 2 * C / (B + std::sqrt(B * B + 4 * A * C));
     }
@@ -107,7 +107,7 @@ float VocalFolds::step(float dt, const Input& in) {
         pm2 = in.p1;
       }
     }
-    if (h != p1LpH_) p1LpH_ = h, p1LpA_ = 1.0f - std::exp(-2.0f * kPi * kP1SupHz * h);
+    if (h != p1LpH_) p1LpH_ = h, p1LpA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * kP1SupHz * h));
     p1Lp_ += p1LpA_ * (in.p1 - p1Lp_);
     const float pRef = kP1Sup * p1Lp_;
     const float f1 = kLength * kD1 * (pm1 - pRef);

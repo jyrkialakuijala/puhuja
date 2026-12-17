@@ -47,6 +47,7 @@ class VocalFolds {
     // and deep, a long contact; > 1: a thin edge's short one). 0, 0, 1, 1, 1: as built.
     float restLow = 0, restTop = 0, depth = 1, shear = 1, collision = 1;
     bool female = false;  // the voice, for the knobs with a value per voice (VoiceKnob: STRING_BULGE_HZ)
+    float tractZ = 0.0f;  // instantaneous tract wave impedance dp/du (dyn s/cm^5) for implicit Schur coupling (LINE_SCHUR_GLOTTIS)
   };
 
   void reset();

@@ -3,16 +3,19 @@
 #ifndef PUHUJA_FASTMATH_H_
 #define PUHUJA_FASTMATH_H_
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 
 namespace puhuja {
 
-// exp(x) for the log areas (|x| < ~10): 2^n x a degree-6 polynomial on [-ln2/2, ln2/2]; relative error ~2e-7.
+// exp(x) for the log areas (clamped to [-87, 88] so exponent bits never wrap or UB):
+// 2^n x a degree-6 polynomial on [-ln2/2, ln2/2]; relative error ~2e-7.
 // Branch-free and call-free, so the sections loop vectorizes (AVX-512: 16 points per instruction).
 inline float fastExp(float x) {
-  const float n = std::nearbyint(x * 1.44269504f);
+  x = std::min(std::max(x, -87.0f), 88.0f);
+  const float n = std::floor(x * 1.44269504f + 0.5f);  // rounding-mode-independent
   const float r = x - n * 0.693145752f - n * 1.42860677e-6f;
   float p = 1.0f / 720.0f;
   p = p * r + 1.0f / 120.0f;
@@ -21,9 +24,9 @@ inline float fastExp(float x) {
   p = p * r + 0.5f;
   p = p * r + 1.0f;
   p = p * r + 1.0f;
-  const int32_t e = static_cast<int32_t>(n) + 127;
+  const uint32_t e = static_cast<uint32_t>(static_cast<int32_t>(n) + 127);
   float scale;
-  const int32_t bits = e << 23;
+  const uint32_t bits = e << 23;  // unsigned shift avoids C++17 signed-shift UB
   std::memcpy(&scale, &bits, 4);
   return p * scale;
 }

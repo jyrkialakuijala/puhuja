@@ -51,6 +51,17 @@ const float kClosureMin = param("LINE_CLOSURE_MIN", 0.002085935f);  // the small
 // taken at this frequency (mu = 1.86e-4 poise).
 const float kViscousHz = param("LINE_VISC_HZ", 1000.0f);
 constexpr float kMu = 1.86e-4f;
+// Applied-physics / CFD / FEM upgrades (on by default; set PHYS_UPGRADE=0 for legacy physics,
+// or toggle individual flags).
+const bool kPhysUpgrade = paramFlag("PHYS_UPGRADE", true);
+const bool kOriQuad = paramFlag("LINE_ORI_QUAD", kPhysUpgrade);            // exact implicit quadratic Borda-Carnot solve
+const bool kOriAsym = paramFlag("LINE_ORI_ASYM", kPhysUpgrade);            // asymmetric expansion (1.0) vs contraction loss
+const float kOriContractK = paramPhys("LINE_ORI_CONTRACT_K", 0.25f, 0.0f, 1.0f);  // minor-loss coeff for contractions
+const bool kAle = paramFlag("LINE_ALE", kPhysUpgrade);                     // ALE moving-boundary kinematic pumping -dx dA/dt
+const float kAlePump = paramPhys("LINE_ALE_PUMP", 0.25f, 0.0f, 1.5f);      // ALE kinematic pumping gain (bandlimited at 80 Hz)
+const bool kNoiseDipole = paramFlag("LINE_NOISE_DIPOLE", kPhysUpgrade);    // zero-monopole dipole noise + Curle U^3/d scaling
+const bool kTustinRad = paramFlag("LINE_TUSTIN_RAD", kPhysUpgrade);        // passive implicit Tustin lip radiation
+const bool kSqrtLoss = paramFlag("LINE_SQRT_LOSS", kPhysUpgrade);          // 2-pole passive sqrt(s) viscothermal wall loss
 }  // namespace
 
 // The losses that grow with frequency: the viscous loss above its reference
@@ -65,12 +76,27 @@ const float kHfBandwidth = param("LINE_HF_BW", 107.54065f) /* cost 5.31234567890
 const float kHfCorner = param("LINE_HF_FC", 3000.0f) /* cost 1814 run1-phon_err */;    // Hz
 
 void TransmissionLine::hfLoss(int nb) {
+  // 2-pole passive Foster rational sqrt(s) viscothermal boundary-layer loss (LINE_SQRT_LOSS).
+  // Exact implicit backward-Euler convex update: unconditionally passive and stable for any gSqrt_.
+  if (kSqrtLoss) {
+    constexpr float kW1 = 0.78f, kW2 = 1.85f, kWSum = kW1 + kW2;
+    for (int k = 1; k < n_; ++k) {
+      const float g = gSqrt_[k];
+      if (g > 0.0f) {
+        const float uNew = (u_[k] + g * (kW1 * uSqrt1_[k] + kW2 * uSqrt2_[k])) / (1.0f + g * kWSum);
+        u_[k] = uNew;
+        uSqrt1_[k] += sqrtA1_ * (uNew - uSqrt1_[k]);
+        uSqrt2_[k] += sqrtA2_ * (uNew - uSqrt2_[k]);
+      }
+    }
+  }
   // (setHfF2: a loss whose bandwidth grows as f^2, the flow diffusing along the line: u_k += D (u_{k-1} - 2 u_k + u_{k+1});
   // a mode of wavenumber 2 pi f / c decays at D (2 pi f dx / c)^2 per substep; no effect on a steady flow)
   if (hfF2Bw_ > 0) {
     const float w = 2.0f * kPiL * 8000.0f * dx_ / kC, d = std::min(0.4f, 2.0f * kPiL * hfF2Bw_ * dt_ / (w * w));
     float prev = u_[0];
-    for (int k = 1; k < nb; ++k) {
+    // Stop strictly before n_ so diffusion never corrupts u_[n_] (lips/glottis) or leaks into padded ghost cells.
+    for (int k = 1; k < n_; ++k) {
       const float cur = u_[k];
       u_[k] = cur + d * (prev - 2.0f * cur + u_[k + 1]);
       prev = cur;
@@ -86,7 +112,7 @@ void TransmissionLine::hfLoss(int nb) {
 
 void TransmissionLine::setHfLoss(float bandwidthHz, float cornerHz) {
   hfK_ = 2.0f * kPiL * bandwidthHz * dt_;
-  hfA_ = 1.0f - std::exp(kM2PiL * cornerHz * dt_);
+  hfA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(cornerHz) * dt_));
 }
 
 void TransmissionLine::init(float length, float fs, int sections) {
@@ -104,14 +130,54 @@ void TransmissionLine::init(float length, float fs, int sections) {
   for (int k = 0; k < kMaxSections; ++k) {
     a_[k] = aTarget_[k] = k < n_ ? 3.0f : 0.0f;
     aStep_[k] = 1;
-    wallV_[k] = wallX_[k] = 0;
+    wallV_[k] = wallX_[k] = pumpU_[k] = 0;
   }
-  for (int k = 0; k < kMaxSections + kBlock; ++k) u_[k] = p_[k] = uLp_[k] = 0;
+  for (int k = 0; k < kMaxSections + kBlock; ++k) {
+    u_[k] = p_[k] = uLp_[k] = 0;
+    oriFwd_[k] = oriRev_[k] = gSqrt_[k] = uSqrt1_[k] = uSqrt2_[k] = 0;
+  }
   hfK_ = 2.0f * kPiL * kHfBandwidth * dt_;
-  hfA_ = 1.0f - std::exp(kM2PiL * kHfCorner * dt_);
-  uL_ = uN_ = prevUN_ = radiated_ = 0;
+  hfA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(kHfCorner) * dt_));
+  sqrtA1_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 600.0 * dt_));
+  sqrtA2_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 4000.0 * dt_));
+  pumpA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 80.0 * dt_));
+  uL_ = uN_ = prevUN_ = radiated_ = subRef_ = 0;
+  hasPump_ = false;
   glideLeft_ = 0;
   exactRoots();
+  coefficients();
+}
+
+void TransmissionLine::glideStep() {  // one substep of the glide, then the coefficients
+  --glideLeft_;
+  const bool snapEnd = glideLeft_ == 0;
+  const float dxOld = dx_;
+  if (dxLeft_ > 0) { dx_ = --dxLeft_ > 0 ? dx_ + dxStep_ : dxGeo_; invDx_ = 1.0f / dx_; }  // (LINE_LEN_GLIDE)
+  if (kAle) {
+    const float invDt = 1.0f / dt_;
+    for (int k = 0; k < n_; ++k) {
+      const float aOld = a_[k];
+      const float aNew = snapEnd ? aTarget_[k] : aOld * aStep_[k];
+      a_[k] = aNew;
+      if (!snapEnd) {
+        invA_[k] *= invStep_[k];
+        sqrtA_[k] *= sqrtStep_[k];
+      }
+      // ALE moving-boundary volume displacement rate d(A_k dx)/dt (cm^3/s),
+      // low-passed at 80 Hz physiological articulator bandwidth so 12 kHz setAreas() seams
+      // and instantaneous closure snaps never inject Dirac pressure spikes.
+      const float rawPump = std::clamp((aNew * dx_ - aOld * dxOld) * invDt, -25.0f, 25.0f);
+      pumpU_[k] += pumpA_ * (rawPump - pumpU_[k]);
+    }
+    if (snapEnd) exactRoots();
+    hasPump_ = true;
+  } else if (snapEnd) {
+    // Snap to exact targets on the final glide substep so a_, invA_, and sqrtA_ never drift out of sync.
+    for (int k = 0; k < n_; ++k) a_[k] = aTarget_[k];
+    exactRoots();
+  } else {
+    for (int k = 0; k < n_; ++k) { a_[k] *= aStep_[k]; invA_[k] *= invStep_[k]; sqrtA_[k] *= sqrtStep_[k]; }
+  }
   coefficients();
 }
 
@@ -160,8 +226,8 @@ void TransmissionLine::coefficients() {
   // So only the n sections are computed, in loops without branches or carried values that vectorize; the unused
   // interfaces and sections up to the last whole block keep the neutral values. 2026-11-25: 7 % of a render.)
   const int n = n_, nb = blocks_ * kBlock;
-  cU_[0] = 0; gU_[0] = 1; oriInv_[0] = 0;
-  for (int k = n; k <= nb; ++k) { cU_[k] = 0; gU_[k] = 1; oriInv_[k] = 0; }
+  cU_[0] = 0; gU_[0] = 1; oriInv_[0] = 0; oriFwd_[0] = 0; oriRev_[0] = 0; gSqrt_[0] = 0;
+  for (int k = n; k <= nb; ++k) { cU_[k] = 0; gU_[k] = 1; oriInv_[k] = 0; oriFwd_[k] = 0; oriRev_[k] = 0; gSqrt_[k] = 0; }
   // Interfaces 1..n-1 (0 is the glottis, n the lips: set each substep).
   // The viscous resistance r = s / ah^2 viscK viscLoss lm (dyn s / cm^6 per cm) with the perimeter s = 2 sqrt(pi ah),
   // so dt ah r / rho = gK lm sqrt(ah) / ah.
@@ -179,7 +245,9 @@ void TransmissionLine::coefficients() {
     const float lm = lossMul_[k] > 0 ? lossMul_[k] : 1.0f;
     const float aEff = kIfaceHmean ? 2.0f / (invA_[k - 1] + invA_[k]) : ah;
     cU_[k] = aEff * dtOverRhoDx;
-    gU_[k] = 1.0f / (1.0f + gK * lm * sqrtAh * invAh);  // the loss, implicit
+    const float g1k = gK * lm * sqrtAh * invAh;
+    gU_[k] = 1.0f / (1.0f + (kSqrtLoss ? 0.35f : 1.0f) * g1k);  // the loss, implicit (DC weight 0.35 when sqrt(s) branches active)
+    gSqrt_[k] = kSqrtLoss ? g1k : 0.0f;
     // The Borda-Carnot loss of an area change: rho u|u| / (2 A^2) times
     // (1 - A_small / A_large)^2 at this interface, applied implicitly in
     // substep as 1 / (1 + oriInv |u|). Zero in a uniform tube; over a
@@ -187,7 +255,15 @@ void TransmissionLine::coefficients() {
     // every interface it added ~30 Hz to every formant's bandwidth, growing
     // with the section count, review 2026-11-01.)
     const float contraction = 1.0f - ah * invAw;
-    oriInv_[k] = halfDtOverDx * aEff * invAh * invAh * contraction * contraction;
+    const float baseOri = halfDtOverDx * aEff * invAh * invAh * contraction * contraction;
+    oriInv_[k] = baseOri;
+    if (kOriAsym) {
+      // Forward flow (u > 0) expands when a_[k-1] < a_[k] (behind == true) and contracts otherwise.
+      oriFwd_[k] = behind ? baseOri : kOriContractK * baseOri;
+      oriRev_[k] = behind ? kOriContractK * baseOri : baseOri;
+    } else {
+      oriFwd_[k] = oriRev_[k] = baseOri;
+    }
   }
   // LINE_JET_SEP (0: off, 1: full; 2026-11-23): the jet out of a narrowing stays separated while the tract widens, so
   // an expansion loses (1/Amin - 1/Aend)^2 of rho u^2 / 2 whatever the number of sections it is drawn over: at each
@@ -205,6 +281,8 @@ void TransmissionLine::coefficients() {
         const float i0 = 1.0f / jetMin, d1 = i0 - 1.0f / a_[k], d0 = std::max(0.0f, i0 - 1.0f / a_[k - 1]);
         const float sep = halfDtOverDx * aEff * (d1 * d1 - d0 * d0);
         oriInv_[k] += kJetSep * (sep - oriInv_[k]);
+        oriFwd_[k] += kJetSep * (sep - oriFwd_[k]);
+        if (!kOriAsym) oriRev_[k] = oriInv_[k];
       }
     }
   }
@@ -235,16 +313,57 @@ float TransmissionLine::substepSubglottal(float lungPressure, float uGlottis) {
   // The matched source alone would drop the DC pressure by rho c u / A (4800
   // dyn/cm^2 at 300 cm^3/s): the respiratory system holds the subglottal
   // pressure, so the lungs supply the slowly tracked mean flow on top.
-  if (glideLeft_ > 0) glideStep();
+  if (glideLeft_ > 0) {
+    glideStep();
+  } else if (hasPump_) {
+    // Smoothly decay residual ALE pumping to zero after a glide ends (no step discontinuity).
+    const float keep = 1.0f - pumpA_;
+    float maxP = 0.0f;
+    for (int k = 0; k < n; ++k) {
+      pumpU_[k] *= keep;
+      maxP = std::max(maxP, std::fabs(pumpU_[k]));
+    }
+    if (maxP < 1e-4f) {
+      for (int k = 0; k < n; ++k) pumpU_[k] = 0.0f;
+      hasPump_ = false;
+    }
+  }
   // The DC is supplied as a pressure source through the respiratory
   // resistance (kLungR, ~3 dyn s/cm^5: bronchi and lungs), the AC sees the
   // matched impedance. (Tracking the mean flow instead kept pumping air into
   // a sealed mouth: behind a b the cavity reached 1.3x the lung pressure,
   // the folds were blown 0.5 cm^2 open and fell silent, 2026-11-03.)
-  const float dp = lungPressure - p_[0];
+  // Store perturbation gauge pressure p_tilde = p - subRef_ (subRef_ quantized to exact multiples
+  // of 256 dyn/cm^2) so acoustic gradients p_[k] - p_[k-1] don't suffer float32 cancellation against
+  // the ~8000 dyn/cm^2 static lung pressure; wallX_ shifts by dRef / kWallStiff identically.
+  const float newRef = std::floor(lungPressure * (1.0f / 256.0f) + 0.5f) * 256.0f;
+  if (newRef != subRef_) {
+    const float dRef = newRef - subRef_;
+    const float dWallX = dRef * (1.0f / kWallStiff);
+    for (int k = 0; k < n; ++k) {
+      p_[k] -= dRef;
+      wallX_[k] -= dWallX;
+    }
+    subRef_ = newRef;
+  }
+  const float dp = (lungPressure - subRef_) - p_[0];
   lungDc_ += (dp - lungDc_) * (dt_ / 0.003f);  // the slow (DC) part of the pressure difference
   u_[0] = lungDc_ * kLungRInv + (dp - lungDc_) * a_[0] * (1.0f / (kRho * kC));
-  for (int k = 1; k <= nb; ++k) u_[k] = gU_[k] / (1.0f + oriInv_[k] * std::fabs(u_[k])) * (u_[k] - cU_[k] * (p_[k] - p_[k - 1]));
+  if (kOriQuad) {
+    for (int k = 1; k <= nb; ++k) {
+      const float r = gU_[k] * (u_[k] - cU_[k] * (p_[k] - p_[k - 1]));
+      const float beta = (r >= 0.0f ? oriFwd_[k] : oriRev_[k]) * gU_[k];
+      u_[k] = (2.0f * r) / (1.0f + std::sqrt(1.0f + 4.0f * beta * std::fabs(r)));
+    }
+  } else if (kOriAsym) {
+    for (int k = 1; k <= nb; ++k) {
+      const float rhs = u_[k] - cU_[k] * (p_[k] - p_[k - 1]);
+      const float ori = rhs >= 0.0f ? oriFwd_[k] : oriRev_[k];
+      u_[k] = gU_[k] / (1.0f + ori * std::fabs(u_[k])) * rhs;
+    }
+  } else {
+    for (int k = 1; k <= nb; ++k) u_[k] = gU_[k] / (1.0f + oriInv_[k] * std::fabs(u_[k])) * (u_[k] - cU_[k] * (p_[k] - p_[k - 1]));
+  }
   hfLoss(nb);
   u_[n] = uGlottis;  // the glottal end: the folds' flow leaves here
   for (int k = 0; k < nb; ++k) {
@@ -252,8 +371,12 @@ float TransmissionLine::substepSubglottal(float lungPressure, float uGlottis) {
     wallX_[k] += dt_ * v;
     wallV_[k] = v;
   }
-  for (int k = 0; k < nb; ++k) p_[k] -= cP_[k] * (u_[k + 1] - u_[k] + sWall_[k] * wallV_[k]);
-  return p_[n - 1];
+  if (hasPump_) {
+    for (int k = 0; k < nb; ++k) p_[k] -= cP_[k] * (u_[k + 1] - u_[k] + sWall_[k] * wallV_[k] + kAlePump * pumpU_[k]);
+  } else {
+    for (int k = 0; k < nb; ++k) p_[k] -= cP_[k] * (u_[k + 1] - u_[k] + sWall_[k] * wallV_[k]);
+  }
+  return subRef_ + p_[n - 1];
 }
 
 float TransmissionLine::substep(float u0) {
@@ -261,12 +384,69 @@ float TransmissionLine::substep(float u0) {
   // Debug: PUHUJA_LINE_TRACE=file writes u0, p0, lip flow per substep (the oral line only: n > 50).
   static FILE* trace = [] { const char* f = std::getenv("PUHUJA_LINE_TRACE"); return f ? std::fopen(f, "w") : nullptr; }();
   if (trace && n > 50) std::fprintf(trace, "%g\t%g\t%g\t%g\t%g\n", u0, p_[0], uN_, traceExtra_, traceExtra2_);
-  if (glideLeft_ > 0) glideStep();
+  if (glideLeft_ > 0) {
+    glideStep();
+  } else if (hasPump_) {
+    // Smoothly decay residual ALE pumping to zero after a glide ends (no step discontinuity).
+    const float keep = 1.0f - pumpA_;
+    float maxP = 0.0f;
+    for (int k = 0; k < n; ++k) {
+      pumpU_[k] *= keep;
+      maxP = std::max(maxP, std::fabs(pumpU_[k]));
+    }
+    if (maxP < 1e-4f) {
+      for (int k = 0; k < n; ++k) pumpU_[k] = 0.0f;
+      hasPump_ = false;
+    }
+  }
   // Momentum over all interfaces 1..nb (cU is 0 past n-1, so those stay 0);
   // u_[0] and u_[n] are set outside the loop.
   u_[0] = u0;
-  for (int k = 1; k <= nb; ++k) u_[k] = gU_[k] / (1.0f + oriInv_[k] * std::fabs(u_[k])) * (u_[k] - cU_[k] * (p_[k] - p_[k - 1]));
+  if (kOriQuad) {
+    for (int k = 1; k <= nb; ++k) {
+      const float r = gU_[k] * (u_[k] - cU_[k] * (p_[k] - p_[k - 1]));
+      const float beta = (r >= 0.0f ? oriFwd_[k] : oriRev_[k]) * gU_[k];
+      u_[k] = (2.0f * r) / (1.0f + std::sqrt(1.0f + 4.0f * beta * std::fabs(r)));
+    }
+  } else if (kOriAsym) {
+    for (int k = 1; k <= nb; ++k) {
+      const float rhs = u_[k] - cU_[k] * (p_[k] - p_[k - 1]);
+      const float ori = rhs >= 0.0f ? oriFwd_[k] : oriRev_[k];
+      u_[k] = gU_[k] / (1.0f + ori * std::fabs(u_[k])) * rhs;
+    }
+  } else {
+    for (int k = 1; k <= nb; ++k) u_[k] = gU_[k] / (1.0f + oriInv_[k] * std::fabs(u_[k])) * (u_[k] - cU_[k] * (p_[k] - p_[k - 1]));
+  }
   hfLoss(nb);
+  if (kTustinRad) {
+    // Walls first (using p_ at time n), then interior continuity, then simultaneous passive Tustin
+    // (bilinear) coupling of the Flanagan parallel R_r || L_r lip radiation load with section n - 1.
+    for (int k = 0; k < nb; ++k) {
+      const float v = wA_[k] * wallV_[k] + wB_[k] * (p_[k] - kWallStiff * wallX_[k]);
+      wallX_[k] += dt_ * v;
+      wallV_[k] = v;
+    }
+    if (hasPump_) {
+      for (int k = 0; k < n - 1; ++k) p_[k] -= cP_[k] * (u_[k + 1] - u_[k] + sWall_[k] * wallV_[k] + kAlePump * pumpU_[k]);
+    } else {
+      for (int k = 0; k < n - 1; ++k) p_[k] -= cP_[k] * (u_[k + 1] - u_[k] + sWall_[k] * wallV_[k]);
+    }
+    const int kLip = n - 1;
+    const float pOldLip = p_[kLip];
+    const float halfLr = 0.5f * lrInvDt_;
+    const float yEq = lipOpen_ * (rrInv_ + halfLr);
+    const float uHist = lipOpen_ * (uL_ + halfLr * pOldLip);
+    const float pumpLip = hasPump_ ? kAlePump * pumpU_[kLip] : 0.0f;
+    const float pStar = pOldLip - cP_[kLip] * (uHist - u_[kLip] + sWall_[kLip] * wallV_[kLip] + pumpLip);
+    const float pNew = pStar / (1.0f + cP_[kLip] * yEq);
+    uN_ = uHist + yEq * pNew;
+    uL_ = lipOpen_ * (uL_ + halfLr * (pOldLip + pNew));
+    p_[kLip] = pNew;
+    radiated_ = (uN_ - prevUN_) * (1.0f / dt_);
+    prevUN_ = uN_;
+    u_[n] = uN_;
+    return p_[0];
+  }
   // Lips: Flanagan's piston, R and L in parallel, driven by p_{n-1}.
   // Closed lips are a rigid end: the load's flow fades with the opening and
   // the inertance's stored flow drains.
@@ -281,7 +461,11 @@ float TransmissionLine::substep(float u0) {
     wallX_[k] += dt_ * v;
     wallV_[k] = v;
   }
-  for (int k = 0; k < nb; ++k) p_[k] -= cP_[k] * (u_[k + 1] - u_[k] + sWall_[k] * wallV_[k]);
+  if (hasPump_) {
+    for (int k = 0; k < nb; ++k) p_[k] -= cP_[k] * (u_[k + 1] - u_[k] + sWall_[k] * wallV_[k] + kAlePump * pumpU_[k]);
+  } else {
+    for (int k = 0; k < nb; ++k) p_[k] -= cP_[k] * (u_[k + 1] - u_[k] + sWall_[k] * wallV_[k]);
+  }
   return p_[0];
 }
 
@@ -1052,7 +1236,18 @@ float VocalTractLine::substep(float u0) {
         moveW_ *= std::exp(-dt_ * 1000.0f / kNoiseMoveMs);
       }
       const float wOld = kNoiseMoveMs > 0 && moveFromK_ >= 0 ? moveW_ : 0.0f;
-      if (kNoiseAsPressure > 0) {
+      if (kNoiseDipole) {
+        // Curle compact dipole aeroacoustic scaling: RMS pressure ~ rho U^3 d / c.
+        // Existing drive scales as Re^2 ~ U^2 d^2, so multiplying by (U / U_ref) * (d_ref / d)
+        // yields U^3 d scaling while preserving zero net monopole mass injection via addDipoleDrive.
+        const float uCap = std::sqrt(2.0f * std::max(lungPressure_, 1.0f) / TransmissionLine::kRho) * (kNoiseUMax > 0 ? kNoiseUMax : 1.5f);
+        const float aClamped = std::max(a, 0.005f);
+        const float uJet = std::min(std::fabs(u) / aClamped, uCap);
+        const float curleScale = std::clamp((uJet / 2500.0f) * std::sqrt(0.05f / aClamped), 0.15f, 3.0f);
+        const float dipGain = 2.0f * (kNoiseAsPressure > 0 ? kNoiseAsPressure : 1.0f) * curleScale;
+        oral_.addDipoleDrive(noiseK_, drive * dipGain * (1.0f - wOld));
+        if (wOld > 0.001f) oral_.addDipoleDrive(moveFromK_, drive * dipGain * wOld);
+      } else if (kNoiseAsPressure > 0) {
         oral_.addPressureDrive(noiseK_, drive * kNoiseAsPressure * (1.0f - wOld));
         if (wOld > 0.001f) oral_.addPressureDrive(moveFromK_, drive * kNoiseAsPressure * wOld);
       } else {
@@ -1174,7 +1369,11 @@ float VocalTractLine::substep(float u0) {
       else if (kExpOffMs > 0 && expOff_ > 0) {
         expOff_ = !kExpOffFricOnly || expandOffAllowed_ || expandOffHandover_ ? expOff_ - dt_ / (0.001f * kExpOffMs) : 0.0f;
         if (expOff_ > 0) {
-          const float uf = (expU_ + dt_ / kExpM * (pk - expV_ / expC_)) / (1.0f + dt_ / kExpM * (kExpR / expOff_ + oral_.cPAt(k) + dt_ / expC_));
+          // Rationalized form (numerator & denominator multiplied by expOff_) eliminates the 1 / expOff_ pole near 0.
+          const float dtOverM = dt_ / kExpM;
+          const float num = expOff_ * (expU_ + dtOverM * (pk - expV_ / expC_));
+          const float den = expOff_ * (1.0f + dtOverM * (oral_.cPAt(k) + dt_ / expC_)) + dtOverM * kExpR;
+          const float uf = num / den;
           if (uf > 0) u = uf; else expOff_ = 0.0f;
         }
       }
@@ -1197,7 +1396,7 @@ float VocalTractLine::substep(float u0) {
       // closure at share ~0.9): the folds lost their load, p0's AC was 55
       // dyn/cm^2 (d's 510), voicing died within 5 ms and the closure was
       // silent; d's bar kept only the 1.2 kHz closed-tube mode (2026-11-05).
-      expandPc_ += (1.0f - std::exp(kM2PiL * expandLp * dt_)) * (pc - expandPc_);
+      expandPc_ += static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(expandLp) * dt_)) * (pc - expandPc_);
       pc = expandPc_;
     }
     const float hold = kExpandHold * lungPressure_;
@@ -1215,7 +1414,7 @@ float VocalTractLine::substep(float u0) {
     // mid-tract: a 2-8 kHz click 15 dB over the vowel's, the "blib" at the end
     // of "of" in "hand of God" (Jyrki). 0: as before.
     if (kExpandOnMs > 0) {
-      expandShare_ += (1.0f - std::exp(-dt_ / (0.001f * kExpandOnMs))) * (share - expandShare_);
+      expandShare_ += static_cast<float>(-std::expm1(-static_cast<double>(dt_) / (0.001 * kExpandOnMs))) * (share - expandShare_);
       share = expandShare_;
     }
     oral_.sink(std::max(velumK_ - 4, 1), expandFlow_ * share);
@@ -1284,15 +1483,17 @@ float VocalTractLine::substep(float u0) {
     if (nasalRad != 0) wall += nasalRad * nasRadScale_ * std::min(1.0f, an_ * invNasalRadAn) * (nasSplit_ ? nasal_.wallFlow() + nasR_.wallFlow() : nasal_.wallFlow());
   }
   if (wallLpHz_ > 0) wall = wallLp_.process(wall);
-  uAcc_ += aa2_.process(aa1_.process(oral_.lipFlow() + (nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow()) + wall));
-  if (chestApart_) chestAcc_ += chestLp2_.process(chestLp1_.process(sub_.wallFlow()));
+  uAcc_ += aa2_.processD(aa1_.processD(static_cast<double>(oral_.lipFlow()) +
+                                       static_cast<double>(nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow()) +
+                                       static_cast<double>(wall)));
+  if (chestApart_) chestAcc_ += chestLp2_.processD(chestLp1_.processD(static_cast<double>(sub_.wallFlow())));
   if (++subCount_ == TransmissionLine::kSubsteps) {
-    const float mean = uAcc_ / TransmissionLine::kSubsteps;
-    out_ = (mean - prevMean_) * fs_;
+    const double mean = uAcc_ / static_cast<double>(TransmissionLine::kSubsteps);
+    out_ = static_cast<float>((mean - prevMean_) * static_cast<double>(fs_));
     prevMean_ = mean;
     if (chestApart_) {
-      const float c = chestAcc_ / TransmissionLine::kSubsteps;
-      chestOut_ = (c - chestPrev_) * fs_;
+      const double c = chestAcc_ / static_cast<double>(TransmissionLine::kSubsteps);
+      chestOut_ = static_cast<float>((c - chestPrev_) * static_cast<double>(fs_));
       chestPrev_ = c;
       chestAcc_ = 0;
     }
@@ -1472,7 +1673,7 @@ void VocalTractLine::setNasalCoupling(float frac, float ms) {  // (NASAL2 agent3
 }
 
 void VocalTractLine::setAspHp(float hz, int poles) {
-  aspHpA_ = hz > 0 ? 1.0f - std::exp(kM2PiL * hz * dt_) : aspHpBaseA_;
+  aspHpA_ = hz > 0 ? static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(hz) * dt_)) : aspHpBaseA_;
   aspHpPolesNow_ = hz > 0 ? poles : 0;
 }
 

@@ -51,27 +51,35 @@ namespace {
 // digital silence.
 class Room {
  public:
-  explicit Room(float fs) {
-    const float tapMs[4] = {7, 11, 17, 23}, tapDb[4] = {-14, -17, -19, -22};
+  explicit Room(float fs, bool warm = false) : warm_(warm) {
+    const float tapMsDry[4] = {7, 11, 17, 23}, tapDbDry[4] = {-14, -17, -19, -22};
+    const float tapMsWarm[4] = {4.2f, 7.8f, 12.6f, 17.9f}, tapDbWarm[4] = {-15, -18, -21, -24};
+    const float* tapMs = warm ? tapMsWarm : tapMsDry;
+    const float* tapDb = warm ? tapDbWarm : tapDbDry;
     for (int i = 0; i < 4; ++i) {
       tap_[i] = static_cast<int>(tapMs[i] * 0.001f * fs);
       tapGain_[i] = std::pow(10.0f, tapDb[i] / 20.0f);
     }
+    const float rt60 = warm ? 0.20f : kRt60;
+    tailGain_ = warm ? 0.045f : kTailGain;
+    combDamp_ = warm ? 0.28f : 0.4f;
     const float combMs[4] = {29.7f, 37.1f, 41.1f, 43.7f};
     for (int i = 0; i < 4; ++i) {
       comb_[i].assign(static_cast<size_t>(combMs[i] * 0.001f * fs), 0.0f);
-      fb_[i] = std::pow(10.0f, -3.0f * combMs[i] * 0.001f / kRt60);
+      fb_[i] = std::pow(10.0f, -3.0f * combMs[i] * 0.001f / rt60);
     }
     // Four all-passes (two were too few: a grainy, sparse tail).
     const float apMs[4] = {5.0f, 3.1f, 1.7f, 0.9f};
     for (int i = 0; i < 4; ++i) ap_[i].assign(static_cast<size_t>(apMs[i] * 0.001f * fs), 0.0f);
-    earlyLpK_ = 1.0f - std::exp(-2.0f * 3.14159265f * 5000.0f / fs);
+    earlyLpK_ = 1.0f - std::exp(-2.0f * 3.14159265f * (warm ? 2600.0f : 5000.0f) / fs);
+    proxLpK_ = 1.0f - std::exp(-2.0f * 3.14159265f * 200.0f / fs);
+    envLpK_ = 1.0f - std::exp(-1.0f / (0.08f * fs));
     line_.assign(static_cast<size_t>(0.03f * fs), 0.0f);
   }
   float process(float x) {
     line_[pos_] = x;
     // Early reflections with alternating signs (all positive, they made
-    // a comb ripple of 11-19 dB above 300 Hz), softened above ~5 kHz.
+    // a comb ripple of 11-19 dB above 300 Hz), softened above ~5 kHz (2.6 kHz in warm wood mode).
     float early = 0;
     for (int i = 0; i < 4; ++i)
       early += (i % 2 ? -1.0f : 1.0f) * tapGain_[i] * line_[(pos_ + line_.size() - tap_[i]) % line_.size()];
@@ -82,7 +90,7 @@ class Room {
     for (int i = 0; i < 4; ++i) {
       std::vector<float>& c = comb_[i];
       const float y = c[cp_[i]];
-      lp_[i] += 0.4f * (y - lp_[i]);  // damping: the highs die faster
+      lp_[i] += combDamp_ * (y - lp_[i]);  // damping: the highs die faster
       c[cp_[i]] = x + fb_[i] * lp_[i];
       cp_[i] = (cp_[i] + 1) % c.size();
       tail += y;
@@ -96,11 +104,22 @@ class Room {
       ap_pos_[i] = (ap_pos_[i] + 1) % a.size();
       tail = d - g * v;
     }
-    return x + early + kTailGain * tail;
+    float prox = 0.0f;
+    if (warm_) {
+      // Intimate proximity warmth: subtle low-end chest body that rises gently on quiet asides.
+      proxLp_ += proxLpK_ * (x - proxLp_);
+      envLp_ += envLpK_ * (std::fabs(x) - envLp_);
+      const float quiet = std::clamp((0.10f - envLp_) / 0.08f, 0.0f, 1.0f);
+      prox = (0.06f + 0.18f * quiet) * proxLp_;
+    }
+    return x + prox + early + tailGain_ * tail;
   }
 
  private:
   static constexpr float kRt60 = 0.25f, kTailGain = 0.063f;  // -24 dB
+  bool warm_ = false;
+  float tailGain_ = kTailGain, combDamp_ = 0.4f;
+  float proxLp_ = 0, proxLpK_ = 0, envLp_ = 0, envLpK_ = 0;
   std::vector<float> line_, comb_[4], ap_[4];
   size_t pos_ = 0, cp_[4] = {0, 0, 0, 0}, ap_pos_[4] = {0, 0, 0, 0};
   float earlyLp_ = 0, earlyLpK_ = 1;
@@ -141,6 +160,8 @@ void usage(FILE* f) {
       "  -prosody-mode L,L  which layers of it (rhythm, pitch, level; default all)\n"
       "  -rate x       English speaking rate, 0.9 = 10 % slower (default 0.95)\n"
       "  -room         a small room: early reflections and a short tail\n"
+      "  -warm-room    an intimate wooden room: closer damped early reflections and soft-voice proximity warmth\n"
+      "  -story        storytelling / folk-prosody delivery (living vocal grain, rubato, stanza arcs, warm room)\n"
       "  -l file       write phoneme timings (start, end, symbol)\n"
       "  -a file       write the articulation every 5 ms (t f0 glottis velum place constriction length n areas...)\n"
       "  -words file   write word timings (start, end, word number from 1)\n"
@@ -230,6 +251,8 @@ int main(int argc, char** argv) {
   bool english = false;
   const puhuja::Language* lang = nullptr;  // -lang
   bool useRoom = false;  // -room: early reflections and a short tail
+  bool warmRoom = false;  // -warm-room: intimate wooden room with proximity warmth
+  bool story = false;     // -story: storytelling / folk-prosody delivery mode
   // -rate x: English speaking rate (0.9 = 10 % slower). The default is a
   // little slower than the voice-over reference it is fitted to.
   float rate = 0.95f;
@@ -246,7 +269,7 @@ int main(int argc, char** argv) {
     if (argv[i][0] == '-' && argv[i][1] && !(argv[i][1] >= '0' && argv[i][1] <= '9') &&
         strcmp(argv[i], "-o") && strcmp(argv[i], "-r") && strcmp(argv[i], "-w") &&
         strcmp(argv[i], "-l") && strcmp(argv[i], "-a") && strcmp(argv[i], "-words") && strcmp(argv[i], "-leak") && strcmp(argv[i], "-m") && strcmp(argv[i], "-t") &&
-        strcmp(argv[i], "-room") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
+        strcmp(argv[i], "-room") && strcmp(argv[i], "-warm-room") && strcmp(argv[i], "-story") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
         strcmp(argv[i], "-g2p") && strcmp(argv[i], "-g2p-raw") && strcmp(argv[i], "-female") && strcmp(argv[i], "-duet") &&
         strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-chunk-seed") && strcmp(argv[i], "-dict") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
       fprintf(stderr, "puhuja: unknown option %s\n\n", argv[i]);
@@ -293,6 +316,10 @@ int main(int argc, char** argv) {
                                             : puhuja::FormantMotion::Planned;
     } else if (!strcmp(argv[i], "-room")) {
       useRoom = true;
+    } else if (!strcmp(argv[i], "-warm-room")) {
+      warmRoom = true;
+    } else if (!strcmp(argv[i], "-story")) {
+      story = true;
     } else if (needArg("-rate")) {
       rate = static_cast<float>(atof(argv[++i]));
     } else if (!strcmp(argv[i], "-en")) {
@@ -403,6 +430,7 @@ int main(int argc, char** argv) {
     s.setCarrier(carrier);
     s.setFormantMotion(motion);
     s.setTract(tract);
+    if (story) s.setStoryMode(true);
     if (seed) s.seedNoise(seed);
     if (noseEnv) s.seedNose(std::strtoull(noseEnv, nullptr, 0));
   };
@@ -425,7 +453,11 @@ int main(int argc, char** argv) {
 
   uint64_t total = 0, nanCount = 0;
   std::unique_ptr<Room> room;
-  if (useRoom) room = std::make_unique<Room>(48000.0f);
+  const char* warmEnv = std::getenv("STORY_WARM_ROOM");
+  const bool storyWarm = synth.storyMode() && (!warmEnv || std::atoi(warmEnv) != 0);
+  const bool envWarm = warmEnv && std::atoi(warmEnv) != 0;
+  if (warmRoom || envWarm || (!useRoom && storyWarm)) room = std::make_unique<Room>(48000.0f, true);
+  else if (useRoom) room = std::make_unique<Room>(48000.0f, false);
   auto emit = [&](float* b, size_t n) {
     for (size_t k = 0; k < n; ++k) b[k] = denan(b[k], &nanCount);
     if (room)

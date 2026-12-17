@@ -122,6 +122,14 @@ const float kSmoothMs = param("STRING_SMOOTHMS", 43.661322f) /* cost 1814 run1-p
 const float kForceSmooth = param("STRING_FSMOOTH", 0.0010746802f) /* cost 1814 run1-phon_err */, kClosedSmoothMs = param("STRING_CSMOOTHMS", 1.4362795f) /* cost 1814 run1-phon_err */;
 // The other layer's weight in the neighbour mean (the two along the cord weigh 1 each).
 const float kMixLayer = param("STRING_MIXLAYER", 0.007041111f) /* cost 1814 run1-phon_err */;
+// Applied-physics FSI upgrades (on by default via PHYS_UPGRADE=1; set PHYS_UPGRADE=0 or STRING_PHYS_FSI=0 for legacy).
+const bool kPhysUpgrade = paramFlag("PHYS_UPGRADE", true);
+const bool kPhysFsi = paramFlag("STRING_PHYS_FSI", kPhysUpgrade);
+const float kPoiseuille = paramPhys("STRING_POISEUILLE", 1.0f, 0.0f, 2.0f);       // laminar Poiseuille viscous drag scale
+const float kPelorsonSep = paramPhys("STRING_PELORSON_SEP", 1.15f, 1.01f, 2.0f);  // Pelorson A_sep / A_min separation ratio
+const float kHertzRef = paramPhys("STRING_HERTZ_REF", 0.001f, 0.0002f, 0.02f);    // C^1 contact toe scale (cm)
+const float kKvShear = paramPhys("STRING_KV_SHEAR", 0.02f, 0.0f, 0.5f);           // Kelvin-Voigt longitudinal shear damping
+constexpr float kMuAir = 1.86e-4f;                                                // air dynamic viscosity (poise)
 
 // The share of the way a value moves toward its target in one step of h
 // seconds with a time constant in milliseconds (the 0.001 is ms -> s).
@@ -163,6 +171,16 @@ inline float sumLanes(V16 x) {
 }
 // The open area of the membranous lanes of a row of lane areas.
 inline float membranousArea(V16 a, I16 membranous) { return sumLanes(membranous && a > 0 ? a : V16{}); }
+inline V16 sqrtV16(V16 x) {
+  alignas(64) float a[N];
+  storeRow(a, x);
+  for (int l = 0; l < N; ++l) a[l] = std::sqrt(a[l] > 0.0f ? a[l] : 0.0f);
+  return loadRow(a);
+}
+inline V16 clamp01(V16 x) {
+  x = x < 0.0f ? V16{} : x;
+  return x > 1.0f ? V16{} + 1.0f : x;
+}
 template <class A>
 void neighbourMean(const A& x, float (&mean)[L][N]) {
   const float norm = 1.0f / (2.0f + kMixLayer);
@@ -285,7 +303,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   // (Input::bulge: a singer's own thickening; the knobs' otherwise)
   const float bulge = in.bulge >= 0 ? in.bulge : kBulge, bulgeHz = in.bulge >= 0 ? in.bulgeHz : kBulgeHz(in.female), bulgeZeta = in.bulge >= 0 ? in.bulgeZeta : kBulgeZeta;
   const float supHz = in.shield >= 0 ? in.shieldHz : kP1SupHz;  // (Input::shield: a singer's own share and corner)
-  if (h != p1LpH_ || supHz != p1LpHz_) p1LpH_ = h, p1LpHz_ = supHz, p1LpA_ = 1.0f - std::exp(-2.0f * kPi * supHz * h);
+  if (h != p1LpH_ || supHz != p1LpHz_) p1LpH_ = h, p1LpHz_ = supHz, p1LpA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * supHz * h));
   p1Lp_ += p1LpA_ * (in.p1 - p1Lp_);
   const float pRef = (in.shield >= 0 ? in.shield : kP1Sup) * p1Lp_;  // (0 by default: the layers' pressures as before, bit for bit)
   float kappa = in.drive >= 0 ? in.drive : kKappa;  // (Input::drive: a singer's own; the knob's otherwise)
@@ -306,40 +324,93 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   constexpr float kLn2 = 0.69314718f;
   const float B2 = B * B, aRound = 30.0f * kRound;
   const float closeMix = kCloseMs > 0 ? relaxShare(h, kCloseMs) : 0.0f;
-  for (int l = 0; l < N; ++l) {  // all 16 lanes (whole vectors); the two anchors keep their zeros
-    const bool moving = l >= kFirst && l <= kLast;
-    const float a = aMin[l];
-    const bool open = a > 0;
-    const float aa = open ? a : 1.0f;
-    const float A = kRhoOver2Cd2 / (aa * aa);
-    // (either direction: with the flow clamped at zero, air pushed into a
-    // sealed mouth by the closure's own transient could never return, the
-    // cavity sat at 1.3x the lung pressure and the folds were held 0.5 cm^2
-    // open through every b, d, g, 2026-11-03)
-    const float Cs = B * u_[l] + drive, C = std::fabs(Cs);
-    const float uMag = 2 * C / (B + std::sqrt(B2 + 4 * A * C));
-    const float uNew = kRevFlow && Cs < 0 ? -uMag : uMag;  // (STRING_REVFLOW 0: |C|, the flow never reversed, before 2026-12-13)
-    u_[l] = open ? uNew : 0.0f;
-    // (the plain softplus left kRound ln 2 = 0.0014 cm^2 per shut lane, 0.02
-    // over the cord, half the open peak: a steady leak that kept the flow at
-    // 50 % of its mean through the closed phase, a dark breathy source,
-    // 2026-11-02; shifted by its value at zero a shut lane passes nothing)
-    const float z = std::min(std::max(a, 0.0f), aRound) * kRoundInv;
-    const float sp = std::max(kRound * (z + fastLog1pUnit(fastExp(-z)) - kLn2), 0.0f);
-    float af = a > aRound || (plain && open) ? a : open ? sp : 0.0f;  // (Input::plain: the area as it is)
-    // The heard channel closes no faster than kCloseMs (it opens at once):
-    // the area lags, so the flow still answers the pressure instantly (a lag
-    // on the flow itself ran away against the sealed tract of a b, 2026-11-01).
-    if (kCloseMs > 0) {
-      const float h0 = aHeard_[l];
-      af = af < h0 ? h0 + (af - h0) * closeMix : af;
-      aHeard_[l] = moving ? af : h0;
+  // Implicit Schur tract-impedance reaction per open lane (LINE_SCHUR_GLOTTIS):
+  // cancels identically at steady state (u^{n+1} == u^n) and damps 1-substep acoustic overshoot.
+  float zLane = 0.0f;
+  if (in.tractZ > 0.0f) {
+    int nOpen = 0;
+    for (int l = kFirst; l <= kLast; ++l) nOpen += aMin[l] > 0.0f ? 1 : 0;
+    zLane = in.tractZ * static_cast<float>(std::max(nOpen, 1));
+  }
+  alignas(64) float rPoisLane[N] = {};
+  if (!kPhysFsi && zLane == 0.0f) {
+    for (int l = 0; l < N; ++l) {  // all 16 lanes (whole vectors); the two anchors keep their zeros
+      const bool moving = l >= kFirst && l <= kLast;
+      const float a = aMin[l];
+      const bool open = a > 0;
+      const float aa = open ? a : 1.0f;
+      const float A = kRhoOver2Cd2 / (aa * aa);
+      // (either direction: with the flow clamped at zero, air pushed into a
+      // sealed mouth by the closure's own transient could never return, the
+      // cavity sat at 1.3x the lung pressure and the folds were held 0.5 cm^2
+      // open through every b, d, g, 2026-11-03)
+      const float Cs = B * u_[l] + drive, C = std::fabs(Cs);
+      const float uMag = 2 * C / (B + std::sqrt(B2 + 4 * A * C));
+      const float uNew = kRevFlow && Cs < 0 ? -uMag : uMag;  // (STRING_REVFLOW 0: |C|, the flow never reversed, before 2026-12-13)
+      u_[l] = open ? uNew : 0.0f;
+      // (the plain softplus left kRound ln 2 = 0.0014 cm^2 per shut lane, 0.02
+      // over the cord, half the open peak: a steady leak that kept the flow at
+      // 50 % of its mean through the closed phase, a dark breathy source,
+      // 2026-11-02; shifted by its value at zero a shut lane passes nothing)
+      const float z = std::min(std::max(a, 0.0f), aRound) * kRoundInv;
+      const float sp = std::max(kRound * (z + fastLog1pUnit(fastExp(-z)) - kLn2), 0.0f);
+      float af = a > aRound || (plain && open) ? a : open ? sp : 0.0f;  // (Input::plain: the area as it is)
+      // The heard channel closes no faster than kCloseMs (it opens at once):
+      // the area lags, so the flow still answers the pressure instantly (a lag
+      // on the flow itself ran away against the sealed tract of a b, 2026-11-01).
+      if (kCloseMs > 0) {
+        const float h0 = aHeard_[l];
+        af = af < h0 ? h0 + (af - h0) * closeMix : af;
+        aHeard_[l] = moving ? af : h0;
+      }
+      const float A2 = kRhoOver2Cd2 / (af * af + 1e-12f);
+      const float C2s = B * uOut_[l] + drive, C2 = std::fabs(C2s);
+      const float uoMag = 2 * C2 / (B + std::sqrt(B2 + 4 * A2 * C2));
+      const float uo = kRevFlow && C2s < 0 ? -uoMag : uoMag;
+      uOut_[l] = moving ? uo : uOut_[l];
     }
-    const float A2 = kRhoOver2Cd2 / (af * af + 1e-12f);
-    const float C2s = B * uOut_[l] + drive, C2 = std::fabs(C2s);
-    const float uoMag = 2 * C2 / (B + std::sqrt(B2 + 4 * A2 * C2));
-    const float uo = kRevFlow && C2s < 0 ? -uoMag : uoMag;
-    uOut_[l] = moving ? uo : uOut_[l];
+  } else {
+    // Physics FSI / Schur glottal flow: area-dependent lane inertance (~1/a around mean 0.002 cm^2),
+    // laminar Poiseuille viscous drag over narrow slit throat kLayer (with mucosal floor 0.001 cm^2),
+    // and implicit Schur tract wave impedance (on both LHS and RHS so DC is unbiased).
+    constexpr float kPoisCoeff = 12.0f * kMuAir * kLayer * kSeg * kSeg;
+    const float poisScale = kPhysFsi ? kPoiseuille * kPoisCoeff : 0.0f;
+    for (int l = 0; l < N; ++l) {
+      const bool moving = l >= kFirst && l <= kLast;
+      const float a = aMin[l];
+      const bool open = a > 0;
+      const float aa = open ? a : 1.0f;
+      const float A = kRhoOver2Cd2 / (aa * aa);
+      const float Bl = kPhysFsi ? B * std::clamp(0.0020f / std::max(aa, 5e-4f), 0.65f, 1.5f) : B;
+      const float aPois = aa + 0.001f;
+      const float rPois = open && poisScale > 0.0f ? poisScale / (aPois * aPois * aPois) : 0.0f;
+      rPoisLane[l] = rPois;
+      const float bLhs = Bl + rPois + zLane;
+      const float bRhs = Bl + zLane;
+      const float Cs = bRhs * u_[l] + drive, C = std::fabs(Cs);
+      const float uMag = 2.0f * C / (bLhs + std::sqrt(bLhs * bLhs + 4.0f * A * C));
+      const float uNew = kRevFlow && Cs < 0 ? -uMag : uMag;
+      u_[l] = open ? uNew : 0.0f;
+
+      const float z = std::min(std::max(a, 0.0f), aRound) * kRoundInv;
+      const float sp = std::max(kRound * (z + fastLog1pUnit(fastExp(-z)) - kLn2), 0.0f);
+      float af = a > aRound || (plain && open) ? a : open ? sp : 0.0f;
+      if (kCloseMs > 0) {
+        const float h0 = aHeard_[l];
+        af = af < h0 ? h0 + (af - h0) * closeMix : af;
+        aHeard_[l] = moving ? af : h0;
+      }
+      const float A2 = kRhoOver2Cd2 / (af * af + 1e-12f);
+      const float Bl2 = kPhysFsi ? B * std::clamp(0.0020f / std::max(af, 5e-4f), 0.65f, 1.5f) : B;
+      const float aPois2 = af + 0.001f;
+      const float rPois2 = af > 0.0f && poisScale > 0.0f ? poisScale / (aPois2 * aPois2 * aPois2) : 0.0f;
+      const float bLhs2 = Bl2 + rPois2 + zLane;
+      const float bRhs2 = Bl2 + zLane;
+      const float C2s = bRhs2 * uOut_[l] + drive, C2 = std::fabs(C2s);
+      const float uoMag = 2.0f * C2 / (bLhs2 + std::sqrt(bLhs2 * bLhs2 + 4.0f * A2 * C2));
+      const float uo = kRevFlow && C2s < 0 ? -uoMag : uoMag;
+      uOut_[l] = moving ? uo : uOut_[l];
+    }
   }
   openMask_ = 0;
   for (int l = kFirst; l <= kLast; ++l) openMask_ |= (aMin[l] > 0 ? 1u : 0u) << l;
@@ -365,6 +436,17 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     const V16 g0 = loadRow(g[0]), g1 = loadRow(g[1]), a = loadRow(aMin), u = loadRow(u_);
     const V16 ps = V16{} + in.ps, p1 = V16{} + in.p1;
     const I16 moving = innerLanes() > 0, shut = a <= 0, oneNarrower = g1 < g0;
+    // Smooth Pelorson flow-separation transition across A_sep / A_min in [1.0, kPelorsonSep] (STRING_PHYS_FSI).
+    V16 sepFwd{}, sepRev{};
+    if (kPhysFsi) {
+      const float invSepSpan = 1.0f / (kPelorsonSep - 1.0f);
+      const V16 g0Safe = g0 < 1e-5f ? V16{} + 1e-5f : g0;
+      const V16 g1Safe = g1 < 1e-5f ? V16{} + 1e-5f : g1;
+      const V16 tFwd = clamp01((g1 / g0Safe - 1.0f) * invSepSpan);
+      sepFwd = tFwd * tFwd * (3.0f - 2.0f * tFwd);
+      const V16 tRev = clamp01((g0 / g1Safe - 1.0f) * invSepSpan);
+      sepRev = tRev * tRev * (3.0f - 2.0f * tRev);
+    }
     for (int j = 0; j < L; ++j) {
       const V16 gj = j == 0 ? g0 : g1;
       // A shut lane: the subglottal pressure below the first closed layer, the tract's from there up.
@@ -372,9 +454,13 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const V16 w = kSeg * gj;
       const V16 vel = u / (w < 1e-6f ? V16{} + 1e-6f : w);
       const I16 rev = kRevFlow ? (u < 0.0f) : I16{};
-      const V16 pBelow = (rev ? p1 : ps) - 0.5f * kRho * vel * vel;  // (reversed: upstream is the tract)
-      const V16 pFwd = j == 0 ? pBelow : (oneNarrower ? pBelow : p1);  // up to the narrowest layer, then the tract's
-      const V16 pRev = j == 1 ? pBelow : (oneNarrower ? ps : pBelow);  // reversed: upstream is layer 1, separated below it if narrower
+      // Include half the intra-glottal Poiseuille viscous pressure drop (Ishizaka-Flanagan Eq. 9/22)
+      // so viscous flow throttling doesn't artificially pressurize the slit and blow the folds open.
+      const V16 uAbs = u < 0.0f ? -u : u;
+      const V16 pVisc = kPhysFsi ? 0.5f * loadRow(rPoisLane) * uAbs : V16{};
+      const V16 pBelow = (rev ? p1 : ps) - 0.5f * kRho * vel * vel - pVisc;  // (reversed: upstream is the tract)
+      const V16 pFwd = j == 0 ? pBelow : (kPhysFsi ? pBelow + sepFwd * (p1 - pBelow) : (oneNarrower ? pBelow : p1));
+      const V16 pRev = j == 1 ? pBelow : (kPhysFsi ? pBelow + sepRev * (ps - pBelow) : (oneNarrower ? ps : pBelow));
       const V16 pOpen = rev ? pRev : pFwd;
       const V16 p = shut ? pShut : pOpen;
       storeRow(fAir[j], (moving ? p - pRef : V16{}) * kSeg * kLayer * kappa);
@@ -393,25 +479,54 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const I16 touching = gap < 0;
       const V16 kTotal = kW + 4.0f * kS * s1 * s1;  // the lane's share of the lowest mode's stiffness
       const float kColl = in.collision != 1.0f ? kCollision * in.collision : kCollision;  // (Input::collision: the contact softer or stiffer)
-      V16 coll = -kColl * kTotal * (0.0f < gap ? V16{} : gap) * 0.5f;  // (std::min(gap, 0.0f))
-      if (bulge > 0) {
-        const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
-        const V16 squeeze = -0.5f * (0.0f < gap ? V16{} : gap) - bulge * q;
-        coll = kColl * kTotal * (squeeze > 0 ? squeeze : V16{});
-        const float w = 6.2831853f * bulgeHz;
-        const V16 qvNew = qv + h * (bulge * coll * im - w * w * q - 2.0f * bulgeZeta * w * qv);
-        storeRow(qv_[j], qvNew);
-        storeRow(q_[j], q + h * qvNew);
+      V16 coll;
+      if (kPhysFsi) {
+        // Smooth C^1 contact toe: F_coll = kColl * kTotal * d^2 / sqrt(d^2 + d_ref^2).
+        // Zero force and zero slope at touchdown (d = 0), matching calibrated stiffness above d_ref.
+        const float hertzRef2 = kHertzRef * kHertzRef;
+        if (bulge > 0) {
+          const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
+          const V16 squeeze = -0.5f * (0.0f < gap ? V16{} : gap) - bulge * q;
+          const V16 posSq = squeeze > 0.0f ? squeeze : V16{};
+          coll = kColl * kTotal * (posSq * posSq) / sqrtV16(posSq * posSq + hertzRef2);
+          const float w = 6.2831853f * bulgeHz;
+          const V16 qvNew = qv + h * (bulge * coll * im - w * w * q - 2.0f * bulgeZeta * w * qv);
+          storeRow(qv_[j], qvNew);
+          storeRow(q_[j], q + h * qvNew);
+        } else {
+          const V16 delta = -0.5f * (0.0f < gap ? V16{} : gap);
+          coll = kColl * kTotal * (delta * delta) / sqrtV16(delta * delta + hertzRef2);
+        }
+      } else {
+        coll = -kColl * kTotal * (0.0f < gap ? V16{} : gap) * 0.5f;  // (std::min(gap, 0.0f))
+        if (bulge > 0) {
+          const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
+          const V16 squeeze = -0.5f * (0.0f < gap ? V16{} : gap) - bulge * q;
+          coll = kColl * kTotal * (squeeze > 0 ? squeeze : V16{});
+          const float w = 6.2831853f * bulgeHz;
+          const V16 qvNew = qv + h * (bulge * coll * im - w * w * q - 2.0f * bulgeZeta * w * qv);
+          storeRow(qv_[j], qvNew);
+          storeRow(q_[j], q + h * qvNew);
+        }
       }
       const V16 zeta = touching ? V16{} + (kZeta[j] + zetaClosed * 1.0f) : V16{} + (kZeta[j] + zetaClosed * 0.0f);
-      const V16 f = loadRow(fAir[j]) + coll - kW * x - zeta * loadRow(damp[j]) * loadRow(v_[j]) +
-                    kS * (fromLeft(x) - 2 * x + fromRight(x)) + kSh * (xo - x);
+      const V16 vj = loadRow(v_[j]);
+      V16 f = loadRow(fAir[j]) + coll - kW * x - zeta * loadRow(damp[j]) * vj +
+              kS * (fromLeft(x) - 2 * x + fromRight(x)) + kSh * (xo - x);
+      if (kPhysFsi && kKvShear > 0.0f) {
+        // Passive Kelvin-Voigt longitudinal viscoelastic shear damping along the cord,
+        // replacing the ad-hoc post-step smoothers with a strictly dissipative force.
+        float minMassJ = mass[j][kFirst];
+        for (int l = kFirst + 1; l <= kLast; ++l) minMassJ = std::min(minMassJ, mass[j][l]);
+        const float cKv = std::min(kKvShear * kS / w0, 0.12f * minMassJ / h);
+        f += cKv * (fromLeft(vj) - 2.0f * vj + fromRight(vj));
+      }
       storeRow(force[j], f);
     }
   }
   zeroAnchors(force);
-  // Continuity of the forces.
-  if (kForceSmooth > 0 && !plain) {
+  // Continuity of the forces (replaced by Hertzian contact + Kelvin-Voigt shear when STRING_PHYS_FSI is active).
+  if (kForceSmooth > 0 && !plain && !kPhysFsi) {
     alignas(64) float mean[L][N];
     neighbourMean(force, mean);
     const float keep = 1.0f - kForceSmooth;
@@ -422,7 +537,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     for (int l = 0; l < N; ++l) v_[j][l] += h * force[j][l] * invMass[j][l];
   zeroAnchors(v_);
   // Continuity of the velocities.
-  if (kVSmoothMs > 0) {
+  if (kVSmoothMs > 0 && !kPhysFsi) {
     const float mix = relaxShare(h, kVSmoothMs);
     alignas(64) float mean[L][N];
     neighbourMean(v_, mean);
@@ -431,7 +546,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     zeroAnchors(v_);
   }
   // Closed lanes share their layer's velocity.
-  if (kClosedSmoothMs > 0 && !plain) {
+  if (kClosedSmoothMs > 0 && !plain && !kPhysFsi) {
     const float mix = relaxShare(h, kClosedSmoothMs);
     for (int j = 0; j < L; ++j) {
       const float m = sumLanes(moving ? loadRow(v_[j]) : V16{}) * kMovingInv;
@@ -449,7 +564,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     surface_ = sumLanes(2.0f * kSeg * kLayer * v0 + 2.0f * kSeg * kLayer * v1);  // both folds
   }
   // Continuity of the positions.
-  if (kSmoothMs > 0) {
+  if (kSmoothMs > 0 && !kPhysFsi) {
     const float mix = relaxShare(h, kSmoothMs);
     alignas(64) float mean[L][N];
     neighbourMean(x_, mean);

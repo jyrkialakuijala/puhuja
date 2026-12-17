@@ -39,6 +39,7 @@
 // lookahead. Call finish() at end of input.
 #pragma once
 
+#include <algorithm>
 #include <limits>
 #include <cstddef>
 #include <cstdint>
@@ -397,12 +398,33 @@ class Synth {
     expr_ = std::move(e);
     exprI_ = 0;
     exprPhase_ = 0;
+    vibRateLfo_ = vibDepthLfo_ = 0;
     exprShield_ = -1;
     exprPrior_ = exprThin_ = exprSqueeze_ = exprTilt_ = 0;
     exprOpen_ = exprNeutral_ = exprFront_ = exprTall_ = exprCover_ = exprFry_ = 0;
     exprRing_ = exprNasal_ = exprGrit_ = 0;
     exprAdduct_ = 1;
   }
+  // Organic vibrato (singing): slow (~1.5 Hz) fractional wander on vibrato rate and depth,
+  // plus respiratory/adduction coupling into subglottal pressure (psCouple per 100 cents)
+  // and source spectral tilt (tiltCoupleDb per 100 cents). All 0 = pure steady FM as before.
+  void setVibratoOrganic(float rateWander, float depthWander, float psCouple = 0.0f, float tiltCoupleDb = 0.0f) {
+    vibRateWander_ = std::max(0.0f, rateWander);
+    vibDepthWander_ = std::max(0.0f, depthWander);
+    vibPsCouple_ = psCouple;
+    vibTiltCoupleDb_ = tiltCoupleDb;
+  }
+  // Breath support (appoggio): 0 = natural speech lung recoil sag, 1 = trained singer's
+  // constant subglottal support all the way down to kLungEmpty; < 0 = BREATH_SUPPORT knob.
+  void setBreathSupport(float support) { breathSupport_ = support < 0.0f ? -1.0f : std::clamp(support, 0.0f, 1.0f); }
+  // Explicit vocal onset styles for phrase-initial vowels/sonorants (Default: existing soft onset).
+  enum class OnsetStyle : uint8_t { Default = 0, Balanced = 1, Breathy = 2, Glottal = 3, Fry = 4 };
+  void setOnsetStyle(OnsetStyle s) { onsetStyle_ = s; }
+  // Storytelling / folk-prosody delivery mode (STORY_MODE / -story): living vocal grain
+  // coupled to phrase effort, phrase-level rubato & agogic focus, multi-sentence arcs,
+  // and organic pause/breath phrasing. Off by default (bit-exact baseline).
+  void setStoryMode(bool on) { storyMode_ = on ? 1 : 0; }
+  bool storyMode() const;
   // Reference prosody: a reference reading's profile guides rhythm, pitch and level (prosody.h); nullptr: puhuja's own.
   void setProsodyGuide(ProsodyGuide* g) { prosodyGuide_ = g; }
   // Reference prosody: the reference's gap after the given input word (1-based as setWord; 0: before the first word), ms; < 0: none.
@@ -417,6 +439,8 @@ class Synth {
   // time, per instance; a change glides over about 30 ms, so it can follow a phrase or a note without a click.
   void setHeadResonance(float amount, float db = -1000.0f) { headRes_ = amount; headResDb_ = db; }
   float headResonance() const { return headRes_; }
+  // Gate head resonance by voiced oral openness so mask/head ring warms vowels without ringing on /s/, /t/, or inhales.
+  void setHeadResonanceVoiceGate(bool on) { headVoiceGate_ = on ? 1 : 0; }
 
   // Part of the source that bypasses the formant cascade, relative to the
   // cascade's low-frequency gain of 1. 0 is a pure cascade; 0.03 keeps the
@@ -559,6 +583,8 @@ class Synth {
     // and 0.75), as built: the move from one vowel to the next then takes a quarter of each, a glide of 100 to 300 ms
     // between two sung vowels with no consonant between them. A flip between the registers has none.
     float heldFrom = -1, heldTo = -1;
+    // Per-token vocal onset style (0 = inherit Synth::setOnsetStyle / LINE_ONSET_STYLE; 1 Balanced, 2 Breathy, 3 Glottal, 4 Fry).
+    unsigned char onset = 0;
   };
   void shapeNext(const Shape& s) { nextShape_ = s; }
   // (pajupilli, singing: CHANGES.md 2026-12-07, the sounds of IPA) One sound as push would emit it: the phoneme, its
@@ -1177,6 +1203,19 @@ class Synth {
   float exprRing_ = 0, exprNasal_ = 0, exprGrit_ = 0;  // (Expr::ring, nasal, grit)
   float lastPs_ = 0;  // (lastSubglottal)
   ShapeProbe* shapeProbe_ = nullptr;  // (setShapeProbe)
+  // Vocal-pedagogy extensions (items 1-4: organic vibrato, voiced-gated head ring, appoggio, onset style, smooth blend).
+  float vibRateWander_ = -1.0f, vibDepthWander_ = -1.0f, vibPsCouple_ = -100.0f, vibTiltCoupleDb_ = -100.0f;
+  float vibRateLfo_ = 0.0f, vibDepthLfo_ = 0.0f;
+  int headVoiceGate_ = -1;     // < 0: HEAD_RES_VOICE_GATE knob; 0: off; 1: on
+  float headVoiceEnv_ = 0.0f;  // smoothed voiced-openness gate for headRes_
+  float breathSupport_ = -1.0f;  // < 0: BREATH_SUPPORT knob; 0..1: appoggio support
+  OnsetStyle onsetStyle_ = OnsetStyle::Default;
+  float womanBlend_ = 0.0f;    // continuous male (0) .. female (1) blend for setVoiceBlend()
+  // Storytelling / folk-prosody state (STORY_MODE / setStoryMode).
+  int storyMode_ = -1;          // < 0: STORY_MODE knob; 0: off; 1: on
+  float storyEffort_ = 1.0f;    // ~120 ms smoothed speaking effort (lc.ps / kLungPressure)
+  float storyDrift_ = 0.0f;     // ~0.35 Hz slow organic voice-warmth drift
+  Rng storyRng_{0x53746f7279ull};
 };
 
 }  // namespace puhuja

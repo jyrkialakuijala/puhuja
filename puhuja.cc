@@ -2416,7 +2416,8 @@ float Gesture::tick() {
     static const bool kSnap = param("GESTURE_SNAP", 1.0f) != 0;
     if (kSnap && left_ < 1.0f) left_ = 0;
     const float t = 1.0f - left_ / len_;
-    const float x = 0.5f - 0.5f * std::cos(kPi * t);
+    const float sHalf = std::sin(0.5f * kPi * t);
+    const float x = sHalf * sHalf;  // cancellation-free 0.5 * (1 - cos(pi * t)) near t = 0
     // Raised-cosine path plus the carried-over speed (Hermite h10 term).
     v_ = from_ + (to_ - from_) * x + m0_ * t * (1.0f - t) * (1.0f - t);
     // (SH agent30; 0: off) part of the path geometric: an area glide between a slit and an open tract passes the
@@ -2429,77 +2430,89 @@ float Gesture::tick() {
 }
 
 void Resonator::set(float freq, float bw, float fs) {
-  float r = std::exp(-kPi * bw / fs);
+  constexpr double kPiD = 3.14159265358979323846;
+  const double r = std::exp(-kPiD * static_cast<double>(bw) / static_cast<double>(fs));
   c_ = -r * r;
-  b_ = 2.0f * r * std::cos(2.0f * kPi * freq / fs);
-  a_ = 1.0f - b_ - c_;
+  b_ = 2.0 * r * std::cos(2.0 * kPiD * static_cast<double>(freq) / static_cast<double>(fs));
+  a_ = 1.0 - b_ - c_;
 }
 
 void AntiResonator::set(float freq, float bw, float fs) {
   Resonator r;
   r.set(freq, bw, fs);
-  a_ = 1.0f / r.a_;
+  a_ = 1.0 / r.a_;
   b_ = -r.b_ / r.a_;
   c_ = -r.c_ / r.a_;
 }
 
 void Biquad::lowPass(float freq, float fs, float q) {
-  float w0 = 2.0f * kPi * std::min(freq, 0.45f * fs) / fs;
-  float alpha = std::sin(w0) / (2.0f * q);
-  float cw = std::cos(w0), a0 = 1.0f + alpha;
-  b0_ = (1.0f - cw) / 2.0f / a0;
-  b1_ = (1.0f - cw) / a0;
+  constexpr double kPiD = 3.14159265358979323846;
+  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
+  const double cw = std::cos(w0), sw = std::sin(w0);
+  const double sHalf = std::sin(0.5 * w0), oneMinusCw = 2.0 * sHalf * sHalf;
+  const double alpha = sw / (2.0 * static_cast<double>(q)), a0 = 1.0 + alpha;
+  b0_ = 0.5 * oneMinusCw / a0;
+  b1_ = oneMinusCw / a0;
   b2_ = b0_;
-  a1_ = -2.0f * cw / a0;
-  a2_ = (1.0f - alpha) / a0;
+  a1_ = -2.0 * cw / a0;
+  a2_ = (1.0 - alpha) / a0;
 }
 
 void Biquad::highPass(float freq, float fs) {
-  float w0 = 2.0f * kPi * std::min(freq, 0.45f * fs) / fs;
-  float alpha = std::sin(w0) / (2.0f * 0.7071f);
-  float cw = std::cos(w0), a0 = 1.0f + alpha;
-  b0_ = (1.0f + cw) / 2.0f / a0;
-  b1_ = -(1.0f + cw) / a0;
+  constexpr double kPiD = 3.14159265358979323846;
+  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
+  const double cw = std::cos(w0), sw = std::sin(w0);
+  const double cHalf = std::cos(0.5 * w0), onePlusCw = 2.0 * cHalf * cHalf;
+  const double alpha = sw / (2.0 * 0.7071067811865476), a0 = 1.0 + alpha;
+  b0_ = 0.5 * onePlusCw / a0;
+  b1_ = -onePlusCw / a0;
   b2_ = b0_;
-  a1_ = -2.0f * cw / a0;
-  a2_ = (1.0f - alpha) / a0;
+  a1_ = -2.0 * cw / a0;
+  a2_ = (1.0 - alpha) / a0;
 }
 
 void Biquad::highPass1(float freq, float fs) {
-  // Bilinear transform of s / (s + w0), prewarped.
-  float k = std::tan(kPi * std::min(freq, 0.45f * fs) / fs);
-  b0_ = 1.0f / (1.0f + k);
+  // Bilinear transform of s / (s + w0), prewarped in double precision.
+  constexpr double kPiD = 3.14159265358979323846;
+  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double k = std::tan(kPiD * f / static_cast<double>(fs));
+  b0_ = 1.0 / (1.0 + k);
   b1_ = -b0_;
-  b2_ = 0;
-  a1_ = (k - 1.0f) / (k + 1.0f);
-  a2_ = 0;
+  b2_ = 0.0;
+  a1_ = (k - 1.0) / (k + 1.0);
+  a2_ = 0.0;
 }
 
 void Biquad::highShelf(float freq, float gainDb, float fs) {
-  float A = std::pow(10.0f, gainDb / 40.0f);
-  float w0 = 2.0f * kPi * std::min(freq, 0.45f * fs) / fs;
-  float cw = std::cos(w0), sw = std::sin(w0);
-  float alpha = sw / 2.0f * std::sqrt(2.0f);  // shelf slope S = 1
-  float sA = 2.0f * std::sqrt(A) * alpha;
-  float a0 = (A + 1) - (A - 1) * cw + sA;
-  b0_ = A * ((A + 1) + (A - 1) * cw + sA) / a0;
-  b1_ = -2 * A * ((A - 1) + (A + 1) * cw) / a0;
-  b2_ = A * ((A + 1) + (A - 1) * cw - sA) / a0;
-  a1_ = 2 * ((A - 1) - (A + 1) * cw) / a0;
-  a2_ = ((A + 1) - (A - 1) * cw - sA) / a0;
+  constexpr double kPiD = 3.14159265358979323846;
+  const double A = std::pow(10.0, static_cast<double>(gainDb) / 40.0);
+  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
+  const double cw = std::cos(w0), sw = std::sin(w0);
+  const double alpha = 0.5 * sw * std::sqrt(2.0);  // shelf slope S = 1
+  const double sA = 2.0 * std::sqrt(A) * alpha;
+  const double a0 = (A + 1.0) - (A - 1.0) * cw + sA;
+  b0_ = A * ((A + 1.0) + (A - 1.0) * cw + sA) / a0;
+  b1_ = -2.0 * A * ((A - 1.0) + (A + 1.0) * cw) / a0;
+  b2_ = A * ((A + 1.0) + (A - 1.0) * cw - sA) / a0;
+  a1_ = 2.0 * ((A - 1.0) - (A + 1.0) * cw) / a0;
+  a2_ = ((A + 1.0) - (A - 1.0) * cw - sA) / a0;
 }
 
 void Biquad::peaking(float freq, float bw, float gainDb, float fs) {
-  float A = std::pow(10.0f, gainDb / 40.0f);
-  freq = std::clamp(freq, 1e-3f, 0.45f * fs);
-  float w0 = 2.0f * kPi * freq / fs;
-  float alpha = std::sin(w0) * bw / (2.0f * freq);
-  float a0 = 1 + alpha / A;
-  b0_ = (1 + alpha * A) / a0;
-  b1_ = -2 * std::cos(w0) / a0;
-  b2_ = (1 - alpha * A) / a0;
+  constexpr double kPiD = 3.14159265358979323846;
+  const double A = std::pow(10.0, static_cast<double>(gainDb) / 40.0);
+  const double f = std::clamp(static_cast<double>(freq), 1e-3, 0.45 * static_cast<double>(fs));
+  const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
+  const double alpha = std::sin(w0) * static_cast<double>(bw) / (2.0 * f);
+  const double a0 = 1.0 + alpha / A;
+  b0_ = (1.0 + alpha * A) / a0;
+  b1_ = -2.0 * std::cos(w0) / a0;
+  b2_ = (1.0 - alpha * A) / a0;
   a1_ = b1_;
-  a2_ = (1 - alpha / A) / a0;
+  a2_ = (1.0 - alpha / A) / a0;
 }
 
 void FricationFilter::set(const FricShape& s, float fs) {
@@ -2512,14 +2525,15 @@ void FricationFilter::set(const FricShape& s, float fs) {
 }
 
 void BandPass::set(float freq, float bw, float fs) {
-  freq = std::min(freq, 0.45f * fs);
-  float w0 = 2.0f * kPi * freq / fs;
-  float alpha = std::sin(w0) * bw / (2.0f * freq);  // sin(w0) / (2Q)
-  float a0 = 1.0f + alpha;
+  constexpr double kPiD = 3.14159265358979323846;
+  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
+  const double alpha = std::sin(w0) * static_cast<double>(bw) / (2.0 * f);  // sin(w0) / (2Q)
+  const double a0 = 1.0 + alpha;
   b0_ = alpha / a0;
   b2_ = -alpha / a0;
-  a1_ = -2.0f * std::cos(w0) / a0;
-  a2_ = (1.0f - alpha) / a0;
+  a1_ = -2.0 * std::cos(w0) / a0;
+  a2_ = (1.0 - alpha) / a0;
 }
 
 Synth::Synth(float sampleRate, float baseF0) : fs_(sampleRate), baseF0_(baseF0 > 0 ? baseF0 : kMaleVoice.f0) {
@@ -2683,6 +2697,10 @@ void Synth::setCarrier(Carrier c) {
 void Synth::setVoice(VoicePreset preset) {
   voice_ = preset == VoicePreset::Female ? kFemaleVoice : kMaleVoice;
   female_ = preset == VoicePreset::Female;
+  womanBlend_ = female_ ? 1.0f : 0.0f;
+  static const bool kFemPhys = paramFlag("VOICE_FEMALE_PHYS", false);
+  static const float kFemPhysF0 = paramPhys("VOICE_FEMALE_PHYS_F0", 200.0f, 165.0f, 260.0f, false);
+  if (female_ && kFemPhys) voice_.f0 = kFemPhysF0;
   // A voice begins from the switches' rest, not from where the voice before it on this thread left them; they are
   // this voice's own (Synth::Switches), the thread's are changed only inside a call that holds them.
   switches_ = Switches{};
@@ -2690,7 +2708,7 @@ void Synth::setVoice(VoicePreset preset) {
   if (switchDepth_ > 0) setThreadSwitches(switches_);
   {  // (GAP agent29 round AA, lab; < 0: the preset's) a posterior glottal chink kept open while voicing (cm^2), per voice
     static const float kChinkM = param("GAP_CHINK_M", -1.0f), kChinkF = param("GAP_CHINK_F", -1.0f);
-    const float ch = female_ ? kChinkF : kChinkM;
+    const float ch = female_ ? (kChinkF >= 0 ? kChinkF : kFemPhys ? 0.008f : -1.0f) : kChinkM;
     if (ch >= 0) voice_.glottalGap = ch;
   }
   {  // OUT_LOWCUT_HZ_F: the female voice's own output low cut (<= 0: OUT_LOWCUT_HZ; round Z VQ agent28)
@@ -2719,12 +2737,16 @@ void Synth::setVoice(VoicePreset preset) {
 }
 
 void Synth::setVoiceBlend(float woman) {
+  woman = std::clamp(woman, 0.0f, 1.0f);
   setVoice(woman >= 0.5f ? VoicePreset::Female : VoicePreset::Male);
+  womanBlend_ = woman;
   if (woman == 0.0f || woman == 1.0f) return;
   const Voice &m = kMaleVoice, &f = kFemaleVoice;
   auto mix = [woman](float a, float b) { return a + woman * (b - a); };
+  static const bool kFemPhys = paramFlag("VOICE_FEMALE_PHYS", false);
+  static const float kFemPhysF0 = paramPhys("VOICE_FEMALE_PHYS_F0", 200.0f, 165.0f, 260.0f, false);
   Voice v;
-  v.f0 = mix(m.f0, f.f0);
+  v.f0 = mix(m.f0, kFemPhys ? kFemPhysF0 : f.f0);
   for (int i = 0; i < 3; ++i) { v.formant[i] = mix(m.formant[i], f.formant[i]); v.bw[i] = mix(m.bw[i], f.bw[i]); }
   v.highFormants = mix(m.highFormants, f.highFormants);
   v.rate = mix(m.rate, f.rate);
@@ -2737,7 +2759,8 @@ void Synth::setVoiceBlend(float woman) {
   v.shGain = mix(m.shGain, f.shGain);
   {
     static const float kChinkM = param("GAP_CHINK_M", -1.0f), kChinkF = param("GAP_CHINK_F", -1.0f);
-    v.glottalGap = std::max(0.0f, mix(kChinkM >= 0 ? kChinkM : m.glottalGap, kChinkF >= 0 ? kChinkF : f.glottalGap));
+    const float chF = kChinkF >= 0 ? kChinkF : kFemPhys ? 0.008f : f.glottalGap;
+    v.glottalGap = std::max(0.0f, mix(kChinkM >= 0 ? kChinkM : m.glottalGap, chF));
   }
   v.f4 = mix(m.f4, f.f4);
   v.f5 = mix(m.f5, f.f5);
@@ -2748,6 +2771,23 @@ void Synth::setVoiceBlend(float woman) {
   v.sourceUpperCutDb = mix(m.sourceUpperCutDb, f.sourceUpperCutDb);
   v.sourceMidLiftDb = mix(m.sourceMidLiftDb, f.sourceMidLiftDb);
   voice_ = v;
+  // Smoothly interpolate output high-pass filters and nasal scale across woman in (0, 1)
+  // so intermediate vocal Fachs (tenor, countertenor, contralto) have no timbral cliff at 0.5.
+  {
+    static const float kLowCutHzF = param("OUT_LOWCUT_HZ_F", 95.40346f);
+    if (kLowCutHzF > 0) lowCut_.highPass(mix(kLowCutHz, kLowCutHzF), fs_);
+    static const float kOutHpHzM = param("OUT_HP_HZ", 64.370413f), kOutHpHzF = param("OUT_HP_HZ_F", 109.41701f);
+    if (kOutHpHzF > 0) outHp_.highPass1(mix(kOutHpHzM, kOutHpHzF), fs_);
+    if (tract_ == Tract::Line && t_ == 0) {
+      static const float kNasalScaleF = param("LINE_NASAL_SCALE_F", 1.111447f);
+      line_.init(fs_, mix(1.0f, kNasalScaleF));
+      line_.setFemale(female_);
+      static const float kNoiseLpM = param("LINE_NOISE_LP_M", 0.0f), kNoiseLpF = param("LINE_NOISE_LP_F", 0.0f);
+      const float nlp = mix(kNoiseLpM, kNoiseLpF);
+      if (nlp > 0) line_.setNoiseLp(nlp, true);
+      larynx_->attachLine(&line_);
+    }
+  }
   // (what setVoice derives from the voice, again)
   baseF0_ = voice_.f0;
   larynx_->setBaseF0(voice_.f0);
@@ -3475,15 +3515,24 @@ void Synth::setFirstBreath(float ms, float cm3, float holdMs) {
   planVolume_ = lungVolume_ = std::max(kLungMax - std::max(cm3, 0.0f), kLungEmpty + 100.0f);
 }
 
+bool Synth::storyMode() const {
+  static const bool kStoryMode = paramFlag("STORY_MODE", false);
+  return storyMode_ >= 0 ? storyMode_ != 0 : kStoryMode;
+}
+
 void Synth::breathPoint(bool sentence, bool paragraph, bool snatched, bool planned) {
   if (capture_) return;
   if (!sentence && !planned && planVolume_ > kCommaBreathBelow) return;
   if (hasSpoken_ && !spokeSinceBreath_) return;  // "...": one breath is enough
   spokeSinceBreath_ = false;
   const float deficit = std::max(kLungMax - planVolume_, 0.0f);
-  const float ms = std::clamp(deficit / kInhaleRate * 1000.0f, kInhaleMinMs,
-                              sentence ? kInhaleMaxMs : kCatchInhaleMaxMs) *
-                   (paragraph ? kParagraphBreathScale : sentence ? kSentenceBreathScale : kCatchBreathScale);
+  float ms = std::clamp(deficit / kInhaleRate * 1000.0f, kInhaleMinMs,
+                        sentence ? kInhaleMaxMs : kCatchInhaleMaxMs) *
+             (paragraph ? kParagraphBreathScale : sentence ? kSentenceBreathScale : kCatchBreathScale);
+  if (storyMode() && !snatched) {
+    static const float kStoryPauseVar = paramPhys("STORY_PAUSE_VAR", 1.0f, 0.0f, 2.0f);
+    ms *= 1.0f + (paragraph ? 0.15f : sentence ? 0.06f : 0.0f) * kStoryPauseVar;
+  }
   nextInhaleMs_ = !hasSpoken_ && firstBreathMs_ >= 0 ? firstBreathMs_ : ms;
   nextInhaleSnatched_ = snatched;
   // Debug: PUHUJA_BREATH_TRACE=file writes every breath taken (timeline s, ms, kind, the planned air before it).
@@ -9064,6 +9113,58 @@ void Synth::emit(const Token& tok, const Ph* next) {
         addEventAt(pre);
         addEventAt(voice);
       } else {
+        // Explicit vocal onset styles (Shape::onset, Synth::setOnsetStyle, or LINE_ONSET_STYLE knob):
+        // 0 Default (existing speech onset), 1 Balanced (coordinated 25 ms), 2 Breathy (aspirate 95 ms),
+        // 3 Glottal (firm 18 ms shut attack), 4 Fry (creaky 35 ms scoop into clean voice).
+        static const int kOnsetStyleKnob = paramEnum("LINE_ONSET_STYLE", 0, 0, 4);
+        const int onsetMode = tok.shape.onset ? static_cast<int>(tok.shape.onset)
+                            : onsetStyle_ != OnsetStyle::Default ? static_cast<int>(onsetStyle_) : kOnsetStyleKnob;
+        if (onsetMode == static_cast<int>(OnsetStyle::Balanced)) {
+          const float onsetMs = 25.0f;
+          Event pre{std::max(e.t - onsetMs * ms, phonemeStart_ + 1)};
+          pre.ag = 0.075f;
+          pre.agMs = 8;
+          addEvent(pre);
+          Event kick{e.t};
+          kick.ag = 0.022f;
+          kick.agMs = 6;
+          addEventAt(kick);
+          Event adduct{e.t + 6.0f * ms};
+          adduct.ag = e.ag;
+          adduct.agMs = std::min(18.0f, kLineOnsetShare * static_cast<float>(dur / fs_ * 1000.0));
+          e.ag = -1;
+          addEventAt(adduct);
+        } else if (onsetMode == static_cast<int>(OnsetStyle::Breathy)) {
+          const float onsetMs = 95.0f;
+          Event pre{std::max(e.t - onsetMs * ms, phonemeStart_ + 1)};
+          pre.ag = 0.16f;
+          pre.agMs = 15;
+          addEvent(pre);
+          e.agMs = std::min(onsetMs, kLineOnsetShare * static_cast<float>(dur / fs_ * 1000.0));
+        } else if (onsetMode == static_cast<int>(OnsetStyle::Glottal)) {
+          Event hold{std::max(e.t - 18.0f * ms, phonemeStart_ + 1)};
+          hold.ag = 0.015f;
+          hold.agMs = 8;
+          addEvent(hold);
+          e.agMs = std::min(15.0f, kLineOnsetShare * static_cast<float>(dur / fs_ * 1000.0));
+        } else if (onsetMode == static_cast<int>(OnsetStyle::Fry)) {
+          Event fryOn{std::max(e.t - 20.0f * ms, phonemeStart_ + 1)};
+          fryOn.ag = 0.020f;
+          fryOn.agMs = 10;
+          fryOn.creak = 1.0f;
+          fryOn.press = 0.65f;
+          fryOn.pressMs = 15;
+          addEvent(fryOn);
+          Event release{e.t + 35.0f * ms};
+          release.ag = e.ag;
+          release.agMs = 35;
+          release.creak = 0.0f;
+          release.press = 1.0f;
+          release.pressMs = 35;
+          e.ag = -1;
+          e.press = -1;
+          addEventAt(release);
+        } else {
         // The soft onset (vowels, w j by default): breathy first, then e
         // adducts into voice over kLineOnsetMs. pre goes through addEvent, so
         // it cannot start before the events already queued (for a consonant,
@@ -9110,6 +9211,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
           adduct.agMs = std::max(e.agMs - kickMs, 5.0f);
           e.ag = -1;
           addEventAt(adduct);
+        }
         }
       }
     }
@@ -13064,6 +13166,15 @@ size_t Synth::pull(float* out, size_t n, float* chest) {
     unsigned v;
     ~Restore() { _mm_setcsr(v); }
   } restore{csr};
+#elif defined(__aarch64__)
+  // Flush subnormals on ARM64 (FPCR.FZ = bit 24) and restore on return.
+  uint64_t fpcr = 0;
+  asm volatile("mrs %0, fpcr" : "=r"(fpcr));
+  asm volatile("msr fpcr, %0" :: "r"(fpcr | (1ull << 24)));
+  struct Restore {
+    uint64_t v;
+    ~Restore() { asm volatile("msr fpcr, %0" :: "r"(v)); }
+  } restore{fpcr};
 #endif
   size_t i = 0;
   while (i < n) {
@@ -13105,6 +13216,7 @@ void Synth::seedNoise(uint64_t seed) {
   seed_ = seed ? seed : 1;
   rng_.reseed(seed_);
   line_.reseed(Rng(seed_ ^ kLineTag).next());
+  storyRng_.reseed(seed_ ^ 0x53746f7279ull);
 }
 
 void Synth::markInputLine(uint64_t key) {
@@ -13118,6 +13230,7 @@ float Synth::tick() {
     const uint64_t s = Rng(seed_ ^ Rng(reseeds_.front().second).next()).next();
     rng_.reseed(s);
     line_.reseed(Rng(s ^ kLineTag).next());
+    storyRng_.reseed(s ^ 0x53746f7279ull);
     if (std::getenv("PUHUJA_SEED_TRACE")) std::fprintf(stderr, "reseed t %.4f key %016llx\n", t_ / fs_, static_cast<unsigned long long>(reseeds_.front().second));
     reseeds_.pop_front();
   }
@@ -13392,11 +13505,14 @@ float Synth::tick() {
     po_ = static_cast<float>(p);
   }
   const float drop = 1.0f - po_;  // pressure drop across the glottis
-  // Lung pressure from the air left.
-  const float lungFactor =
-      (kLungPressureSpent + (1.0f - kLungPressureSpent) *
-                                std::clamp((lungVolume_ - kLungRest) * kLungRangeInv, 0.0f, 1.0f)) *
-      smoothstep(0.0f, kLungEmpty, lungVolume_);
+  // Lung pressure from the air left; BREATH_SUPPORT / setBreathSupport() models trained
+  // respiratory support (appoggio), keeping subglottal pressure steady until kLungEmpty.
+  static const float kBreathSupport = paramPhys("BREATH_SUPPORT", 0.0f, 0.0f, 1.0f);
+  const float recoil =
+      kLungPressureSpent + (1.0f - kLungPressureSpent) *
+                               std::clamp((lungVolume_ - kLungRest) * kLungRangeInv, 0.0f, 1.0f);
+  const float support = breathSupport_ >= 0.0f ? breathSupport_ : kBreathSupport;
+  const float lungFactor = (recoil + support * (1.0f - recoil)) * smoothstep(0.0f, kLungEmpty, lungVolume_);
 
   // Phonation: the folds vibrate when nearly closed (but not pressed shut)
   // and the pressure drop across them is above the threshold.
@@ -13687,7 +13803,10 @@ float Synth::tick() {
         // LINE_TRACT_F (-1: the voice's mean formant scale, 1.11 for the female preset): the female tract's length is the
         // male's / this.
         static const float kTractF = param("LINE_TRACT_F", 1.19f);
-        ts.length /= female_ && kTractF > 0 ? kTractF : (voice_.formant[0] + voice_.formant[1] + voice_.formant[2]) / 3.0f;
+        const float tractDiv = kTractF > 0 && womanBlend_ > 0.0f
+                                   ? (1.0f + womanBlend_ * (kTractF - 1.0f))
+                                   : (voice_.formant[0] + voice_.formant[1] + voice_.formant[2]) / 3.0f;
+        ts.length /= tractDiv;
         // b: the lips move a little forward off the teeth (Jyrki 2026-11-03:
         // "the teeth stay in their place and the transmission line only
         // extends its length where the lips are"): the lip tube and the
@@ -13978,15 +14097,39 @@ float Synth::tick() {
       const float x = b.t > a.t ? static_cast<float>(std::clamp((ts - a.t) / (b.t - a.t), 0.0, 1.0)) : 0.0f;
       exprPress = a.press + x * (b.press - a.press);
       const float cents = a.vibCents + x * (b.vibCents - a.vibCents), hz = a.vibHz + x * (b.vibHz - a.vibHz);
-      exprPhase_ += 6.283185307179586 * hz / fs_;
+      const float off = a.cents + x * (b.cents - a.cents);
+      if (off != 0.0f) lc.f0 *= 1.0f + 5.7762265e-4f * off;
+      static const bool kVibDecouple = paramFlag("VIB_DECOUPLE_PITCH", true);
+      static const float kVibRateW = paramPhys("VIB_RATE_WANDER", 0.0f, 0.0f, 0.25f);
+      static const float kVibDepthW = paramPhys("VIB_DEPTH_WANDER", 0.0f, 0.0f, 0.40f);
+      static const float kVibPsC = paramPhys("VIB_PS_COUPLE", 0.0f, -0.35f, 0.35f);
+      static const float kVibTiltC = paramPhys("VIB_TILT_COUPLE_DB", 0.0f, -6.0f, 6.0f);
+      const float rw = vibRateWander_ >= 0.0f ? vibRateWander_ : kVibRateW;
+      const float dw = vibDepthWander_ >= 0.0f ? vibDepthWander_ : kVibDepthW;
+      const float psc = vibPsCouple_ > -50.0f ? vibPsCouple_ : kVibPsC;
+      const float tlc = vibTiltCoupleDb_ > -50.0f ? vibTiltCoupleDb_ : kVibTiltC;
+      float hzEff = hz, centsEff = cents;
+      if ((rw > 0.0f || dw > 0.0f) && cents != 0.0f) {
+        const float aLfo = 1.0f - std::exp(-2.0f * kPi * 1.5f / fs_);
+        vibRateLfo_ += aLfo * (std::clamp(noise() * 4.0f, -1.0f, 1.0f) - vibRateLfo_);
+        vibDepthLfo_ += aLfo * (std::clamp(noise() * 4.0f, -1.0f, 1.0f) - vibDepthLfo_);
+        hzEff = std::max(0.5f, hz * (1.0f + rw * vibRateLfo_));
+        centsEff = cents * std::max(0.0f, 1.0f + dw * vibDepthLfo_);
+      }
+      exprPhase_ += 6.283185307179586 * hzEff / fs_;
       if (exprPhase_ > 6.283185307179586) exprPhase_ -= 6.283185307179586;
-      if (cents != 0.0f) lc.f0 *= 1.0f + 5.7762265e-4f * cents * static_cast<float>(std::sin(exprPhase_));  // (ln 2 / 1200 a cent)
+      const float vibSin = cents != 0.0f ? static_cast<float>(std::sin(exprPhase_)) : 0.0f;
+      if (cents != 0.0f) {
+        if (kVibDecouple) lc.f0Track = lc.f0;  // keep pitch-correction ear locked to note center, not the 6 Hz vibrato wave
+        lc.f0 *= 1.0f + 5.7762265e-4f * centsEff * vibSin;  // (ln 2 / 1200 a cent)
+        if (psc != 0.0f) exprPress *= std::max(0.1f, 1.0f + psc * (centsEff / 100.0f) * vibSin);
+      }
       exprOpen_ = a.open + x * (b.open - a.open);
       exprAdduct_ = a.adduct + x * (b.adduct - a.adduct);
       exprNeutral_ = a.neutral + x * (b.neutral - a.neutral);
       exprFront_ = a.front + x * (b.front - a.front);
       exprTall_ = a.tall + x * (b.tall - a.tall);
-      exprTilt_ = a.tilt + x * (b.tilt - a.tilt);
+      exprTilt_ = a.tilt + x * (b.tilt - a.tilt) + (cents != 0.0f && tlc != 0.0f ? tlc * (centsEff / 100.0f) * vibSin : 0.0f);
       if (a.shield < 0 && b.shield < 0) {
         exprShield_ = -1.0f;
       } else {
@@ -13998,8 +14141,6 @@ float Synth::tick() {
       exprCover_ = a.cover + x * (b.cover - a.cover);
       exprFry_ = a.fry + x * (b.fry - a.fry);
       exprRing_ = a.ring + x * (b.ring - a.ring), exprNasal_ = a.nasal + x * (b.nasal - a.nasal), exprGrit_ = a.grit + x * (b.grit - a.grit);
-      const float off = a.cents + x * (b.cents - a.cents);
-      if (off != 0.0f) lc.f0 *= 1.0f + 5.7762265e-4f * off;
     }
     lc.tiltDb = expr_.empty() ? 0.0f : exprTilt_, lc.tiltHz = tiltHz_;  // (Expr::tilt)
     lc.restX = adduction_ * (expr_.empty() ? 1.0f : exprAdduct_);  // (setAdduction, Expr::adduct)
@@ -14099,9 +14240,34 @@ float Synth::tick() {
       lc.ps *= std::max(0.0f, 1.0f - kPs * f);
       lc.squeeze += kSq * f, lc.thin *= 1.0f - f;
     }
+    if (storyMode()) {
+      // Living timbral grain (STORY_GRAIN): voice warmth, adduction, posterior chink, and
+      // cadence irregularity breathe gently with phrase effort and a slow ~0.35 Hz drift.
+      static const float kStoryGrain = paramPhys("STORY_GRAIN", 1.0f, 0.0f, 2.0f);
+      if (kStoryGrain > 0.0f) {
+        const float rawEffort = runFolds && kLungPressure > 0.0f ? std::clamp(lc.ps / kLungPressure, 0.35f, 1.50f) : 0.85f;
+        const float aEff = 1.0f - std::exp(-1.0f / (0.12f * fs_));
+        const float aDrift = 1.0f - std::exp(-2.0f * kPi * 0.35f / fs_);
+        storyEffort_ += aEff * (rawEffort - storyEffort_);
+        storyDrift_ += aDrift * (std::clamp(storyRng_.uniform() * 4.0f, -1.0f, 1.0f) - storyDrift_);
+        const float eff = storyEffort_ - 1.0f;  // < 0: soft aside / cadence; > 0: firm focus
+        const float g = kStoryGrain;
+        lc.restX *= std::clamp(1.0f - 0.14f * g * eff + 0.04f * g * storyDrift_, 0.78f, 1.32f);
+        lc.tiltDb += std::clamp(g * (3.2f * eff + 0.6f * storyDrift_), -4.5f, 4.5f);
+        const float soft = smoothstep(0.95f, 0.65f, storyEffort_);
+        lc.gap += 0.0045f * g * soft;
+        const float cadence = smoothstep(0.80f, 0.52f, storyEffort_);
+        if (cadence > 0.0f) {
+          lc.irregular += 0.25f * kCreakJitter * g * cadence;
+          lc.creakJ += 0.006f * g * cadence;
+          lc.creakS += 0.025f * g * cadence;
+        }
+      }
+    }
     lc.microGain = voice_.microGain;
     lc.cycleJitter = voice_.cycleJitter;
     lc.female = female_;
+    lc.womanBlend = womanBlend_;
     // Round AA (VQ2 agent29): the source shelf only where the tract is open (ac >= LARYNX_SRC_SHELF_OPEN cm^2, fading
     // in from half of it, eased over LARYNX_SRC_SHELF_OPEN_MS): the vowels brighter, the consonants and their edges as
     // before (round Z's whole-voice shelf cost words in the word test). 0: everywhere (as before).
@@ -14379,10 +14545,20 @@ float Synth::tick() {
   // draws, both voices, 2026-12-08: 4735 right off, 4728 at 1, no gain for the word test). A change of the amount
   // glides over about 30 ms. Before the room tone, so the floor keeps its colour.
   static const float kHeadRes = param("HEAD_RES", 0.0f);
+  static const bool kHeadVoiceGate = paramFlag("HEAD_RES_VOICE_GATE", false);
   const float headAmount = headRes_ >= 0 ? headRes_ : kHeadRes;
   if (headAmount > 0 || headG_ > 0) {
+    const bool gateOn = headVoiceGate_ >= 0 ? (headVoiceGate_ > 0) : kHeadVoiceGate;
+    float voiceGate = 1.0f;
+    if (gateOn) {
+      const float openW = smoothstep(0.25f, 0.55f, ac);
+      const float voicedW = runFolds ? std::min(larynx_->vib() / 40.0f, 1.0f) : vibAmp_;
+      const float aGate = 1.0f - std::exp(-1.0f / (0.015f * fs_));
+      headVoiceEnv_ += aGate * (openW * voicedW - headVoiceEnv_);
+      voiceGate = headVoiceEnv_;
+    }
     static const double kHeadDbG = std::pow(10.0, param("HEAD_RES_DB", -4.5f) / 20.0);
-    const double target = headAmount * (headResDb_ > -900 ? std::pow(10.0, headResDb_ / 20.0) : kHeadDbG);
+    const double target = headAmount * voiceGate * (headResDb_ > -900 ? std::pow(10.0, headResDb_ / 20.0) : kHeadDbG);
     if (!headResSet_) {
       static const double kHeadF = param("HEAD_RES_F", 1.0f), kHeadQ = std::max(0.5f, param("HEAD_RES_Q", 5.0f));
       const double f[kHeadModes] = {1900, 2700, 3400, 4300, 5600, 7200};
@@ -14473,70 +14649,143 @@ struct Demand {
 
 // Symmetric pentadiagonal solve (LDL^T): d diagonal, e first off-diagonal
 // (i, i+1), f second (i, i+2); rhs in b, solution returned in b.
+// Uses cached U = D*L products, relative pivot floor, and 1-step iterative refinement.
 void solvePenta(std::vector<double>& d, std::vector<double>& e, std::vector<double>& f, std::vector<double>& b) {
   const int n = static_cast<int>(d.size());
+  if (n <= 0) return;
+  const std::vector<double> d0 = d, b0 = b;
+  double maxDiag = 1.0;
+  for (int i = 0; i < n; ++i) maxDiag = std::max(maxDiag, std::fabs(d[i]));
+  const double pivFloor = 1e-12 * maxDiag;
   // Factor: L unit lower with bands l1 (i, i-1), l2 (i, i-2); D in d.
   std::vector<double> l1(n, 0), l2(n, 0);
   for (int i = 0; i < n; ++i) {
+    double u2 = 0.0, u1 = 0.0;
     if (i >= 2) {
-      l2[i] = f[i - 2] / d[i - 2];
+      u2 = f[i - 2];
+      l2[i] = u2 / d[i - 2];
     }
     if (i >= 1) {
-      double v = e[i - 1];
-      if (i >= 2) v -= l2[i] * d[i - 2] * l1[i - 1];
-      l1[i] = v / d[i - 1];
+      u1 = e[i - 1];
+      if (i >= 2) u1 -= u2 * l1[i - 1];
+      l1[i] = u1 / d[i - 1];
     }
     double dd = d[i];
-    if (i >= 1) dd -= l1[i] * l1[i] * d[i - 1];
-    if (i >= 2) dd -= l2[i] * l2[i] * d[i - 2];
-    d[i] = std::max(dd, 1e-12);
+    if (i >= 1) dd -= l1[i] * u1;
+    if (i >= 2) dd -= l2[i] * u2;
+    d[i] = std::max(dd, pivFloor);
   }
-  // Forward: L y = b.
-  for (int i = 0; i < n; ++i) {
-    if (i >= 1) b[i] -= l1[i] * b[i - 1];
-    if (i >= 2) b[i] -= l2[i] * b[i - 2];
-  }
-  // Diagonal, then back: L^T x = y.
-  for (int i = 0; i < n; ++i) b[i] /= d[i];
-  for (int i = n - 1; i >= 0; --i) {
-    if (i + 1 < n) b[i] -= l1[i + 1] * b[i + 1];
-    if (i + 2 < n) b[i] -= l2[i + 2] * b[i + 2];
+  auto backsolve = [&](std::vector<double>& v) {
+    for (int i = 0; i < n; ++i) {
+      if (i >= 1) v[i] -= l1[i] * v[i - 1];
+      if (i >= 2) v[i] -= l2[i] * v[i - 2];
+    }
+    for (int i = 0; i < n; ++i) v[i] /= d[i];
+    for (int i = n - 1; i >= 0; --i) {
+      if (i + 1 < n) v[i] -= l1[i + 1] * v[i + 1];
+      if (i + 2 < n) v[i] -= l2[i + 2] * v[i + 2];
+    }
+  };
+  backsolve(b);
+  // One step of mixed-precision (long double residual) iterative refinement;
+  // accepted only if it strictly reduces the residual norm.
+  auto calcRes = [&](const std::vector<double>& x, std::vector<double>& r) {
+    double maxR = 0.0;
+    for (int i = 0; i < n; ++i) {
+      long double ax = static_cast<long double>(d0[i]) * x[i];
+      if (i >= 1) ax += static_cast<long double>(e[i - 1]) * x[i - 1];
+      if (i + 1 < n) ax += static_cast<long double>(e[i]) * x[i + 1];
+      if (i >= 2) ax += static_cast<long double>(f[i - 2]) * x[i - 2];
+      if (i + 2 < n) ax += static_cast<long double>(f[i]) * x[i + 2];
+      r[i] = static_cast<double>(static_cast<long double>(b0[i]) - ax);
+      maxR = std::max(maxR, std::fabs(r[i]));
+    }
+    return maxR;
+  };
+  double maxB = 1.0;
+  for (int i = 0; i < n; ++i) maxB = std::max(maxB, std::fabs(b0[i]));
+  std::vector<double> r(n);
+  const double maxR = calcRes(b, r);
+  if (maxR > 1e-12 * maxB) {
+    backsolve(r);
+    std::vector<double> cand(n), r2(n);
+    for (int i = 0; i < n; ++i) cand[i] = b[i] + r[i];
+    if (calcRes(cand, r2) < maxR) b.swap(cand);
   }
 }
 
 void solveHepta(std::vector<double>& d, std::vector<double>& e, std::vector<double>& f, std::vector<double>& g, std::vector<double>& b) {
   const int n = static_cast<int>(d.size());
+  if (n <= 0) return;
+  const std::vector<double> d0 = d, b0 = b;
+  double maxDiag = 1.0;
+  for (int i = 0; i < n; ++i) maxDiag = std::max(maxDiag, std::fabs(d[i]));
+  const double pivFloor = 1e-12 * maxDiag;
   // Factor symmetric 7-band SPD matrix M = L D L^T with bands l1 (i,i-1), l2 (i,i-2), l3 (i,i-3).
   std::vector<double> l1(n, 0), l2(n, 0), l3(n, 0);
   for (int i = 0; i < n; ++i) {
-    if (i >= 3) l3[i] = g[i - 3] / d[i - 3];
+    double u3 = 0.0, u2 = 0.0, u1 = 0.0;
+    if (i >= 3) {
+      u3 = g[i - 3];
+      l3[i] = u3 / d[i - 3];
+    }
     if (i >= 2) {
-      double v = f[i - 2];
-      if (i >= 3) v -= l3[i] * d[i - 3] * l1[i - 2];
-      l2[i] = v / d[i - 2];
+      u2 = f[i - 2];
+      if (i >= 3) u2 -= u3 * l1[i - 2];
+      l2[i] = u2 / d[i - 2];
     }
     if (i >= 1) {
-      double v = e[i - 1];
-      if (i >= 2) v -= l2[i] * d[i - 2] * l1[i - 1];
-      if (i >= 3) v -= l3[i] * d[i - 3] * l2[i - 1];
-      l1[i] = v / d[i - 1];
+      u1 = e[i - 1];
+      if (i >= 2) u1 -= u2 * l1[i - 1];
+      if (i >= 3) u1 -= u3 * l2[i - 1];
+      l1[i] = u1 / d[i - 1];
     }
     double dd = d[i];
-    if (i >= 1) dd -= l1[i] * l1[i] * d[i - 1];
-    if (i >= 2) dd -= l2[i] * l2[i] * d[i - 2];
-    if (i >= 3) dd -= l3[i] * l3[i] * d[i - 3];
-    d[i] = std::max(dd, 1e-12);
+    if (i >= 1) dd -= l1[i] * u1;
+    if (i >= 2) dd -= l2[i] * u2;
+    if (i >= 3) dd -= l3[i] * u3;
+    d[i] = std::max(dd, pivFloor);
   }
-  for (int i = 0; i < n; ++i) {
-    if (i >= 1) b[i] -= l1[i] * b[i - 1];
-    if (i >= 2) b[i] -= l2[i] * b[i - 2];
-    if (i >= 3) b[i] -= l3[i] * b[i - 3];
-  }
-  for (int i = 0; i < n; ++i) b[i] /= d[i];
-  for (int i = n - 1; i >= 0; --i) {
-    if (i + 1 < n) b[i] -= l1[i + 1] * b[i + 1];
-    if (i + 2 < n) b[i] -= l2[i + 2] * b[i + 2];
-    if (i + 3 < n) b[i] -= l3[i + 3] * b[i + 3];
+  auto backsolve = [&](std::vector<double>& v) {
+    for (int i = 0; i < n; ++i) {
+      if (i >= 1) v[i] -= l1[i] * v[i - 1];
+      if (i >= 2) v[i] -= l2[i] * v[i - 2];
+      if (i >= 3) v[i] -= l3[i] * v[i - 3];
+    }
+    for (int i = 0; i < n; ++i) v[i] /= d[i];
+    for (int i = n - 1; i >= 0; --i) {
+      if (i + 1 < n) v[i] -= l1[i + 1] * v[i + 1];
+      if (i + 2 < n) v[i] -= l2[i + 2] * v[i + 2];
+      if (i + 3 < n) v[i] -= l3[i + 3] * v[i + 3];
+    }
+  };
+  backsolve(b);
+  // One step of mixed-precision (long double residual) iterative refinement;
+  // accepted only if it strictly reduces the residual norm.
+  auto calcRes = [&](const std::vector<double>& x, std::vector<double>& r) {
+    double maxR = 0.0;
+    for (int i = 0; i < n; ++i) {
+      long double ax = static_cast<long double>(d0[i]) * x[i];
+      if (i >= 1) ax += static_cast<long double>(e[i - 1]) * x[i - 1];
+      if (i + 1 < n) ax += static_cast<long double>(e[i]) * x[i + 1];
+      if (i >= 2) ax += static_cast<long double>(f[i - 2]) * x[i - 2];
+      if (i + 2 < n) ax += static_cast<long double>(f[i]) * x[i + 2];
+      if (i >= 3) ax += static_cast<long double>(g[i - 3]) * x[i - 3];
+      if (i + 3 < n) ax += static_cast<long double>(g[i]) * x[i + 3];
+      r[i] = static_cast<double>(static_cast<long double>(b0[i]) - ax);
+      maxR = std::max(maxR, std::fabs(r[i]));
+    }
+    return maxR;
+  };
+  double maxB = 1.0;
+  for (int i = 0; i < n; ++i) maxB = std::max(maxB, std::fabs(b0[i]));
+  std::vector<double> r(n);
+  const double maxR = calcRes(b, r);
+  if (maxR > 1e-12 * maxB) {
+    backsolve(r);
+    std::vector<double> cand(n), r2(n);
+    for (int i = 0; i < n; ++i) cand[i] = b[i] + r[i];
+    if (calcRes(cand, r2) < maxR) b.swap(cand);
   }
 }
 

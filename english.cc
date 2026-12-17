@@ -3314,6 +3314,48 @@ void EnglishReader::sayPhrase(char end) {
         }
     }
   }
+  // Storytelling / folk-prosody delivery (STORY_MODE / -story):
+  // 1) Multi-sentence storytelling arc & expectant modal comma suspension (STORY_ARC).
+  // 2) Phrase-level parlando-rubato tempo arch & nuclear focus lingering (STORY_RUBATO).
+  const int focusWord = lastAccent >= 0 && static_cast<size_t>(lastAccent) < syl.size()
+                            ? static_cast<int>(syl[lastAccent].word)
+                            : -1;
+  float storyRubato = 0.0f;
+  if (synth_.storyMode() && phrase_.size() > 1 && !syl.empty()) {
+    static const float kStoryArc = paramPhys("STORY_ARC", 1.0f, 0.0f, 2.0f);
+    static const float kStoryRubato = paramPhys("STORY_RUBATO", 1.0f, 0.0f, 2.0f);
+    storyRubato = kStoryRubato;
+    if (kStoryArc > 0.0f) {
+      const bool paraOpen = sentenceInParagraph_ == 0 && phraseInSentence_ == 0;
+      const bool clauseSuspend = end == ',' || end == ';' || end == ':';
+      const bool deepClose = sentenceInParagraph_ >= 2 && (end == '.' || end == '!');
+      for (Syl& y : syl) {
+        float d = 0.0f;
+        if (paraOpen && y.word == 0) d += 0.55f * kStoryArc;
+        else if (paraOpen && y.word == 1) d += 0.25f * kStoryArc;
+        if (clauseSuspend && y.word + 1 == phrase_.size()) d += 0.85f * kStoryArc;
+        if (deepClose && y.word + 1 == phrase_.size()) d -= 0.45f * kStoryArc;
+        if (d != 0.0f) {
+          y.pitch += d;
+          if (y.end != Synth::kNoPitch) y.end += d;
+        }
+      }
+      if (clauseSuspend && syl.back().end != Synth::kNoPitch && syl.back().end < syl.back().pitch)
+        syl.back().end = syl.back().pitch - 0.35f * (syl.back().pitch - syl.back().end);
+    }
+    if (kStoryRubato > 0.0f && phrase_.size() >= 3) {
+      if (wordTempo_.size() < phrase_.size()) wordTempo_.resize(phrase_.size(), 1.0f);
+      for (size_t w = 0; w < phrase_.size(); ++w) {
+        if (static_cast<int>(w) == focusWord) {
+          wordTempo_[w] *= std::max(0.75f, 1.0f - 0.09f * kStoryRubato);  // agogic linger on heart-word
+        } else if (focusWord >= 0 && static_cast<int>(w) < focusWord && !phrase_[w].accent) {
+          wordTempo_[w] *= 1.0f + 0.07f * kStoryRubato;  // light glide through pre-focus function words
+        } else if (w + 1 == phrase_.size()) {
+          wordTempo_[w] *= std::max(0.80f, 1.0f - 0.05f * kStoryRubato);  // gentle cadence ritardando
+        }
+      }
+    }
+  }
   const std::vector<std::vector<float>> dur = durations();
   // American flap: t or d after a vowel (or r) and before an unstressed
   // vowel in the same word ("city", "better", "water"): a quick voiced tap
@@ -3428,12 +3470,18 @@ void EnglishReader::sayPhrase(char end) {
     // the thresholds above decide. The emergency threshold stays in force.
     const bool planned = w < breathPlan_.size() && breathPlan_[w];
     const bool unplanned = !breathPlan_.empty();
-    if (planned || (allowed && !lastWords &&
+    const bool tookBreath =
+        planned || (allowed && !lastWords &&
                     (synth_.plannedAir() < kEmergencyBreathAir ||
-                     (!unplanned && ((opener && synth_.plannedAir() < kGoodBreathAir) || anticipate))))) {
+                     (!unplanned && ((opener && synth_.plannedAir() < kGoodBreathAir) || anticipate))));
+    if (tookBreath) {
       if (w > 0) pause(4);
       // snatched (the quick breath) only at a poor place
       synth_.breathPoint(false, false, planned ? breathSnatch_[w] != 0 : !opener, planned);
+    } else if (storyRubato > 0.25f && focusWord > 0 && static_cast<int>(w) == focusWord &&
+               allowed && phrase_.size() >= 4) {
+      // Subtle agogic hesitation beat right before the phrase's nuclear focus word.
+      pause(phrase_.size() >= 7 ? 2 : 1);
     }
     const std::vector<uint8_t>& tokens = phrase_[w].tokens;
     // Primary stress mark (content words only) before the stressed onset.
@@ -4244,7 +4292,25 @@ void EnglishReader::sayPhrase(char end) {
 void EnglishReader::pauseScaled(int stops, int kind) {
   static const float k[5] = {param("EN_PAUSE_COMMA_SCALE", 0.7f), param("EN_PAUSE_SENT_SCALE", 0.6f),
                              param("EN_PAUSE_PARA_SCALE", 1.0f), param("EN_PAUSE_DASH_SCALE", 1.0f), 1.0f};
-  pause(k[kind] == 1.0f ? stops : static_cast<int>(stops * k[kind] + 0.5f));
+  float s = k[kind] == 1.0f ? static_cast<float>(stops) : stops * k[kind];
+  if (synth_.storyMode()) {
+    // Musical silence (STORY_PAUSE_VAR): reflective dashes & paragraph rests breathe wider,
+    // and deterministic phrase-seeded organic jitter avoids mechanical identical silences.
+    static const float kStoryPauseVar = paramPhys("STORY_PAUSE_VAR", 1.0f, 0.0f, 2.0f);
+    if (kStoryPauseVar > 0.0f) {
+      if (kind == 2) s *= 1.0f + 0.18f * kStoryPauseVar;       // paragraph rest
+      else if (kind == 3) s *= 1.0f + 0.20f * kStoryPauseVar;  // dash / reflective turn
+      else if (kind == 1) s *= 1.0f + 0.08f * kStoryPauseVar;  // sentence landing
+      uint32_t h = static_cast<uint32_t>(sourceWord_) * 2654435761u ^
+                   static_cast<uint32_t>(sentenceInParagraph_ + 1) * 2246822519u ^
+                   static_cast<uint32_t>(phraseInSentence_ + 1) * 3266489917u ^
+                   static_cast<uint32_t>(kind + 1) * 668265263u;
+      h ^= h >> 16;
+      const float jitter = static_cast<float>(h & 0x3FFu) / 511.5f - 1.0f;  // [-1, +1]
+      s *= std::max(0.5f, 1.0f + 0.14f * kStoryPauseVar * jitter);
+    }
+  }
+  pause(s == static_cast<float>(stops) ? stops : static_cast<int>(s + 0.5f));
 }
 
 void EnglishReader::pause(int stops) {

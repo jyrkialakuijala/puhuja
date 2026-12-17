@@ -95,7 +95,7 @@ inline float cos2Half(float d) {
   const float c[] = {1.0f, -2.4674011f, 2.0293560f, -0.66763150f, 0.11766490f, -0.012903506f, 0.00096478745f, -5.2321e-5f};
   float p = c[7];
   for (int i = 6; i >= 0; --i) p = p * u + c[i];
-  return p;
+  return std::max(0.0f, p);  // clamp tiny (-2.6e-6) Taylor undershoot at |d| = 1
 }
 
 std::vector<float> TractShape::sections(int n) const {
