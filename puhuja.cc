@@ -5481,7 +5481,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
                          kTheCFr = param("FRIC_CS_THE_C_FRIC", -1.0f);
       // FRIC_CS_<X>_VV_RE / _VV_FRIC / _VV_AG (< 0: the X ones): X = DH Z between vowels / sonorants (and not "the")
       static const float kVvRe[5] = {-1.0f, -1.0f, -1.0f, param("FRIC_CS_DH_VV_RE", 1.4582766f), param("FRIC_CS_Z_VV_RE", 1.745525f)};
-      static const float kVvFr[5] = {-1.0f, -1.0f, -1.0f, param("FRIC_CS_DH_VV_FRIC", 0.954824f), param("FRIC_CS_Z_VV_FRIC", 1.59f)};
+      static const float kVvFr[5] = {-1.0f, -1.0f, -1.0f, param("FRIC_CS_DH_VV_FRIC", 0.954824f), param("FRIC_CS_Z_VV_FRIC", 1.6854f)};
       static const float kVvAg[5] = {-1.0f, -1.0f, -1.0f, param("FRIC_CS_DH_VV_AG", 0.07979381f), param("FRIC_CS_Z_VV_AG", -1.0f)};
       const int xi = tok.ph == Ph::F ? 0 : tok.ph == Ph::VV ? 1 : tok.ph == Ph::TH ? 2 : tok.ph == Ph::DH ? 3 : tok.ph == Ph::Z ? 4 : -1;
       const bool on = tract_ == Tract::Line && csSpeech_ && (!female_ || kCsF > 0.5f);
