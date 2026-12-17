@@ -1634,7 +1634,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
             const float vmin = synth_.female() ? kVminF : kVminM;
             if (vowel && vmin > 0 && m < 1.0f && out[w][i] > 0) {
               const float d = out[w][i], nd = d * m;
-              if (nd < vmin) m *= std::min(d, vmin) / nd;
+              if (nd < vmin) m = std::min(d, vmin) / d;
             }
           }
           out[w][i] *= m * red;
@@ -3580,13 +3580,17 @@ void EnglishReader::sayPhrase(char end) {
         // 2026-11-10; 1 / 0 / 1: as before).
         static const float kAyAPitch = param("EN_AY_A_PITCH", 1.00773196f), kAyADb = param("EN_AY_A_DB", 0.0f), kAyPress = param("EN_AY_PRESS", 1.0f);
         const bool ay = s.n == 2 && s.ph[0] == Ph::A && s.ph[1] == Ph::IH;
-        // (EN_ER_INIT_PITCH: the initial ə of EN_ER_INIT / EN_ER_INIT_AH x this; 1: as before.)
+        // (EN_ER_INIT_PITCH, EN_ER_MED_PITCH, EN_AY_A_PITCH are frequency ratios around 1.0;
+        // pitch is in semitones relative to baseF0_, so convert ratio -> +12 * log2(ratio) st.)
         if (vowel && s.ph[k] != Ph::RR && kErInitPitch != 1.0f && (erInit || (phrase_[w].erInitAh && i == 0)))
-          synth_.setPitch(pitch * kErInitPitch);
+          synth_.setPitch(pitch + 12.0f * std::log2(std::max(kErInitPitch, 1e-3f)));
         else if (vowel && s.ph[k] != Ph::RR && erMed && kErMedPitch != 1.0f)
-          synth_.setPitch(pitch * kErMedPitch);
+          synth_.setPitch(pitch + 12.0f * std::log2(std::max(kErMedPitch, 1e-3f)));
         else if (vowel && s.ph[k] != Ph::RR)  // ER = vowel + ɹ
-          synth_.setPitch(fallingGlide ? pitch + kGlideFallShare * (pitchEnd - pitch) : ay && k == 0 && kAyAPitch != 1.0f ? pitch * kAyAPitch : pitch);
+          synth_.setPitch(fallingGlide ? pitch + kGlideFallShare * (pitchEnd - pitch)
+                          : ay && k == 0 && kAyAPitch != 1.0f
+                              ? pitch + 12.0f * std::log2(std::max(kAyAPitch, 1e-3f))
+                              : pitch);
         // (UNSTR-N agent20 round R, lab; 0: as before) the hiatus vowel before a nasal (see Shape::hnctx below): its
         // pitch + EN_HN_PITCH semitones (a step of its own marks the second syllable).
         {

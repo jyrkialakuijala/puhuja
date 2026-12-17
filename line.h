@@ -59,6 +59,7 @@ struct LineLowPass {
     a1 = -2.0 * cw / a0;
     a2 = (1.0 - alpha) / a0;
   }
+  void reset() { z1 = z2 = 0; }
   double processD(double xd) {  // transposed direct form II in full double precision
     const double y = b0 * xd + z1;
     z1 = b1 * xd - a1 * y + z2;

@@ -339,7 +339,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const float a = aMin[l];
       const bool open = a > 0;
       const float aa = open ? a : 1.0f;
-      const float A = kRhoOver2Cd2 / (aa * aa);
+      const float A = kRhoOver2Cd2 / (aa * aa + 1e-12f);
       // (either direction: with the flow clamped at zero, air pushed into a
       // sealed mouth by the closure's own transient could never return, the
       // cavity sat at 1.3x the lung pressure and the folds were held 0.5 cm^2
@@ -380,7 +380,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const float a = aMin[l];
       const bool open = a > 0;
       const float aa = open ? a : 1.0f;
-      const float A = kRhoOver2Cd2 / (aa * aa);
+      const float A = kRhoOver2Cd2 / (aa * aa + 1e-12f);
       const float Bl = kPhysFsi ? B * std::clamp(0.0020f / std::max(aa, 5e-4f), 0.65f, 1.5f) : B;
       const float aPois = aa + 0.001f;
       const float rPois = open && poisScale > 0.0f ? poisScale / (aPois * aPois * aPois) : 0.0f;
@@ -486,7 +486,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
         const float hertzRef2 = kHertzRef * kHertzRef;
         if (bulge > 0) {
           const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
-          const V16 squeeze = -0.5f * (0.0f < gap ? V16{} : gap) - bulge * q;
+          const V16 squeeze = -0.5f * gap - bulge * q;
           const V16 posSq = squeeze > 0.0f ? squeeze : V16{};
           coll = kColl * kTotal * (posSq * posSq) / sqrtV16(posSq * posSq + hertzRef2);
           const float w = 6.2831853f * bulgeHz;
@@ -501,7 +501,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
         coll = -kColl * kTotal * (0.0f < gap ? V16{} : gap) * 0.5f;  // (std::min(gap, 0.0f))
         if (bulge > 0) {
           const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
-          const V16 squeeze = -0.5f * (0.0f < gap ? V16{} : gap) - bulge * q;
+          const V16 squeeze = -0.5f * gap - bulge * q;
           coll = kColl * kTotal * (squeeze > 0 ? squeeze : V16{});
           const float w = 6.2831853f * bulgeHz;
           const V16 qvNew = qv + h * (bulge * coll * im - w * w * q - 2.0f * bulgeZeta * w * qv);

@@ -221,7 +221,7 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
   }
   area_ = aOld;
   const float drive = in.ps - in.p1;
-  if (h != p1LpH_) p1LpH_ = h, p1LpA_ = 1.0f - std::exp(-2.0f * kPi * kP1SupHz * h);
+  if (h != p1LpH_) p1LpH_ = h, p1LpA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * kP1SupHz * h));
   p1Lp_ += p1LpA_ * (in.p1 - p1Lp_);
   const float pRef = kP1Sup * p1Lp_;
   // Flow per segment channel: implicit step of L du/dt = drive - rho/2 u^2 / a^2

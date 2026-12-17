@@ -130,6 +130,7 @@ void TransmissionLine::init(float length, float fs, int sections) {
   for (int k = 0; k < kMaxSections; ++k) {
     a_[k] = aTarget_[k] = k < n_ ? 3.0f : 0.0f;
     aStep_[k] = 1;
+    lossMul_[k] = 1.0f;
     wallV_[k] = wallX_[k] = pumpU_[k] = 0;
   }
   for (int k = 0; k < kMaxSections + kBlock; ++k) {
@@ -141,7 +142,7 @@ void TransmissionLine::init(float length, float fs, int sections) {
   sqrtA1_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 600.0 * dt_));
   sqrtA2_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 4000.0 * dt_));
   pumpA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 80.0 * dt_));
-  uL_ = uN_ = prevUN_ = radiated_ = subRef_ = 0;
+  lungDc_ = uL_ = uN_ = prevUN_ = radiated_ = subRef_ = 0;
   hasPump_ = false;
   glideLeft_ = 0;
   exactRoots();
@@ -497,6 +498,10 @@ float VocalTractLine::noise() { return nextNoise(rng_); }
 
 void TransmissionLine::addSinus(int k, float volume, float neckArea, float neckLength, float q) {
   if (nSinus_ >= 4) return;
+  volume = std::max(volume, 1e-4f);
+  neckArea = std::max(neckArea, 1e-4f);
+  neckLength = std::max(neckLength, 1e-4f);
+  q = std::max(q, 1e-3f);
   Sinus& s = sinus_[nSinus_++];
   s.k = k;
   s.m = kRho * neckLength / neckArea;             // inertance of the neck
@@ -510,6 +515,10 @@ void TransmissionLine::addSinus(int k, float volume, float neckArea, float neckL
 
 void TransmissionLine::retuneSinus(int i, float volume, float neckArea, float neckLength, float q) {  // (NASAL2 agent33)
   if (i < 0 || i >= nSinus_) return;
+  volume = std::max(volume, 1e-4f);
+  neckArea = std::max(neckArea, 1e-4f);
+  neckLength = std::max(neckLength, 1e-4f);
+  q = std::max(q, 1e-3f);
   Sinus& s = sinus_[i];
   s.m = kRho * neckLength / neckArea;
   s.cInv = kRho * kC * kC / volume;
@@ -601,7 +610,7 @@ void VocalTractLine::movePiriform(float at, bool female) {  // (line.h; setFemal
 
 void VocalTractLine::setPiriform(float hz, float volume, float neck, float q, float at) {  // (line.h)
   oral_.clearSinuses();
-  oralSinus_ = hz > 0 && volume > 0 && neck > 0;
+  oralSinus_ = hz > 0 && volume > 0 && neck > 0 && q > 0;
   if (!oralSinus_) return;
   const float w0 = 2.0f * 3.14159265f * hz;
   const float len = TransmissionLine::kC * TransmissionLine::kC * neck / (volume * w0 * w0);  // w0^2 = c^2 A / (V L)
@@ -675,6 +684,8 @@ void VocalTractLine::init(float fs, float nasalScale) {
   // decimation (one pole at 16 kHz let 24-96 kHz fold back nearly flat).
   aa1_.set(18000.0f, TransmissionLine::kSubsteps * fs, 0.5412f);
   aa2_.set(18000.0f, TransmissionLine::kSubsteps * fs, 1.3066f);
+  aa1_.reset();
+  aa2_.reset();
   // The walls' sound passes through the cheeks and the neck, which pass only
   // the low frequencies. Unfiltered, b's voice bar under a strong expansion
   // had its 2-8 kHz only 6 dB under the whole band (the readers': 35-45 dB under)
@@ -682,16 +693,38 @@ void VocalTractLine::init(float fs, float nasalScale) {
   static const float kWallRadLp = param("LINE_WALL_RAD_LP", 0.0f);
   wallLpHz_ = kWallRadLp;
   if (wallLpHz_ > 0) wallLp_.set(wallLpHz_, TransmissionLine::kSubsteps * fs, 0.7071f);
+  wallLp_.reset();
   uAcc_ = prevMean_ = 0;
   subCount_ = 0;
+  // Clear transient filter, expansion, coupling, and noise-gate states so re-init() starts clean.
+  expV_ = expU_ = expOn_ = expOff_ = expPs_ = 0;
+  expandShare_ = expandPc_ = expandLast_ = 0;
+  lpNoise_ = lpNoise2_ = noiseHp1_ = noiseHp2_ = aspHpState_ = 0;
+  for (float& s : aspHpMore_) s = 0;
+  for (float& s : stG_) s = 0;
+  for (float& s : stF_) s = 0;
+  stLogFcG_ = stLogFcF_ = 0;
+  reLp_ = reMean_ = softMin_ = softHoldRe_ = 0;
+  softRe_[0] = softRe_[1] = softEnv_[0] = softEnv_[1] = 0;
+  softHoldA_ = softA_ = -1.0f;
+  reA_ = 0; reK_ = softK_ = -1;
+  nasKf_ = nasKfT_ = -1.0f; nasKStep_ = nasKw_ = 0; nasK0_ = 0;
+  lipCapLn_ = 2.0794415f;
+  noiseK_ = lastNoiseK_ = moveFromK_ = -1; moveW_ = 0;
+  auto alphaHz = [&](float hz) {
+    return static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(hz) * dt_));
+  };
+  auto alphaMs = [&](float ms) {
+    return static_cast<float>(-std::expm1(-static_cast<double>(dt_) * 1000.0 / static_cast<double>(ms)));
+  };
   {
     static const float hp = param("LINE_ASP_HP", 0.0f);
-    aspHpA_ = aspHpBaseA_ = hp > 0 ? 1.0f - std::exp(kM2PiL * hp * dt_) : 0.0f;
+    aspHpA_ = aspHpBaseA_ = hp > 0 ? alphaHz(hp) : 0.0f;
     static const float nhp = param("LINE_NOISE_HP", 1500.0f);  // the turbulence noise's high-pass corner (Hz; 0: none; 1500 on 2026-11-04, Jyrki: the s's 0.5-2 kHz bands 4-8 dB toward the readers')
-    noiseHpA_ = nhp > 0 ? 1.0f - std::exp(kM2PiL * nhp * dt_) : 0.0f;
+    noiseHpA_ = nhp > 0 ? alphaHz(nhp) : 0.0f;
   }
   static const float kNoiseLp = param("LINE_NOISE_LP", 5000.0f);
-  aaNoise_ = 1.0f - std::exp(kM2PiL * kNoiseLp /* 2026-11-04: the search had 2265 (s heard as f); 6000: initial s 3 -> 8 of 10 (word test), 4000 matched the readers' s level; Jyrki: 5000 */ * dt_);  // the readers' s peaks at 8-12 kHz (goog "house"); at 5.5 kHz the line's s had its energy at 4-6 kHz
+  aaNoise_ = alphaHz(kNoiseLp);  // the readers' s peaks at 8-12 kHz (goog "house"); at 5.5 kHz the line's s had its energy at 4-6 kHz
   aaNoiseDef_ = aaNoise_;
   out_ = uNasal_ = an_ = 0;
   anT_ = -1, anStep_ = 0, subSinceShape_ = 0;
@@ -701,18 +734,18 @@ void VocalTractLine::init(float fs, float nasalScale) {
     static const float kReEnvMs = param("LINE_NOISE_RE_ENV_MS", 3.998969f);
     static const float kVReEnvMs = param("LINE_V_RE_ENV_MS", 4.0f);
     static const float kSoft = param("LINE_NOISE_SOFT", 1.0f);
-    reK0_ = kNoiseReMs > 0 ? 1.0f - std::exp(-dt_ * 1000.0f / kNoiseReMs) : 0.0f;
+    reK0_ = kNoiseReMs > 0 ? alphaMs(kNoiseReMs) : 0.0f;
     const float envMs = kReEnvMs > 0 ? kReEnvMs : kVReEnvMs;
-    reEnvK_ = envMs > 0 ? 1.0f - std::exp(-dt_ * 1000.0f / envMs) : 0.0f;
+    reEnvK_ = envMs > 0 ? alphaMs(envMs) : 0.0f;
     if (kSoft > 0) {
       static const float kSoftReMs = param("LINE_NOISE_SOFT_RE_MS", 2.0f), kSoftAttMs = param("LINE_NOISE_SOFT_ATT_MS", 1.0f),
                          kSoftRelAttMs = param("LINE_NOISE_SOFT_REL_ATT_MS", 3.0f), kSoftDecMs = param("LINE_NOISE_SOFT_DEC_MS", 10.0f),
                          kSoftTroughMs = param("LINE_NOISE_SOFT_TROUGH_MS", 8.0f), kSoftWinMs = param("LINE_NOISE_SOFT_WIN_MS", 0.0f);
-      softReK_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftReMs);
-      softAttK_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftAttMs);
-      softRelAttK_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftRelAttMs);
-      softDecK_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftDecMs);
-      softTroughUp_ = 1.0f - std::exp(-dt_ * 1000.0f / kSoftTroughMs);
+      softReK_ = alphaMs(kSoftReMs);
+      softAttK_ = alphaMs(kSoftAttMs);
+      softRelAttK_ = alphaMs(kSoftRelAttMs);
+      softDecK_ = alphaMs(kSoftDecMs);
+      softTroughUp_ = alphaMs(kSoftTroughMs);
       winBlk_ = std::max(1, static_cast<int>(std::lround(0.001f / dt_)));
       winNb_ = kSoftWinMs > 0 ? std::clamp(static_cast<int>(std::lround(kSoftWinMs)), 1, 31) : 1;
     }
@@ -721,7 +754,7 @@ void VocalTractLine::init(float fs, float nasalScale) {
 
 void VocalTractLine::setNoiseLp(float hz, bool asDefault) {
   if (hz <= 0) { aaNoise_ = aaNoiseDef_; return; }
-  aaNoise_ = 1.0f - std::exp(kM2PiL * hz * dt_);
+  aaNoise_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(hz) * dt_));
   if (asDefault) aaNoiseDef_ = aaNoise_;
 }
 
@@ -941,9 +974,16 @@ float VocalTractLine::substep(float u0) {
     } else {
       dp = oral_.pressureAt(velumK_) - nasal_.pressureAt(0);
     }
-    const float g = velarG_;  // dt an / (rho dx), set with an_
-    const float r = rho * std::fabs(uNasal_) * velarInv2A2_;
-    uNasal_ = (uNasal_ + g * dp) / (1.0f + g * r);
+    // Cap velar admittance g within the oral+nasal leapfrog CFL budget so a constriction
+    // overlapping velumK_ cannot destabilize the coupled port, and solve Borda-Carnot implicitly.
+    const float cPo = nasKf_ >= 0
+                          ? (1.0f - nasKw_) * (1.0f - nasKw_) * oral_.cPAt(nasK0_) + nasKw_ * nasKw_ * oral_.cPAt(nasK0_ + 1)
+                          : oral_.cPAt(velumK_);
+    const float cPSum = cPo + nasal_.cPAt(0);
+    const float g = cPSum > 0.0f ? std::min(velarG_, 0.9f / cPSum) : velarG_;
+    const float rhs = uNasal_ + g * dp;
+    const float beta = g * rho * velarInv2A2_;
+    uNasal_ = (2.0f * rhs) / (1.0f + std::sqrt(1.0f + 4.0f * beta * std::fabs(rhs)));
   }
   // Turbulence: a dipole source (a pressure difference across an interface)
   // whose strength follows the dynamic head, (Re^2 - Re_c^2) / Re_c^2, with
@@ -1534,7 +1574,8 @@ void VocalTractLine::nasalAreas(float portA, float cavA, float nostA, float endX
   nasR_.setAreas(nr, glide);
   // The junction from the port's last section into the right passage: a slug of the narrower area and one section's
   // length, with the Borda-Carnot loss of the area change, as at the line's own interfaces.
-  const float ah = std::min(na[nasKb_], nr[0]), aw = std::max(na[nasKb_], nr[0]);
+  const float ah = std::max(std::min(na[nasKb_], nr[0]), kClosureMin);
+  const float aw = std::max(std::max(na[nasKb_], nr[0]), kClosureMin);
   const float contraction = 1.0f - ah / aw;
   brG_ = dt_ * ah * (1.0f / TransmissionLine::kRho) * nasal_.invDx();
   brOri_ = 0.5f * dt_ * nasal_.invDx() / ah * contraction * contraction;

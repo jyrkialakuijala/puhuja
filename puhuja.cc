@@ -2447,11 +2447,11 @@ void AntiResonator::set(float freq, float bw, float fs) {
 
 void Biquad::lowPass(float freq, float fs, float q) {
   constexpr double kPiD = 3.14159265358979323846;
-  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double f = std::clamp(static_cast<double>(freq), 1e-3, 0.45 * static_cast<double>(fs));
   const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
   const double cw = std::cos(w0), sw = std::sin(w0);
   const double sHalf = std::sin(0.5 * w0), oneMinusCw = 2.0 * sHalf * sHalf;
-  const double alpha = sw / (2.0 * static_cast<double>(q)), a0 = 1.0 + alpha;
+  const double alpha = sw / (2.0 * std::max(static_cast<double>(q), 1e-3)), a0 = 1.0 + alpha;
   b0_ = 0.5 * oneMinusCw / a0;
   b1_ = oneMinusCw / a0;
   b2_ = b0_;
@@ -2461,7 +2461,7 @@ void Biquad::lowPass(float freq, float fs, float q) {
 
 void Biquad::highPass(float freq, float fs) {
   constexpr double kPiD = 3.14159265358979323846;
-  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double f = std::clamp(static_cast<double>(freq), 1e-3, 0.45 * static_cast<double>(fs));
   const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
   const double cw = std::cos(w0), sw = std::sin(w0);
   const double cHalf = std::cos(0.5 * w0), onePlusCw = 2.0 * cHalf * cHalf;
@@ -2476,7 +2476,7 @@ void Biquad::highPass(float freq, float fs) {
 void Biquad::highPass1(float freq, float fs) {
   // Bilinear transform of s / (s + w0), prewarped in double precision.
   constexpr double kPiD = 3.14159265358979323846;
-  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double f = std::clamp(static_cast<double>(freq), 1e-3, 0.45 * static_cast<double>(fs));
   const double k = std::tan(kPiD * f / static_cast<double>(fs));
   b0_ = 1.0 / (1.0 + k);
   b1_ = -b0_;
@@ -2488,7 +2488,7 @@ void Biquad::highPass1(float freq, float fs) {
 void Biquad::highShelf(float freq, float gainDb, float fs) {
   constexpr double kPiD = 3.14159265358979323846;
   const double A = std::pow(10.0, static_cast<double>(gainDb) / 40.0);
-  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double f = std::clamp(static_cast<double>(freq), 1e-3, 0.45 * static_cast<double>(fs));
   const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
   const double cw = std::cos(w0), sw = std::sin(w0);
   const double alpha = 0.5 * sw * std::sqrt(2.0);  // shelf slope S = 1
@@ -2506,7 +2506,7 @@ void Biquad::peaking(float freq, float bw, float gainDb, float fs) {
   const double A = std::pow(10.0, static_cast<double>(gainDb) / 40.0);
   const double f = std::clamp(static_cast<double>(freq), 1e-3, 0.45 * static_cast<double>(fs));
   const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
-  const double alpha = std::sin(w0) * static_cast<double>(bw) / (2.0 * f);
+  const double alpha = std::sin(w0) * std::max(static_cast<double>(bw), 1e-3) / (2.0 * f);
   const double a0 = 1.0 + alpha / A;
   b0_ = (1.0 + alpha * A) / a0;
   b1_ = -2.0 * std::cos(w0) / a0;
@@ -2526,9 +2526,9 @@ void FricationFilter::set(const FricShape& s, float fs) {
 
 void BandPass::set(float freq, float bw, float fs) {
   constexpr double kPiD = 3.14159265358979323846;
-  const double f = std::min(static_cast<double>(freq), 0.45 * static_cast<double>(fs));
+  const double f = std::clamp(static_cast<double>(freq), 1e-3, 0.45 * static_cast<double>(fs));
   const double w0 = 2.0 * kPiD * f / static_cast<double>(fs);
-  const double alpha = std::sin(w0) * static_cast<double>(bw) / (2.0 * f);  // sin(w0) / (2Q)
+  const double alpha = std::sin(w0) * std::max(static_cast<double>(bw), 1e-3) / (2.0 * f);  // sin(w0) / (2Q)
   const double a0 = 1.0 + alpha;
   b0_ = alpha / a0;
   b2_ = -alpha / a0;
@@ -3679,10 +3679,16 @@ constexpr double kRHeldA = 0.3;  // English ɹ: its colour needs a moment to set
 // Coda l: F1 and F2 relative to the vowel before it (2^-0.2, 2^-0.35).
 constexpr float kCodaLF1 = 0.87f, kCodaLF2 = 0.78f;  // (-0.2 and -0.36 oct; readers' coda l F1 -0.07..-0.26, F2 -0.29..-0.45)
 void Synth::addHeld(const Params& p, double t0, double dur, double a, double b, bool vowel) {
-  addKeyframe(p, t0 + a * dur, vowel);
-  k_.back().edge = kFormantPointTargets;
   const double c = 0.5 * (a + b),
                w = 0.5 * (b - a) * (vowel ? kVowelPointSpread : kConsonantPointSpread);
+  if (kFormantPointTargets && c - w <= a + 1e-9) {
+    // Avoid emitting coincident duplicate-timestamp knots when spread == 1.0 (consonants).
+    addKeyframe(p, t0 + a * dur, vowel);
+    if (b > a + 1e-9) addKeyframe(p, t0 + b * dur, vowel);
+    return;
+  }
+  addKeyframe(p, t0 + a * dur, vowel);
+  k_.back().edge = kFormantPointTargets;
   if (kFormantPointTargets) {
     addKeyframe(p, t0 + (c - w) * dur, vowel);
     addKeyframe(p, t0 + (c + w) * dur, vowel);
@@ -12997,10 +13003,13 @@ bool Synth::startSegment() {
   if (k_.size() < 3 || (!haveNext && !finished_)) return false;
   if (!finished_ && k_[3].t >= frozenBefore()) return false;
 
+  size_t i3 = 2;
+  while (i3 + 1 < k_.size() && k_[i3 + 1].t <= k_[2].t) ++i3;
+  if (!finished_ && i3 + 1 < k_.size() && k_[i3 + 1].t >= frozenBefore()) return false;
   const Keyframe& k0 = k_[0];
   const Keyframe& k1 = k_[1];
   const Keyframe& k2 = k_[2];
-  const Keyframe& k3 = haveNext ? k_[3] : k_[2];  // clamp at the end
+  const Keyframe& k3 = i3 + 1 < k_.size() ? k_[i3 + 1] : k_[2];  // skip coincident knots, clamp at end
 
   segStart_ = k1.t;
   if (outputStart_ < 0) outputStart_ = std::max(t_, segStart_);
@@ -13089,10 +13098,14 @@ float Synth::splineAt(int i, double t) const {
   size_t j = 0;
   while (j + 1 < n && k_[j + 1].t <= t) ++j;
   if (j + 1 >= n) return k_[n - 1].p[i];
-  const Keyframe& k0 = k_[j > 0 ? j - 1 : j];
+  size_t j0 = j;
+  while (j0 > 0 && k_[j0].t >= k_[j].t) --j0;
+  size_t j3 = j + 1;
+  while (j3 + 1 < n && k_[j3].t <= k_[j + 1].t) ++j3;
+  const Keyframe& k0 = k_[k_[j0].t < k_[j].t ? j0 : j];
   const Keyframe& k1 = k_[j];
   const Keyframe& k2 = k_[j + 1];
-  const Keyframe& k3 = k_[j + 2 < n ? j + 2 : j + 1];
+  const Keyframe& k3 = k_[k_[j3].t > k_[j + 1].t ? j3 : j + 1];
   const double h = std::max(k2.t - k1.t, 1.0);
   const float s = static_cast<float>((t - k1.t) / h);
   const float p1 = k1.p[i], p2 = k2.p[i];
@@ -13114,8 +13127,8 @@ float Synth::splineAt(int i, double t) const {
       const double most = 3 * std::min(std::fabs(a), std::fabs(b));
       return static_cast<float>(std::clamp(static_cast<double>(m), -most, most));
     };
-    m1 = limit(m1, &k0 == &k1 ? d1 : d0, d1);
-    m2 = limit(m2, d1, &k3 == &k2 ? d1 : d2);
+    m1 = limit(m1, k1.t <= k0.t ? d1 : d0, d1);
+    m2 = limit(m2, d1, k3.t <= k2.t ? d1 : d2);
   }
   const float c2 = -3 * p1 + 3 * p2 - 2 * m1 - m2, c3 = 2 * p1 - 2 * p2 + m1 + m2;
   return p1 + s * (m1 + s * (c2 + s * c3));
@@ -13674,7 +13687,7 @@ float Synth::tick() {
       pitch2_ += kPitchLag_ * (pitch1_ - pitch2_);
     }
   }
-  float f0 = baseF0_ * pitch2_ * f0Aero * jitter_;
+  float f0 = std::clamp(baseF0_ * std::max(pitch2_, 0.1f) * f0Aero * jitter_, 10.0f, 0.45f * fs_);
   float dt = f0 / fs_;
   phase_ += dt;
   if (phase_ >= 1.0f) {
@@ -14067,7 +14080,7 @@ float Synth::tick() {
     lc.t = t_;
     // The folds' pitch target: the melody with the slow tension that
     // abduction adds; the fast aerodynamic effects are the folds' own.
-    lc.f0 = baseF0_ * pitch2_ * jitter_ * (1.0f + kF0Tension * tension_);
+    lc.f0 = std::clamp(baseF0_ * std::max(pitch2_, 0.1f) * jitter_ * (1.0f + kF0Tension * tension_), 10.0f, 0.45f * fs_);
     // prosody-profile mode: the reference's f0 track through the time warp replaces the melody (prosody.h).
     // Smoothed over PROSODY_F0_MS and held through the reference's unvoiced frames for PROSODY_F0_HOLD_MS (the reference's
     // creaky phrase ends jitter frame to frame; raw, they made the voice irregular).
@@ -14098,7 +14111,7 @@ float Synth::tick() {
       exprPress = a.press + x * (b.press - a.press);
       const float cents = a.vibCents + x * (b.vibCents - a.vibCents), hz = a.vibHz + x * (b.vibHz - a.vibHz);
       const float off = a.cents + x * (b.cents - a.cents);
-      if (off != 0.0f) lc.f0 *= 1.0f + 5.7762265e-4f * off;
+      if (off != 0.0f) lc.f0 *= std::exp2(off / 1200.0f);
       static const bool kVibDecouple = paramFlag("VIB_DECOUPLE_PITCH", true);
       static const float kVibRateW = paramPhys("VIB_RATE_WANDER", 0.0f, 0.0f, 0.25f);
       static const float kVibDepthW = paramPhys("VIB_DEPTH_WANDER", 0.0f, 0.0f, 0.40f);
@@ -14110,7 +14123,7 @@ float Synth::tick() {
       const float tlc = vibTiltCoupleDb_ > -50.0f ? vibTiltCoupleDb_ : kVibTiltC;
       float hzEff = hz, centsEff = cents;
       if ((rw > 0.0f || dw > 0.0f) && cents != 0.0f) {
-        const float aLfo = 1.0f - std::exp(-2.0f * kPi * 1.5f / fs_);
+        const float aLfo = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 1.5 / fs_));
         vibRateLfo_ += aLfo * (std::clamp(noise() * 4.0f, -1.0f, 1.0f) - vibRateLfo_);
         vibDepthLfo_ += aLfo * (std::clamp(noise() * 4.0f, -1.0f, 1.0f) - vibDepthLfo_);
         hzEff = std::max(0.5f, hz * (1.0f + rw * vibRateLfo_));
@@ -14121,7 +14134,7 @@ float Synth::tick() {
       const float vibSin = cents != 0.0f ? static_cast<float>(std::sin(exprPhase_)) : 0.0f;
       if (cents != 0.0f) {
         if (kVibDecouple) lc.f0Track = lc.f0;  // keep pitch-correction ear locked to note center, not the 6 Hz vibrato wave
-        lc.f0 *= 1.0f + 5.7762265e-4f * centsEff * vibSin;  // (ln 2 / 1200 a cent)
+        lc.f0 *= std::exp2(centsEff * vibSin / 1200.0f);
         if (psc != 0.0f) exprPress *= std::max(0.1f, 1.0f + psc * (centsEff / 100.0f) * vibSin);
       }
       exprOpen_ = a.open + x * (b.open - a.open);
@@ -14181,13 +14194,13 @@ float Synth::tick() {
     // (p1 from the last substep), so the lung pressure goes in whole; the
     // cascade's mouth-pressure estimate (drop) is for the formant tract.
     const float dropForFolds = tract_ == Tract::Line ? 1.0f : drop;
-    lc.ps = runFolds ? kLungPressure * lungFactor * dropForFolds * smoothstep(0.0f, 0.5f * kAgVoice, ag) * press_.tick() : 0.0f;
+    lc.ps = runFolds ? kLungPressure * lungFactor * dropForFolds * smoothstep(0.0f, 0.5f * kAgVoice, ag) * std::max(press_.tick(), 0.0f) : 0.0f;
     if (tract_ == Tract::Line) {  // (the pow only when the level moved: it settles between phrases)
       if (!(lineLevel_ == lineLevelPowIn_)) { lineLevelPowIn_ = lineLevel_; lineLevelPow_ = std::pow(lineLevel_, kLineLevelExp); }
       lc.ps *= lineLevelPow_;
     }  // voice amplitude ~ Ps^1.5: a level factor L needs Ps x L^(1/1.5)
     if (gapPsMul_ != 1.0f) lc.ps *= gapPsMul_;  // (GAP_PS_DB)
-    lc.ps *= exprPress;  // (setExpression)
+    lc.ps *= std::max(exprPress, 0.0f);  // (setExpression)
     // prosody-profile mode: the reference's level track (dB re its voiced median) through the warp, as a pressure factor.
     // Per word by default (Jyrki 2026-11-06: the 5 ms track made the level "bounce" where the reference is "continuous and
     // nicely leveled"), eased over PROSODY_LEVEL_MS; no reference: back to 0 dB.

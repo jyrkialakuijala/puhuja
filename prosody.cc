@@ -64,9 +64,12 @@ class Parser {
       p_ += 4; v->type = Json::kNull; return true;
     }
     if (c == '-' || (c >= '0' && c <= '9')) {
+      const size_t dig = c == '-' ? p_ + 1 : p_;
+      if (dig >= s_.size() || s_[dig] < '0' || s_[dig] > '9') return fail("bad number");
+      if (s_[dig] == '0' && dig + 1 < s_.size() && (s_[dig + 1] == 'x' || s_[dig + 1] == 'X')) return fail("bad number");
       char* end = nullptr;
       v->num = std::strtod(s_.c_str() + p_, &end);
-      if (end == s_.c_str() + p_) return fail("bad number");
+      if (end == s_.c_str() + p_ || !std::isfinite(v->num)) return fail("bad number");
       p_ = static_cast<size_t>(end - s_.c_str()); v->type = Json::kNumber; return true;
     }
     return fail("unexpected character");
@@ -226,11 +229,11 @@ bool ProsodyProfile::load(const std::string& path, std::string* err) {
     words.swap(kept);
   }
   if (const Json* j = root.get("tracks"); j && j->type == Json::kObject) {
-    tracks.t0 = numberOr(j->get("t0"), 0.0f);
-    tracks.hop = numberOr(j->get("hop"), 0.0f);
+    if (const Json* jt0 = j->get("t0")) tracks.t0 = jt0->number(0.0);
+    if (const Json* jhop = j->get("hop")) tracks.hop = jhop->number(0.0);
     if (const Json* f = j->get("f0_st"); f && f->type == Json::kArray) for (const Json& v : f->arr) tracks.f0St.push_back(numberOr(&v, kNone));
     if (const Json* f = j->get("energy_db"); f && f->type == Json::kArray) for (const Json& v : f->arr) tracks.energyDb.push_back(numberOr(&v, kNone));
-    if (tracks.hop <= 0 && !tracks.empty()) { if (err) *err = path + ": tracks without a hop"; return false; }
+    if (!(tracks.hop > 0.0) && !tracks.empty()) { if (err) *err = path + ": tracks without a hop"; return false; }
   }
   if (const Json* j = root.get("phones"); j && j->type == Json::kArray) {
     for (const Json& e : j->arr) {
@@ -278,7 +281,7 @@ bool ProsodyGuide::wordScale(int inputWord, float plannedMs, float* scale) const
   if (!has(kRhythm) || inputWord < 0 || inputWord >= static_cast<int>(wordMap_.size()) || wordMap_[inputWord] < 0 || plannedMs <= 0) return false;
   const auto& w = profile_.words[wordMap_[inputWord]];
   const double refMs = (w.t1 - w.t0) * 1000.0;
-  if (refMs <= 0) return false;
+  if (!(refMs > 0.0) || !std::isfinite(refMs)) return false;
   *scale = static_cast<float>(std::min(2.5, std::max(0.4, refMs / plannedMs)));  // (a mismatched word must not explode)
   return true;
 }
@@ -307,7 +310,10 @@ bool ProsodyGuide::f0At(double renderT, float* st) {
   double t;
   if (!refTime(renderT, &t)) return false;
   const auto& T = profile_.tracks;
-  const long k = std::lround((t - T.t0) / T.hop);
+  if (!(T.hop > 0.0)) return false;
+  const double idx = (t - T.t0) / T.hop;
+  if (!std::isfinite(idx) || idx < -0.5 || idx > static_cast<double>(T.f0St.size()) - 0.5) return false;
+  const long k = std::lround(idx);
   if (k < 0 || k >= static_cast<long>(T.f0St.size()) || T.f0St[k] == ProsodyProfile::kNone) return false;
   *st = T.f0St[k];
   return true;
@@ -325,7 +331,10 @@ bool ProsodyGuide::levelAt(double renderT, float* db, bool perWord) {
   }
   if (profile_.tracks.energyDb.empty()) return false;
   const auto& T = profile_.tracks;
-  const long k = std::lround((t - T.t0) / T.hop);
+  if (!(T.hop > 0.0)) return false;
+  const double idx = (t - T.t0) / T.hop;
+  if (!std::isfinite(idx) || idx < -0.5 || idx > static_cast<double>(T.energyDb.size()) - 0.5) return false;
+  const long k = std::lround(idx);
   if (k < 0 || k >= static_cast<long>(T.energyDb.size()) || T.energyDb[k] == ProsodyProfile::kNone) return false;
   *db = T.energyDb[k];
   return true;

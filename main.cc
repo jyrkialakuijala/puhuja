@@ -201,6 +201,8 @@ void put16(FILE* f, uint16_t v) { fwrite(&v, 2, 1, f); }
 // with the sample count; without them Praat refuses the file and sox warns
 // (Jyrki 2026-11-06: "praat cannot open those wav files").
 constexpr uint32_t kWavHeaderBytes = 58;  // RIFF(12) + fmt(8 + 18) + fact(8 + 4) + data(8)
+// Largest 4-byte-aligned (float32 frame-aligned) data chunk payload that fits in RIFF uint32 size.
+constexpr uint32_t kMaxWavDataBytes = (0xffffffffu - (kWavHeaderBytes - 8)) & ~3u;
 void writeWavHeader(FILE* f, uint32_t rate, uint32_t dataBytes) {
   fwrite("RIFF", 1, 4, f);
   put32(f, kWavHeaderBytes - 8 + dataBytes);
@@ -308,7 +310,14 @@ int main(int argc, char** argv) {
     } else if (needArg("-a")) {
       artPath = argv[++i];
     } else if (needArg("-leak")) {
-      leak = atof(argv[++i]);
+      const char* s = argv[++i];
+      char* end = nullptr;
+      const double v = std::strtod(s, &end);
+      if (end == s || *end != '\0' || !std::isfinite(v) || v < 0.0 || v > 10.0) {
+        fprintf(stderr, "puhuja: invalid -leak %s\n", s);
+        return 2;
+      }
+      leak = static_cast<float>(v);
     } else if (needArg("-m")) {
       // -m damped|spline: how the formants move between targets.
       motion = !strcmp(argv[++i], "spline")    ? puhuja::FormantMotion::Spline
@@ -321,7 +330,14 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[i], "-story")) {
       story = true;
     } else if (needArg("-rate")) {
-      rate = static_cast<float>(atof(argv[++i]));
+      const char* s = argv[++i];
+      char* end = nullptr;
+      const double v = std::strtod(s, &end);
+      if (end == s || *end != '\0' || !std::isfinite(v) || v <= 0.1 || v > 10.0) {
+        fprintf(stderr, "puhuja: invalid -rate %s\n", s);
+        return 2;
+      }
+      rate = static_cast<float>(v);
     } else if (!strcmp(argv[i], "-en")) {
       english = true;
       lang = nullptr;
@@ -376,7 +392,14 @@ int main(int argc, char** argv) {
     } else if (needArg("-duet")) {
       duetText = argv[++i];
     } else if (needArg("-f0")) {
-      f0 = atof(argv[++i]);
+      const char* s = argv[++i];
+      char* end = nullptr;
+      const double v = std::strtod(s, &end);
+      if (end == s || *end != '\0' || !std::isfinite(v) || v < 20.0 || v > 2000.0) {
+        fprintf(stderr, "puhuja: invalid -f0 %s\n", s);
+        return 2;
+      }
+      f0 = static_cast<float>(v);
     } else if (needArg("-prosody")) {
       prosodyPath = argv[++i];
     } else if (needArg("-prosody-mode")) {
@@ -449,7 +472,7 @@ int main(int argc, char** argv) {
     perror(outPath);
     return 1;
   }
-  if (!raw) writeWavHeader(out, 48000, 0xffffffffu - (kWavHeaderBytes - 8));
+  if (!raw) writeWavHeader(out, 48000, kMaxWavDataBytes);
 
   uint64_t total = 0, nanCount = 0;
   std::unique_ptr<Room> room;
@@ -661,7 +684,7 @@ int main(int argc, char** argv) {
   }
 
   if (!raw && fseek(out, 0, SEEK_SET) == 0)
-    writeWavHeader(out, 48000, static_cast<uint32_t>(std::min<uint64_t>(total * 4, 0xffffffffu - (kWavHeaderBytes - 8))));
+    writeWavHeader(out, 48000, static_cast<uint32_t>(std::min<uint64_t>(total * 4, kMaxWavDataBytes)));
   const bool writeErr = ferror(out) != 0;
   const bool closeErr = raw ? fflush(out) != 0 : fclose(out) != 0;
   if (nanCount > 0)

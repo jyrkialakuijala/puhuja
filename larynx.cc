@@ -139,7 +139,9 @@ void FoldLarynx::settle() {
   core_->reset();
   VocalFolds::Input in{0, 0, 0.7f, kFoldRestPressed};
   in.female = female_;
-  for (int i = 0; i < static_cast<int>(0.05f * fs_); ++i) core_->step(1.0f / fs_, in);
+  const int nSteps = static_cast<int>(0.05f * kFoldOversample * fs_);
+  const float dt = 1.0f / (kFoldOversample * fs_);
+  for (int i = 0; i < nSteps; ++i) core_->step(dt, in);
   prevFlow_ = core_->flow();
 }
 
@@ -594,7 +596,7 @@ void PulseLarynx::step(const LarynxControl& c, LarynxOutput& out) {
     }
   }
   tri_ += slope * sDt_;
-  tri_ -= tri_ * kTriLeak_;
+  tri_ -= (tri_ - pulseMean_) * kTriLeak_;
   sPhase_ = kShapedLocked ? std::min(sPhase_ + sDt_, 1.0f) : sPhase_ + sDt_;
   // The folds' loudness, cycle by cycle, with the fast guard (see
   // kShapedFastFloor).
@@ -652,7 +654,7 @@ void WaveLarynx::step(const LarynxControl& c, LarynxOutput& out) {
     edge(rise, -1.0f / rise - 1.0f / fallLen);
     edge(kTriangleOpenQuotient, 1.0f / fallLen);
     tri_ += slope * dt;
-    tri_ -= tri_ * kTriLeak_;
+    tri_ -= (tri_ - 0.5f * kTriangleOpenQuotient) * kTriLeak_;
     g = (tri_ - 0.5f * kTriangleOpenQuotient) * kTriangleGain;  // zero mean
   } else if (phase < kOpenQuotient) {
     // Glottal pulse: derivative of the flow pulse U = x^2 - x^3 during the

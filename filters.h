@@ -13,6 +13,7 @@ namespace puhuja {
 constexpr float kPi = 3.14159265358979f;
 
 inline float smoothstep(float a, float b, float x) {
+  if (a == b) return x < a ? 0.0f : 1.0f;
   float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
   return t * t * (3.0f - 2.0f * t);
 }
