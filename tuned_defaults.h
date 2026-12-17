@@ -26,7 +26,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_CAV_10_FA", 0.449146883f},
     {"LINE_CAV_10_FL", 0.710911393f},  // force2 (2026-12-06)
     {"LINE_CAV_11_FA", -0.180531219f},
-    {"LINE_CAV_11_FL", -0.549784358f},  // force2 (2026-12-05)
+    {"LINE_CAV_11_FL", -0.518664489f},  // fast4 (2026-12-17)
     {"LINE_CAV_11_HA", 0.232067825f},
     {"LINE_CAV_12_FA", -0.380344693f},
     {"LINE_CAV_12_FL", -0.659646676f},
