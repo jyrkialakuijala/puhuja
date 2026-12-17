@@ -65,6 +65,8 @@ class StringFolds {
   float area_ = 0;  // the membranous part's open area (cm^2)
   bool wasOpen_ = false, closedNow_ = false;
   float closeFrac_ = 0;
+  alignas(64) float prevBl_[kLanes] = {};     // previous-step Bl = L_g / h for conservative d(L_g u)/dt
+  alignas(64) float prevBlOut_[kLanes] = {};  // previous-step Bl2 for heard-flow channel
 };
 
 }  // namespace puhuja

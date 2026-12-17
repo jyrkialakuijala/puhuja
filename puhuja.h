@@ -1211,6 +1211,7 @@ class Synth {
   float breathSupport_ = -1.0f;  // < 0: BREATH_SUPPORT knob; 0..1: appoggio support
   OnsetStyle onsetStyle_ = OnsetStyle::Default;
   float womanBlend_ = 0.0f;    // continuous male (0) .. female (1) blend for setVoiceBlend()
+  float lineTractScale() const;  // axial tract length scale (1 / tractDiv) for VocalTractLine
   // Storytelling / folk-prosody state (STORY_MODE / setStoryMode).
   int storyMode_ = -1;          // < 0: STORY_MODE knob; 0: off; 1: on
   float storyEffort_ = 1.0f;    // ~120 ms smoothed speaking effort (lc.ps / kLungPressure)

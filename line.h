@@ -98,6 +98,8 @@ class TransmissionLine {
   // glottis, whose flow uGlottis leaves the line; no lips. Returns the
   // pressure at the glottal end.
   void setWallLoss(float mul) { wallLoss_ = mul; }
+  void setOralWallProfile(bool on);  // spatial hard-palate bone mask & external wall-radiation profile
+  void setTeethInertance(int k0, float l0, float l1, bool glide = true);  // fractional-split Karal dental inertance (cm^-1)
   // Extra loss over sections [k0, k1): a soft closure (the lips' or tongue's
   // tissue damping the tube where it is shut). Takes effect at the next setAreas.
   void setSectionLoss(int k0, int k1, float mul) { for (int k = 0; k < kMaxSections; ++k) lossMul_[k] = (k >= k0 && k < k1) ? mul : 1.0f; }
@@ -117,9 +119,10 @@ class TransmissionLine {
   // the pressure, and radiates (the throat and cheeks carry a voice bar).
   float wallFlow() const {
     // (16 partial sums over the whole blocks, zero past n: the one running sum kept it scalar, 2 % of a render)
+    const float* sw = oralWallProfile_ ? sWallRad_ : sWall_;
     float part[kBlock] = {};
     for (int b = 0; b < blocks_ * kBlock; b += kBlock)
-      for (int i = 0; i < kBlock; ++i) part[i] += sWall_[b + i] * wallV_[b + i];
+      for (int i = 0; i < kBlock; ++i) part[i] += sw[b + i] * wallV_[b + i];
     float s = 0;
     for (int i = 0; i < kBlock; ++i) s += part[i];
     return s;
@@ -204,8 +207,12 @@ class TransmissionLine {
   // lN into a volume v, opening at section k. Its flow is a sink there.
   struct Sinus { int k = -1; float m = 0, cInv = 0, r = 0, u = 0, p = 0, dtOverM = 0, invDen = 0; };  // dtOverM, invDen: per-substep factors, from m and r
   void addSinus(int k, float volume, float neckArea, float neckLength, float q);
+  void setSinus(int slot, int k, float volume, float neckArea, float neckLength, float q);
+  void disableSinus(int slot);
   void retuneSinus(int i, float volume, float neckArea, float neckLength, float q);  // (NASAL2 agent33) keeps its state
-  void clearSinuses() { nSinus_ = 0; }  // (init runs more than once: without this the slots filled up and later sets were dropped)
+  void retuneSinusChoked(int slot, int k, float volume, float hz, float q, float openness);
+  void moveSinus(int i, int k) { if (i >= 0 && i < nSinus_) sinus_[i].k = k; }
+  void clearSinuses() { for (int i = 0; i < 4; ++i) { sinus_[i].k = -1; sinus_[i].u = sinus_[i].p = 0; } nSinus_ = 0; }  // (init runs more than once: without this the slots filled up and later sets were dropped)
   void sinusFlows();      // before substep: the neck flows from the old pressures
   void sinusPressures();  // after substep: the volumes and the sections move with them
   Sinus sinus_[4]; int nSinus_ = 0;  // (4, not 3: the members after keep their 64-byte phase, the sound stays bit-exact)
@@ -225,6 +232,23 @@ class TransmissionLine {
   float pumpA_ = 0;                                       // 80 Hz physiological bandwidth alpha for ALE pumping
   float subRef_ = 0;                                      // quantized gauge pressure offset for subglottal line (avoids float32 DC swamping)
   bool hasPump_ = false;                                  // true during a glideStep() with ALE pumping active
+  alignas(64) float gTh_[kMaxSections] = {};              // 2-pole passive sqrt(s) Kirchhoff thermal shunt coeff
+  alignas(64) float pTh1_[kMaxSections] = {};             // thermal shunt pole 1 state (600 Hz)
+  alignas(64) float pTh2_[kMaxSections] = {};             // thermal shunt pole 2 state (4000 Hz)
+  void thermalLoss();                                     // passive 2-pole Kirchhoff thermal shunt loss on p_
+  // Spatial hard-palate wall impedance / external wall-radiation profile (LINE_WALL_SPATIAL)
+  // and fractional-split glided Karal dental inertance (LINE_TEETH), appended last for 64-byte alignment.
+  alignas(64) float sWallRad_[kMaxSections] = {};
+  alignas(64) float wallBase_[kMaxSections] = {};
+  alignas(64) float wallPal_[kMaxSections] = {};
+  alignas(64) float radBase_[kMaxSections] = {};
+  alignas(64) float radPal_[kMaxSections] = {};
+  alignas(64) float lTeeth_[kMaxSections + kBlock] = {};
+  alignas(64) float lTeethTarget_[kMaxSections + kBlock] = {};
+  alignas(64) float lTeethStep_[kMaxSections + kBlock] = {};
+  int teethLo_ = 1, teethHi_ = 0;
+  bool hasTeeth_ = false;
+  bool oralWallProfile_ = false;
 };
 
 }  // namespace puhuja
@@ -242,6 +266,7 @@ struct TractShape;
 class VocalTractLine {
  public:
   void setFemale(bool female);  // per-voice oral losses (LINE_HF_BW_F)
+  void setTractScale(float scale) { tractScale_ = std::clamp(scale, 0.5f, 1.5f); }  // axial length scale (1.0 male, ~0.84 female)
   void setOralHfMix(float consBw, float openness);  // the oral HF loss between consBw (closed) and the voice's (open)
   float oralHfBw_ = 100.0f;  // the voice's oral HF bandwidth (setFemale)
   bool oralSinus_ = false;  // a piriform side branch on the oral line (LINE_PIRIFORM_HZ)
@@ -375,7 +400,7 @@ class VocalTractLine {
   float fs_ = 48000, dt_ = 0;
   float lungPressure_ = 0, pSub_ = 0;   // the lung pressure set per sample; the pressure under the folds
   float humpHw_ = 1.0f, lipCap_ = -1.0f;
-  float lipCapLn_ = 2.0794415f;  // (LINE_LIP_CAP_GLIDE_MS: the rounding now, ln cm^2; ln 8: none)
+  float lipCapLn_ = 2.9957323f;  // (LINE_LIP_CAP_GLIDE_MS: the rounding now, ln cm^2; ln 20: none)
   float humpNorm_ = -1.0f;  // (setHumpNorm)
   float expandLpHz_ = -1.0f;  // (setExpandLp)
   float jetD_ = 0, jetMix_ = 1, slitScale_ = 1, jetSmoothMs_ = -1, jetFcMin_ = 0, jetFcMax_ = 0;
@@ -496,6 +521,15 @@ class VocalTractLine {
     float norm = -1.0f;
   };
   ArticChannel artics_[3];
+  int prevMultiAct_ = -1;              // previous active articulator zone for smooth channel handoff
+  float brOriFwd_ = 0, brOriRev_ = 0;  // directional Borda-Carnot loss at the choanal split junction
+  float piriformAtCm_ = -1.0f;         // physical distance of piriform branch above glottis (tracks oral_.setLength)
+  void setSubglottalGeom(bool female);  // 18 cm (male) / 15.6 cm (female) trachea + flaring bronchi on sub_
+  static constexpr int kPiriformSlot = 0, kVestibuleSlot = 1;
+  bool piriformOn_ = false, vestibuleOn_ = false;
+  float tractScale_ = 1.0f;            // speaker axial scale (1 / tractDiv) for dental arch & vestibule geometry
+  float rRound_ = 0.0f;                // smoothed lip-rounding indicator [0, 1] (tau ~ 18 ms)
+  bool teethInit_ = false;
 };
 
 }  // namespace puhuja

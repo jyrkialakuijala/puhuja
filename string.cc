@@ -208,7 +208,7 @@ __attribute__((noinline)) void traceLine(unsigned mask, float flow, float area) 
 void StringFolds::reset() {
   for (int j = 0; j < L; ++j)
     for (int l = 0; l < N; ++l) x_[j][l] = v_[j][l] = q_[j][l] = qv_[j][l] = 0;
-  for (int l = 0; l < N; ++l) u_[l] = uOut_[l] = 0;
+  for (int l = 0; l < N; ++l) u_[l] = uOut_[l] = prevBl_[l] = prevBlOut_[l] = 0;
   uSum_ = uOutSum_ = area_ = 0;
   for (int l = 0; l < kLanes; ++l) aHeard_[l] = 0;
   p1Lp_ = 0;
@@ -381,16 +381,22 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       const bool open = a > 0;
       const float aa = open ? a : 1.0f;
       const float A = kRhoOver2Cd2 / (aa * aa + 1e-12f);
-      const float Bl = kPhysFsi ? B * std::clamp(0.0020f / std::max(aa, 5e-4f), 0.65f, 1.5f) : B;
+      // C^inf smooth area-dependent glottal inertance in [0.65 B, 1.50 B] (no hard clamp kinks
+      // that would inject 4-8 kHz buzz when differentiated by conservative d(L_g u)/dt below).
+      const float Bl = kPhysFsi ? B * (0.65f + 0.85f * 0.0020f / (std::max(aa, 0.0f) + 0.0020f)) : B;
       const float aPois = aa + 0.001f;
       const float rPois = open && poisScale > 0.0f ? poisScale / (aPois * aPois * aPois) : 0.0f;
       rPoisLane[l] = rPois;
       const float bLhs = Bl + rPois + zLane;
-      const float bRhs = Bl + zLane;
+      // Conservative glottal momentum d(L_g u)/dt = (L_g^{n+1} u^{n+1} - L_g^n u^n) / h
+      // uses previous-step Bl on the RHS so time-varying L_g(a) neither injects nor destroys momentum.
+      const float bPrev = prevBl_[l] > 0.0f ? prevBl_[l] : Bl;
+      const float bRhs = bPrev + zLane;
       const float Cs = bRhs * u_[l] + drive, C = std::fabs(Cs);
       const float uMag = 2.0f * C / (bLhs + std::sqrt(bLhs * bLhs + 4.0f * A * C));
       const float uNew = kRevFlow && Cs < 0 ? -uMag : uMag;
       u_[l] = open ? uNew : 0.0f;
+      prevBl_[l] = open ? Bl : 0.0f;
 
       const float z = std::min(std::max(a, 0.0f), aRound) * kRoundInv;
       const float sp = std::max(kRound * (z + fastLog1pUnit(fastExp(-z)) - kLn2), 0.0f);
@@ -401,15 +407,17 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
         aHeard_[l] = moving ? af : h0;
       }
       const float A2 = kRhoOver2Cd2 / (af * af + 1e-12f);
-      const float Bl2 = kPhysFsi ? B * std::clamp(0.0020f / std::max(af, 5e-4f), 0.65f, 1.5f) : B;
+      const float Bl2 = kPhysFsi ? B * (0.65f + 0.85f * 0.0020f / (std::max(af, 0.0f) + 0.0020f)) : B;
       const float aPois2 = af + 0.001f;
       const float rPois2 = af > 0.0f && poisScale > 0.0f ? poisScale / (aPois2 * aPois2 * aPois2) : 0.0f;
       const float bLhs2 = Bl2 + rPois2 + zLane;
-      const float bRhs2 = Bl2 + zLane;
+      const float bPrev2 = prevBlOut_[l] > 0.0f ? prevBlOut_[l] : Bl2;
+      const float bRhs2 = bPrev2 + zLane;
       const float C2s = bRhs2 * uOut_[l] + drive, C2 = std::fabs(C2s);
       const float uoMag = 2.0f * C2 / (bLhs2 + std::sqrt(bLhs2 * bLhs2 + 4.0f * A2 * C2));
       const float uo = kRevFlow && C2s < 0 ? -uoMag : uoMag;
       uOut_[l] = moving ? uo : uOut_[l];
+      prevBlOut_[l] = (moving && af > 0.0f) ? Bl2 : 0.0f;
     }
   }
   openMask_ = 0;
@@ -473,43 +481,51 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   alignas(64) float force[L][N];
   {
     const V16 x0 = loadRow(x_[0]), x1 = loadRow(x_[1]);
+    // Symmetric inter-layer shear stiffness (Newton's 3rd law: F_{0->1} = -F_{1->0}) under STRING_PHYS_FSI.
+    const float kShearSym = kPhysFsi ? std::sqrt(kShear[0] * kShear[1]) : 0.0f;
     for (int j = 0; j < L; ++j) {
       const V16 x = j == 0 ? x0 : x1, xo = j == 0 ? x1 : x0, gap = loadRow(g[j]), kW = loadRow(kWall[j]);
-      const float kS = kString[j], kSh = kShear[j];
+      const float kS = kString[j], kSh = kPhysFsi ? kShearSym : kShear[j];
       const I16 touching = gap < 0;
       const V16 kTotal = kW + 4.0f * kS * s1 * s1;  // the lane's share of the lowest mode's stiffness
       const float kColl = in.collision != 1.0f ? kCollision * in.collision : kCollision;  // (Input::collision: the contact softer or stiffer)
-      V16 coll;
+      V16 coll, zeta;
       if (kPhysFsi) {
-        // Smooth C^1 contact toe: F_coll = kColl * kTotal * d^2 / sqrt(d^2 + d_ref^2).
-        // Zero force and zero slope at touchdown (d = 0), matching calibrated stiffness above d_ref.
+        // Smooth C^1 contact toe + Hunt-Crossley continuous closed damping:
+        // F_coll = kColl * kTotal * d^2 / sqrt(d^2 + d_ref^2),
+        // zeta_coll = zetaClosed * d / sqrt(d^2 + d_ref^2) (zero force, slope, and damping jump at touchdown).
         const float hertzRef2 = kHertzRef * kHertzRef;
         if (bulge > 0) {
           const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
-          const V16 squeeze = -0.5f * gap - bulge * q;
+          // Gate contact on actual midline overlap (touching: gap < 0) so underdamped q < 0 cannot push across open air.
+          const V16 squeeze = touching ? (-0.5f * gap - bulge * q) : V16{};
           const V16 posSq = squeeze > 0.0f ? squeeze : V16{};
-          coll = kColl * kTotal * (posSq * posSq) / sqrtV16(posSq * posSq + hertzRef2);
+          const V16 invHyp = (V16{} + 1.0f) / sqrtV16(posSq * posSq + hertzRef2);
+          coll = kColl * kTotal * (posSq * posSq) * invHyp;
+          zeta = V16{} + kZeta[j] + (zetaClosed * posSq) * invHyp;
           const float w = 6.2831853f * bulgeHz;
           const V16 qvNew = qv + h * (bulge * coll * im - w * w * q - 2.0f * bulgeZeta * w * qv);
           storeRow(qv_[j], qvNew);
           storeRow(q_[j], q + h * qvNew);
         } else {
           const V16 delta = -0.5f * (0.0f < gap ? V16{} : gap);
-          coll = kColl * kTotal * (delta * delta) / sqrtV16(delta * delta + hertzRef2);
+          const V16 invHyp = (V16{} + 1.0f) / sqrtV16(delta * delta + hertzRef2);
+          coll = kColl * kTotal * (delta * delta) * invHyp;
+          zeta = V16{} + kZeta[j] + (zetaClosed * delta) * invHyp;
         }
       } else {
         coll = -kColl * kTotal * (0.0f < gap ? V16{} : gap) * 0.5f;  // (std::min(gap, 0.0f))
         if (bulge > 0) {
           const V16 q = loadRow(q_[j]), qv = loadRow(qv_[j]), im = loadRow(invMass[j]);
-          const V16 squeeze = -0.5f * gap - bulge * q;
+          const V16 squeeze = touching ? (-0.5f * gap - bulge * q) : V16{};
           coll = kColl * kTotal * (squeeze > 0 ? squeeze : V16{});
           const float w = 6.2831853f * bulgeHz;
           const V16 qvNew = qv + h * (bulge * coll * im - w * w * q - 2.0f * bulgeZeta * w * qv);
           storeRow(qv_[j], qvNew);
           storeRow(q_[j], q + h * qvNew);
         }
+        zeta = touching ? V16{} + (kZeta[j] + zetaClosed * 1.0f) : V16{} + (kZeta[j] + zetaClosed * 0.0f);
       }
-      const V16 zeta = touching ? V16{} + (kZeta[j] + zetaClosed * 1.0f) : V16{} + (kZeta[j] + zetaClosed * 0.0f);
       const V16 vj = loadRow(v_[j]);
       V16 f = loadRow(fAir[j]) + coll - kW * x - zeta * loadRow(damp[j]) * vj +
               kS * (fromLeft(x) - 2 * x + fromRight(x)) + kSh * (xo - x);

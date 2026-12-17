@@ -45,9 +45,10 @@ struct AreaPre {
     if (front) {
       const float xe = s.length - s.lLip;
       const float hb = std::min(0.5f, 0.5f * s.lFront);
+      const float hOut = std::min(0.25f, 0.5f * std::max(s.lFront, 0.05f));
       lnFront = std::log(s.mFront);
       frIn = Ramp(xe - s.lFront - hb, xe - s.lFront + hb);
-      frOut = Ramp(xe - 0.25f, xe + 0.25f);
+      frOut = Ramp(xe - hOut, xe + hOut);
     }
     xcL = s.xc * s.length;
     wcM = std::max(s.wc, 0.2f);
@@ -55,7 +56,8 @@ struct AreaPre {
     scM = std::min(s.sc, 1.0f);
     lnAc = std::log(std::max(s.ac, 0.05f));
     lnLip = std::log(std::max(s.aLip, 0.05f));
-    lip = Ramp(s.length - s.lLip - 0.5f, s.length - s.lLip + 0.5f);
+    const float hLip = std::min(0.5f, 0.5f * std::max(s.lLip, 0.05f));
+    lip = Ramp(s.length - s.lLip - hLip, s.length - s.lLip + hLip);
   }
   float area(float x) const {
     // The base: larynx tube, then pharynx, then mouth, in log area.
