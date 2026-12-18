@@ -73,6 +73,14 @@ const float kTeethHw = paramPhys("LINE_TEETH_HW", 0.42f, 0.25f, 0.70f);    // de
 const float kTeethKaral = paramPhys("LINE_TEETH_KARAL", 1.0f, 0.0f, 2.0f); // Karal dental diffraction inertance gain
 const bool kVestibule = paramFlag("LINE_VESTIBULE", kPhysUpgrade);         // labial/buccal vestibule Helmholtz side branch in oral_.sinus_[1]
 const float kVestibuleQ = paramPhys("LINE_VESTIBULE_Q", 2.2f, 1.0f, 8.0f); // labial vestibule resonance Q
+const bool kVentricle = paramFlag("LINE_VENTRICLE", kPhysUpgrade);         // laryngeal ventricle of Morgagni + false (ventricular) vocal folds
+const bool kSphenoid = paramFlag("LINE_SPHENOID", kPhysUpgrade);           // bilateral asymmetric sphenoid + frontal paranasal sinuses
+const bool kNasalValve = paramFlag("LINE_NASAL_VALVE", kPhysUpgrade);      // smooth nasal area profile with internal nasal valve (limen nasi)
+const bool kNasalWallRigid = paramFlag("LINE_NASAL_WALL_RIGID", kPhysUpgrade);  // rigid bony nasal wall compliance (0.35x soft tissue)
+const bool kLateralPocket = paramFlag("LINE_LATERAL_POCKET", kPhysUpgrade);     // supralingual dead-end pocket for /l, ʎ, ɬ/ (oral_.sinus_[2])
+const bool kSublingual = paramFlag("LINE_SUBLINGUAL", kPhysUpgrade);            // sublingual side-branch cavity for /ɹ, ɝ/ (oral_.sinus_[3])
+const bool kTeethObstacle = paramFlag("LINE_TEETH_OBSTACLE", kPhysUpgrade);     // Shadle incisor edge jet-impingement obstacle dipole
+const bool kNasalNoise = paramFlag("LINE_NASAL_NOISE", kPhysUpgrade);           // Re-gated velopharyngeal & internal nasal valve turbulence
 
 inline float sstep(float e0, float e1, float x) {
   const float t = std::clamp((x - e0) / (e1 - e0), 0.0f, 1.0f);
@@ -200,6 +208,7 @@ void TransmissionLine::init(float length, float fs, int sections) {
   teethHi_ = 0;
   hasTeeth_ = false;
   oralWallProfile_ = false;
+  wallSurfScale_ = 1.0f;
   hfK_ = 2.0f * kPiL * kHfBandwidth * dt_;
   hfA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(kHfCorner) * dt_));
   sqrtA1_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 600.0 * dt_));
@@ -479,7 +488,7 @@ void TransmissionLine::coefficients() {
       const float lm = lossMul_[k] > 0.0f ? lossMul_[k] : 1.0f;
       const float wDenK = lm == 1.0f ? wDen : 1.0f / (1.0f + dt_ * kWallDamp * wallLoss_ * lm * kWallMassInv);
       cP_[k] = dtComp * invA_[k];
-      const float sw = 2.0f * sqrtPi * sqrtA_[k] * dx_;
+      const float sw = 2.0f * sqrtPi * sqrtA_[k] * dx_ * wallSurfScale_;
       sWall_[k] = sw;
       sWallRad_[k] = sw;
       wA_[k] = wDenK;
@@ -928,7 +937,7 @@ void VocalTractLine::movePiriform(float at, bool female) {  // (line.h; setFemal
   } else {
     oral_.disableSinus(kPiriformSlot);
   }
-  oralSinus_ = piriformOn_ || vestibuleOn_;
+  oralSinus_ = piriformOn_ || vestibuleOn_ || lateralOn_ || sublingualOn_;
 }
 
 void VocalTractLine::setPiriform(float hz, float volume, float neck, float q, float at) {  // (line.h)
@@ -941,7 +950,7 @@ void VocalTractLine::setPiriform(float hz, float volume, float neck, float q, fl
   } else {
     oral_.disableSinus(kPiriformSlot);
   }
-  oralSinus_ = piriformOn_ || vestibuleOn_;
+  oralSinus_ = piriformOn_ || vestibuleOn_ || lateralOn_ || sublingualOn_;
 }
 
 void VocalTractLine::setOralHfMix(float consBw, float openness) {  // (round AB VQ3: LINE_HF_BW_CONS)
@@ -957,7 +966,11 @@ void VocalTractLine::init(float fs, float nasalScale) {
   humpAc_ = 2.0f;
   oral_.init(17.5f, fs, kOralSections);
   oral_.setOralWallProfile(kWallSpatial);
-  piriformOn_ = vestibuleOn_ = oralSinus_ = false;
+  piriformOn_ = vestibuleOn_ = lateralOn_ = sublingualOn_ = oralSinus_ = false;
+  falseFoldConstr_ = 0.0f;
+  lateralTarget_ = lateralEnv_ = sublingualTarget_ = sublingualEnv_ = 0.0f;
+  teethObsK_ = -1;
+  teethObsOn_ = obsHp_ = nasNoiseEnv_ = 0.0f;
   rRound_ = 0.0f;
   teethInit_ = false;
   nasal_.init(nasalScale == 1.0f ? kNasalLength : nasalScale * kNasalLength, fs, kNasalSections);
@@ -976,6 +989,11 @@ void VocalTractLine::init(float fs, float nasalScale) {
   static const float kNasalLoss = param("LINE_NASAL_LOSS", 1.0210369f);
   nasal_.setWallLoss(kNasalLoss);  // the nasal walls (mucosa, the sinuses) lose more than the mouth
   if (nasSplit_) nasR_.setWallLoss(kNasalLoss);
+  if (kNasalWallRigid) {
+    // Bony/cartilaginous nasal septum and lateral walls yield far less than soft cheeks/pharynx.
+    nasal_.setWallSurfaceScale(0.35f);
+    if (nasSplit_) nasR_.setWallSurfaceScale(0.35f);
+  }
   // The turbinates split the nose into narrow slits: everything above the
   // murmur's low resonance is damped. With the mouth's losses the n kept its
   // overtones (1-5 kHz only 10-20 dB under the 250 Hz peak; the readers'
@@ -1047,6 +1065,9 @@ void VocalTractLine::init(float fs, float nasalScale) {
   auto alphaHz = [&](float hz) {
     return static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(hz) * dt_));
   };
+  obsHpA_ = alphaHz(3500.0f);
+  nasValveKL_ = std::clamp(static_cast<int>(10.2f * nasalScale_ * nasal_.invDx()), 1, nasal_.sections() - 2);
+  nasValveKR_ = nasSplit_ ? std::clamp(static_cast<int>((10.2f * nasalScale_ - (nasKb_ + 1) * nasal_.dx()) * nasal_.invDx()), 1, nasR_.sections() - 2) : -1;
   auto alphaMs = [&](float ms) {
     return static_cast<float>(-std::expm1(-static_cast<double>(dt_) * 1000.0 / static_cast<double>(ms)));
   };
@@ -1185,6 +1206,30 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
   static const bool kMultiConstr = paramFlag("LINE_MULTI_CONSTR", false);
   // Pre-constriction oral & lip areas for lip-rounding tracking (teeth & labial vestibule).
   const int nSec = oral_.sections();
+  // Laryngeal Ventricle of Morgagni (expansion ~0.48 cm * tractScale_ above glottis) +
+  // False / Ventricular Vocal Folds (constriction ~0.95 cm * tractScale_ above glottis).
+  // Uses exact analytical cell-averaging and leaves section 0 nearly unperturbed so glottal FSI stays stable.
+  if (kVentricle && static_cast<int>(a.size()) >= nSec && nSec >= 8) {
+    const double sL = static_cast<double>(tractScale_);
+    const double dxD = static_cast<double>(oral_.dx());
+    const double xVent = 0.48 * sL, wVent = 0.28 * sL;
+    const double xFalse = 0.95 * sL, wFalse = 0.30 * sL;
+    const float ffMul = 0.72f * (1.0f - 0.38f * falseFoldConstr_);
+    const float lnVent = std::log(1.40f);
+    const float lnFalse = std::log(ffMul);
+    const int kMaxLar = std::min(nSec - 2, static_cast<int>(std::ceil((xFalse + wFalse) / dxD)) + 1);
+    for (int k = 0; k < kMaxLar; ++k) {
+      const float wv = cellAvgCos2(k * dxD, (k + 1) * dxD, xVent, wVent);
+      const float wf = cellAvgCos2(k * dxD, (k + 1) * dxD, xFalse, wFalse);
+      if (wv > 0.0f || wf > 0.0f) {
+        const float aOrig = a[k];
+        float aNew = std::exp(std::log(std::max(aOrig, kClosureMin)) + lnVent * wv + lnFalse * wf);
+        if (wv > 0.0f && wf == 0.0f) aNew = std::min(aNew, std::max(aOrig, 2.6f));
+        if (wf > 0.0f) aNew = std::max(aNew, std::min(aOrig, 0.18f));
+        a[k] = aNew;
+      }
+    }
+  }
   float aOrEff = 3.0f, aLipEff = 3.0f;
   if (static_cast<int>(a.size()) >= nSec && nSec >= 4) {
     const int kLo = static_cast<int>(0.76f * nSec), kHi = static_cast<int>(0.87f * nSec);
@@ -1202,7 +1247,11 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     }
   }
   auto applyTeeth = [&](float wAnt, float wSib) {
-    if (!kTeeth || static_cast<int>(a.size()) < nSec || nSec < 4) return;
+    if (!kTeeth || static_cast<int>(a.size()) < nSec || nSec < 4) {
+      teethObsK_ = -1;
+      teethObsOn_ = 0.0f;
+      return;
+    }
     const float dTeethOn = 1.0f - std::clamp(wAnt, 0.0f, 1.0f);
     const float aFront = std::sqrt(std::max(aOrEff * aLipEff, 0.01f));
     const float aTeethV = std::clamp(0.60f * aFront + 0.50f, 1.15f, 5.50f);
@@ -1233,6 +1282,8 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     const float deltaTot = (8.0f / (3.0f * kPiL)) * rT * (karalH(alphaB) + karalH(alphaF));
     const float lTot = kTeethKaral * dTeethOn * deltaTot / std::max(aTeethEff, 0.05f);
     oral_.setTeethInertance(k0, (1.0f - frac) * lTot, frac * lTot, true);
+    teethObsK_ = std::min(nSec - 2, k0 + 1);
+    teethObsOn_ = dTeethOn;
   };
   float wAntTeeth = 0.0f;
   if (kMultiConstr) {
@@ -1340,6 +1391,33 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     const float phiOpen = (1.0f - std::clamp(wAntTeeth, 0.0f, 1.0f)) * sstep(0.03f, 0.25f, aVest) * std::min(1.0f, aVest / 1.5f);
     oral_.retuneSinusChoked(kVestibuleSlot, kVest, vVest, fVest, kVestibuleQ, phiOpen);
     vestibuleOn_ = true;
+    oralSinus_ = true;
+  }
+  // Smooth articulatory envelopes for supralingual lateral (/l/) and sublingual rhotic (/r, er/) side branches.
+  const float sideK = std::min(1.0f, step / 14.0f);
+  lateralEnv_ += (lateralTarget_ - lateralEnv_) * sideK;
+  if (lateralTarget_ == 0.0f && lateralEnv_ < 1e-4f) lateralEnv_ = 0.0f;
+  sublingualEnv_ += (sublingualTarget_ - sublingualEnv_) * sideK;
+  if (sublingualTarget_ == 0.0f && sublingualEnv_ < 1e-4f) sublingualEnv_ = 0.0f;
+  if (kLateralPocket && static_cast<int>(a.size()) >= nSec && nSec >= 8 && (lateralEnv_ > 0.0f || lateralOn_)) {
+    // Supralingual dead-end pocket behind alveolar tip contact on /l, ʎ, ɬ/ (~2.75 kHz male / 3.27 kHz female zero).
+    const int kLat = std::clamp(static_cast<int>(0.84f * nSec), 1, nSec - 4);
+    const float vLat = 1.4f * tractScale_;
+    const float fLat = std::min(5500.0f, 2750.0f / tractScale_);
+    const float phiLat = lateralEnv_ * sstep(0.03f, 0.25f, a[kLat]);
+    oral_.retuneSinusChoked(kLateralSlot, kLat, vLat, fLat, 3.2f, phiLat);
+    lateralOn_ = true;
+    oralSinus_ = true;
+  }
+  if (kSublingual && static_cast<int>(a.size()) >= nSec && nSec >= 8 && (sublingualEnv_ > 0.0f || sublingualOn_)) {
+    // Sublingual dead-end pocket beneath curled/bunched tongue blade on /ɹ, ɝ/ (~3.05 kHz male / 3.63 kHz female zero,
+    // lowering F3 cleanly while creating rhotic F3-F4 separation).
+    const int kSub = std::clamp(static_cast<int>(0.88f * nSec), 1, nSec - 4);
+    const float vSub = 0.95f * tractScale_;
+    const float fSub = std::min(5800.0f, 3050.0f / tractScale_);
+    const float phiSub = sublingualEnv_ * sstep(0.03f, 0.25f, a[kSub]);
+    oral_.retuneSinusChoked(kSublingualSlot, kSub, vSub, fSub, 2.2f, phiSub);
+    sublingualOn_ = true;
     oralSinus_ = true;
   }
   velumK_ = std::min(oral_.sections() - 2, static_cast<int>(0.55f * oral_.sections()));
@@ -1693,13 +1771,14 @@ float VocalTractLine::substep(float u0) {
       } else fallEnv_ = target;
     }
     if (fricActive_) {
-      float drive = kSoft > 0 ? softDrive * noiseF : fallOnly ? fallEnv_ * noiseF : slit * fricGain_ * areaGain_ * (re * re - rcF2) * invReC2 * noiseF;
-      if (fallScale != 1.0f && !(kSoft > 0)) drive *= fallScale;
+      float fricEnv = kSoft > 0 ? softDrive : fallOnly ? fallEnv_ : slit * fricGain_ * areaGain_ * (re * re - rcF2) * invReC2;
+      if (fallScale != 1.0f && !(kSoft > 0)) fricEnv *= fallScale;
       if (riseMul_ > 0 && !(kSoft > 0)) {  // (GAP agent29: setRiseLimit)
         const float target = slit * fricGain_ * areaGain_ * (re * re - rcF2) * invReC2;
         riseEnv_ = riseEnv_ < 0 || target <= riseEnv_ ? (riseEnv_ < 0 ? target * riseFloor_ : target) : std::min(target, std::max(riseEnv_ * riseMul_, target * riseFloor_));
-        if (target > 0) drive *= riseEnv_ / target;
+        if (target > 0) fricEnv *= riseEnv_ / target;
       }
+      const float drive = fricEnv * noiseF;
       // When the source moves (a new constriction takes over, "forebears fought"), the old place keeps a share that
       // fades over LINE_NOISE_MOVE_MS (0: the source jumps), so the hiss's colour does not switch in one substep.
       static const float kNoiseMoveMs = param("LINE_NOISE_MOVE_MS", 0.0f);
@@ -1724,8 +1803,20 @@ float VocalTractLine::substep(float u0) {
         const float dxNorm = std::clamp(dxRatio * dxRatio, 0.5f, 2.0f);
         const float curleScale = std::clamp((uJet / 2500.0f) * std::sqrt(0.05f / aClamped), 0.15f, 3.0f);
         const float dipGain = 2.0f * (kNoiseAsPressure > 0 ? kNoiseAsPressure : 1.0f) * curleScale * dxNorm;
-        oral_.addDipoleDrive(noiseK_, drive * dipGain * (1.0f - wOld));
-        if (wOld > 0.001f) oral_.addDipoleDrive(moveFromK_, drive * dipGain * wOld);
+        float wObs = 0.0f;
+        if (kTeethObstacle && teethObsK_ >= 1 && teethObsOn_ > 0.01f && noiseKc_ >= 0 && noiseKc_ < teethObsK_) {
+          // Shadle (1985/1990) incisor-edge obstacle dipole for alveolar/postalveolar jets impinging on teeth.
+          const float dGap = static_cast<float>(teethObsK_ - noiseKc_) * oral_.dx();
+          wObs = sstep(0.25f, 0.70f, dGap) * (1.0f - sstep(2.6f, 4.2f, dGap)) * teethObsOn_;
+        }
+        const float mainDrive = drive * dipGain * (1.0f - 0.10f * wObs);
+        oral_.addDipoleDrive(noiseK_, mainDrive * (1.0f - wOld));
+        if (wOld > 0.001f) oral_.addDipoleDrive(moveFromK_, mainDrive * wOld);
+        if (wObs > 0.01f) {
+          obsHp_ += obsHpA_ * (noiseF - obsHp_);
+          const float edgeN = noiseF - obsHp_;
+          oral_.addDipoleDrive(teethObsK_, fricEnv * edgeN * dipGain * (0.55f * wObs));
+        }
       } else if (kNoiseAsPressure > 0) {
         oral_.addPressureDrive(noiseK_, drive * kNoiseAsPressure * (1.0f - wOld));
         if (wOld > 0.001f) oral_.addPressureDrive(moveFromK_, drive * kNoiseAsPressure * wOld);
@@ -1776,6 +1867,7 @@ float VocalTractLine::substep(float u0) {
     }
     riseEnv_ = -1.0f;
     fallEnv_ = 0.0f;
+    obsHp_ *= (1.0f - obsHpA_);
   }
   oral_.traceExtra_ = nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow();  // the nostril flow, for the trace
   const float expandLp = expandLpHz_ >= 0 ? expandLpHz_ : kExpandLp;  // (setExpandLp: a closure's own, BDG-Z agent20)
@@ -1913,6 +2005,28 @@ float VocalTractLine::substep(float u0) {
     expandShare_ = 0.0f;  // (the eased share starts from zero at the next closure)
   }
   oral_.traceExtra2_ = lungPressure_;
+  if (kNasalNoise && an_ > 0.02f) {
+    // Re-gated velopharyngeal & internal nasal valve turbulence (silent for normal voiced /m, n, ng/ where Re < 1800;
+    // activates cleanly on voiceless nasals, nasal fricatives, and high-flow nasal exhalation).
+    constexpr float kNasReCrit = 1800.0f;
+    constexpr float kNasReCrit2 = kNasReCrit * kNasReCrit;
+    const float reVel = an_ < 0.55f ? kReRoundFactor * std::fabs(uNasal_) / std::sqrt(kPiL * an_) : 0.0f;
+    const float reVL = nasValveKL_ >= 1 ? kReRoundFactor * std::fabs(nasal_.flowAt(nasValveKL_)) / std::sqrt(kPiL * std::max(nasal_.areaAt(nasValveKL_), 0.05f)) : 0.0f;
+    const float reVR = nasSplit_ && nasValveKR_ >= 1 ? kReRoundFactor * std::fabs(nasR_.flowAt(nasValveKR_)) / std::sqrt(kPiL * std::max(nasR_.areaAt(nasValveKR_), 0.05f)) : 0.0f;
+    const float reMax = std::max({reVel, reVL, reVR});
+    const float targetNas = reMax > kNasReCrit ? std::min(12.0f, (reMax * reMax - kNasReCrit2) / kNasReCrit2) : 0.0f;
+    nasNoiseEnv_ += (targetNas - nasNoiseEnv_) * reEnvK_;
+    if (nasNoiseEnv_ > 1e-3f && reMax > 1.0f) {
+      const float nasDrive = 1.2f * nasNoiseEnv_ * noise;
+      const float invReMax = 1.0f / reMax;
+      if (reVel > 0.7f * kNasReCrit) nasal_.addDipoleDrive(1, nasDrive * (reVel * invReMax));
+      if (reVL > 0.7f * kNasReCrit && nasValveKL_ >= 1) nasal_.addDipoleDrive(nasValveKL_, nasDrive * (reVL * invReMax));
+      if (reVR > 0.7f * kNasReCrit && nasValveKR_ >= 1) nasR_.addDipoleDrive(nasValveKR_, nasDrive * (reVR * invReMax));
+    }
+  } else if (nasNoiseEnv_ > 0.0f) {
+    nasNoiseEnv_ *= (1.0f - reEnvK_);
+    if (nasNoiseEnv_ < 1e-4f) nasNoiseEnv_ = 0.0f;
+  }
   if (nasSplit_) {  // (LINE_NASAL_SPLIT) the junction's flow from the pressures before the substep, as the velum's
     if (kOriQuad) {
       const float cBrSum = nasal_.cPAt(nasKb_) + nasR_.cPAt(0);
@@ -2004,7 +2118,25 @@ void VocalTractLine::setNasalGeom(float portA, float cavA, float nostA, float en
 void VocalTractLine::nasalAreas(float portA, float cavA, float nostA, float endX, float endA, bool glide) {
   static const float kAsym = param("LINE_NASAL_ASYM", 0.2f), kNostAsym = param("LINE_NOSTRIL_ASYM", 0.1f);
   const auto at = [&](float x, float side, float nostSide) {
-    float a = x < 2.0f * nasalScale_ ? portA : x < 9.0f * nasalScale_ ? cavA * side : nostA * nostSide;
+    float a;
+    if (kNasalValve) {
+      // Smooth anatomical nasal profile: nasopharynx (0..2 cm) -> turbinate vault (2..8.5 cm) ->
+      // internal nasal valve (limen nasi constriction ~0.82x nostA at 10.2 cm) -> anterior vestibule/nares.
+      const float xs = x / std::max(nasalScale_, 0.5f);
+      const float lnP = std::log(std::max(portA, kClosureMin));
+      const float lnC = std::log(std::max(cavA * side, kClosureMin));
+      const float lnN = std::log(std::max(nostA * nostSide, kClosureMin));
+      float lnA = lnP + (lnC - lnP) * sstep(1.5f, 2.5f, xs);
+      lnA += (lnN - lnA) * sstep(8.2f, 10.0f, xs);
+      const float dv = (xs - 10.2f);
+      if (std::fabs(dv) < 1.0f) {
+        const float gv = std::cos(0.5f * kPiL * dv);
+        lnA += std::log(0.82f) * gv * gv;
+      }
+      a = std::exp(lnA);
+    } else {
+      a = x < 2.0f * nasalScale_ ? portA : x < 9.0f * nasalScale_ ? cavA * side : nostA * nostSide;
+    }
     if (endX >= 0 && x >= endX * nasalScale_) a = endA * side;
     return a;
   };
@@ -2074,6 +2206,25 @@ void VocalTractLine::nasalSinuses(float vx1, float vx2, float qx, bool init) {
     }
   }
   if (v2 > 0) put(nasal_, iL, 7.0f, vx2 * v2, a2, l2);
+  if (kSphenoid) {
+    // Bilateral asymmetric sphenoid sinuses opening posteriorly into the sphenoethmoidal recess (~3.2 cm,
+    // ~1.15-1.35 kHz antiresonance doublet, Dang & Honda 1994/1996) plus bilateral frontal sinuses (~7.5 cm,
+    // ~1.75-2.0 kHz) when LINE_SINUS2_V is not explicitly overridden. Rigid bony volumes stay invariant
+    // across connected-speech sinus scaling (vx2 was tuned for LINE_SINUS2_V = 0).
+    constexpr float kSphV = 7.5f, kSphA = 0.055f, kSphL = 0.30f, kSphSplit = 1.35f;
+    constexpr float kFrtV = 3.5f, kFrtA = 0.065f, kFrtL = 0.35f, kFrtSplit = 1.30f;
+    if (nasSplit_) {
+      put(nasal_, iL, 3.2f, kSphV * kSphSplit / (1.0f + kSphSplit), kSphA, kSphL);
+      put(nasR_, iR, 3.2f, kSphV / (1.0f + kSphSplit), kSphA, kSphL);
+      if (v2 <= 0) {
+        put(nasal_, iL, 7.5f, kFrtV * kFrtSplit / (1.0f + kFrtSplit), kFrtA, kFrtL);
+        put(nasR_, iR, 7.5f, kFrtV / (1.0f + kFrtSplit), kFrtA, kFrtL);
+      }
+    } else {
+      put(nasal_, iL, 3.2f, kSphV, 2.0f * kSphA, kSphL);
+      if (v2 <= 0) put(nasal_, iL, 7.5f, kFrtV, 2.0f * kFrtA, kFrtL);
+    }
+  }
 }
 
 // (LINE_NTREE, line.h) The trees' necks and volumes, as the sinuses' (TransmissionLine::addSinus): neck inertance
