@@ -57,7 +57,8 @@ const bool kPhysUpgrade = paramFlag("PHYS_UPGRADE", true);
 const bool kOriQuad = paramFlag("LINE_ORI_QUAD", kPhysUpgrade);            // exact implicit quadratic Borda-Carnot solve
 const bool kOriAsym = paramFlag("LINE_ORI_ASYM", kPhysUpgrade);            // asymmetric expansion (1.0) vs contraction loss
 const float kOriContractK = paramPhys("LINE_ORI_CONTRACT_K", 0.25f, 0.0f, 1.0f);  // minor-loss coeff for contractions
-const bool kAle = paramFlag("LINE_ALE", kPhysUpgrade);                     // ALE moving-boundary kinematic pumping -dx dA/dt
+const bool kAle = paramFlag("LINE_ALE", false);  // ALE moving-boundary kinematic pumping -dx dA/dt; off 2026-12-18 (owner): computed only in
+// the 16-substep glide after each setAreas, a pulse train at the area-update rate, heard as a buzz in the pauses
 const float kAlePump = paramPhys("LINE_ALE_PUMP", 0.25f, 0.0f, 1.5f);      // ALE kinematic pumping gain (bandlimited at 80 Hz)
 const bool kNoiseDipole = paramFlag("LINE_NOISE_DIPOLE", kPhysUpgrade);    // zero-monopole dipole noise + Curle U^3/d scaling
 const bool kTustinRad = paramFlag("LINE_TUSTIN_RAD", kPhysUpgrade);        // passive centered midpoint Tustin lip radiation
