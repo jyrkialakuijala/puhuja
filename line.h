@@ -98,6 +98,7 @@ class TransmissionLine {
   // glottis, whose flow uGlottis leaves the line; no lips. Returns the
   // pressure at the glottal end.
   void setWallLoss(float mul) { wallLoss_ = mul; }
+  void setWallSurfaceScale(float scale) { wallSurfScale_ = std::clamp(scale, 0.05f, 2.0f); coefficients(); }  // rigid bony wall scaling (e.g. nasal fossae)
   void setOralWallProfile(bool on);  // spatial hard-palate bone mask & external wall-radiation profile
   void setTeethInertance(int k0, float l0, float l1, bool glide = true);  // fractional-split Karal dental inertance (cm^-1)
   // Extra loss over sections [k0, k1): a soft closure (the lips' or tongue's
@@ -249,6 +250,7 @@ class TransmissionLine {
   int teethLo_ = 1, teethHi_ = 0;
   bool hasTeeth_ = false;
   bool oralWallProfile_ = false;
+  float wallSurfScale_ = 1.0f;
 };
 
 }  // namespace puhuja
@@ -267,6 +269,9 @@ class VocalTractLine {
  public:
   void setFemale(bool female);  // per-voice oral losses (LINE_HF_BW_F)
   void setTractScale(float scale) { tractScale_ = std::clamp(scale, 0.5f, 1.5f); }  // axial length scale (1.0 male, ~0.84 female)
+  void setFalseFoldConstr(float c) { falseFoldConstr_ = std::clamp(c, 0.0f, 1.0f); }  // ventricular fold narrowing (Expr::grit / effort)
+  void setLateral(float amount) { lateralTarget_ = std::clamp(amount, 0.0f, 1.0f); }       // /l/ supralingual lateral pocket [0, 1]
+  void setSublingual(float amount) { sublingualTarget_ = std::clamp(amount, 0.0f, 1.0f); } // /r, er/ sublingual cavity [0, 1]
   void setOralHfMix(float consBw, float openness);  // the oral HF loss between consBw (closed) and the voice's (open)
   float oralHfBw_ = 100.0f;  // the voice's oral HF bandwidth (setFemale)
   bool oralSinus_ = false;  // a piriform side branch on the oral line (LINE_PIRIFORM_HZ)
@@ -525,9 +530,16 @@ class VocalTractLine {
   float brOriFwd_ = 0, brOriRev_ = 0;  // directional Borda-Carnot loss at the choanal split junction
   float piriformAtCm_ = -1.0f;         // physical distance of piriform branch above glottis (tracks oral_.setLength)
   void setSubglottalGeom(bool female);  // 18 cm (male) / 15.6 cm (female) trachea + flaring bronchi on sub_
-  static constexpr int kPiriformSlot = 0, kVestibuleSlot = 1;
-  bool piriformOn_ = false, vestibuleOn_ = false;
+  static constexpr int kPiriformSlot = 0, kVestibuleSlot = 1, kLateralSlot = 2, kSublingualSlot = 3;
+  bool piriformOn_ = false, vestibuleOn_ = false, lateralOn_ = false, sublingualOn_ = false;
   float tractScale_ = 1.0f;            // speaker axial scale (1 / tractDiv) for dental arch & vestibule geometry
+  float falseFoldConstr_ = 0.0f;       // dynamic false-vocal-fold narrowing [0, 1] (Expr::grit / effort)
+  float lateralTarget_ = 0.0f, lateralEnv_ = 0.0f;         // smoothed lateral pocket opening
+  float sublingualTarget_ = 0.0f, sublingualEnv_ = 0.0f;   // smoothed sublingual cavity opening
+  int teethObsK_ = -1;                                     // downstream incisor edge interface (LINE_TEETH_OBSTACLE)
+  float teethObsOn_ = 0.0f, obsHp_ = 0.0f, obsHpA_ = 0.0f; // Shadle dental obstacle dipole state
+  int nasValveKL_ = -1, nasValveKR_ = -1;                  // internal nasal valve interfaces (LINE_NASAL_NOISE)
+  float nasNoiseEnv_ = 0.0f;                               // smoothed velopharyngeal/nasal-valve turbulence envelope
   float rRound_ = 0.0f;                // smoothed lip-rounding indicator [0, 1] (tau ~ 18 ms)
   bool teethInit_ = false;
 };

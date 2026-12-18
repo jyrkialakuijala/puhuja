@@ -182,6 +182,7 @@ struct Event {
   bool aspBurst = false;  // an aspirated release: the puff's noise starts
   float creak = -1;       // creaky voice from now on (0..1; < 0: unchanged)
   float lineTrill = -1;   // the tongue tip's trill closes the line's constriction this deep (0..1; < 0: unchanged)
+  float lineLateral = -1, lineSublingual = -1;  // lateral /l/ supralingual pocket & /r, er/ sublingual cavity (0..1; < 0: unchanged)
   // NASAL agent32: the nasal walls' radiation scale / the nasal HF loss bandwidth from now on; lineNasGeom 1: the
   // connected-speech nasal areas (NAS_*_A_CS, NAS_END_X_CS), 0: the base ones (< 0: unchanged)
   float lineNasRad = -1, lineNasHf = -1, lineNasGeom = -1;
@@ -988,6 +989,7 @@ class Synth {
   float lineTrill_ = 0;   // Event::lineTrill: how far each tap of the trill closes the line's constriction
   float lineTrillAmp_ = 0, lineTrillPhase_ = 0;  // ... its depth now (smoothed) and its own cycle
   bool lineTrillSet_ = false;  // the last token set it (the next one opens it again)
+  bool lineLateralSet_ = false, lineSublingualSet_ = false;
   float kTrillDecay_ = 0, kTrillAttack_ = 0;
 
   // Voicing source state.
