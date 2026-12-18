@@ -43,6 +43,7 @@ float massMul(char kind, int f, int j, int i) {
 constexpr float kLength = 1.4f;     // fold length (cm)
 constexpr float kThickness = 0.3f;  // the medial surface's vertical extent (cm)
 constexpr float kSeg = kLength / S, kLayer = kThickness / L;
+const bool kPhysUpgrade = paramFlag("PHYS_UPGRADE", true);
 // Mass per layer (g, whole fold; Ishizaka-Flanagan's 0.15 g; tissue density
 // ~1.04 g/cm^3 over the vibrating 1.4 x 0.3 x ~0.3 cm gives ~0.13 g). The
 // division follows the anatomy (DESIGN_larynx.md section 5): the inferior
@@ -287,11 +288,20 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
         const float xl = i > 0 ? z_[f][j][i - 1] : 0.0f;
         const float xr = i + 1 < S ? z_[f][j][i + 1] : 0.0f;
         const float kb = kBody[f][j][i];
-        float force = fAir + coll - kb * x - zeta * damp[f][j][i] * v +
-                      kLongRel * kb * (xl - 2 * x + xr);
-        // Shear coupling to the layers below and above (free ends).
-        if (j > 0) force += kShearRel * kb * (z_[f][j - 1][i] - x);
-        if (j + 1 < L) force += kShearRel * kb * (z_[f][j + 1][i] - x);
+        float force = fAir + coll - kb * x - zeta * damp[f][j][i] * v;
+        if (kPhysUpgrade) {
+          // Symmetric bond stiffnesses (K = K^T, Newton's 3rd law: F_{a->b} = -F_{b->a}).
+          const float kl = i > 0 ? std::sqrt(kBody[f][j][i - 1] * kb) : kb;
+          const float kr = i + 1 < S ? std::sqrt(kBody[f][j][i + 1] * kb) : kb;
+          force += kLongRel * (kl * (xl - x) + kr * (xr - x));
+          if (j > 0) force += kShearRel * std::sqrt(kBody[f][j - 1][i] * kb) * (z_[f][j - 1][i] - x);
+          if (j + 1 < L) force += kShearRel * std::sqrt(kBody[f][j + 1][i] * kb) * (z_[f][j + 1][i] - x);
+        } else {
+          force += kLongRel * kb * (xl - 2 * x + xr);
+          // Shear coupling to the layers below and above (free ends).
+          if (j > 0) force += kShearRel * kb * (z_[f][j - 1][i] - x);
+          if (j + 1 < L) force += kShearRel * kb * (z_[f][j + 1][i] - x);
+        }
         // Friction between the cords: in contact, the two surfaces slide
         // vertically against each other; a Coulomb-viscous force mu F_n
         // tanh(dv / v0) resists their relative vertical velocity (Jyrki's

@@ -62,6 +62,7 @@ const float kTaper = param("BLOCK_TAPER", 0.4132f) /* cost 0.0342462691864234 bl
 // with the driver's correction pinned at its 1.4 limit, at 250 30 % over it;
 // the heavy closure damping lengthens the cycle.)
 const float kNaturalF0 = param("BLOCK_F0", 161.4f) /* cost 0.0342462691864234 block8-w15-us5-mf */;
+const bool kPhysUpgrade = paramFlag("PHYS_UPGRADE", true);
 // Stiffness per layer relative to the mass's share: the superior edge softer
 // than the inferior (Ishizaka-Flanagan's 90 against 127 Hz), which gives the
 // layers their phase lag and the fold its energy transfer from the flow.
@@ -323,10 +324,27 @@ float BlockFolds::step(float h, const VocalFolds::Input& in) {
       const float coll = -kCollision * kc * std::min(gap, 0.0f) * 0.5f;
       const float zetaC = kZetaCover[j] + kZetaClosed * touching;
       const float c = xc[j][l], b = xb[j][l];
+      float fcLong, fbLong, kcSh, kbSh;
+      if (kPhysUpgrade) {
+        // Symmetric bond stiffnesses (K = K^T, Newton's 3rd law: F_{a->b} = -F_{b->a}).
+        const float kcl = l > 0 ? 0.5f * (spring[0][j][l - 1] + kc) : kc;
+        const float kcr = l + 1 < N ? 0.5f * (spring[0][j][l + 1] + kc) : kc;
+        const float kbl = l > 0 ? 0.5f * (spring[1][j][l - 1] + kb) : kb;
+        const float kbr = l + 1 < N ? 0.5f * (spring[1][j][l + 1] + kb) : kb;
+        fcLong = kLongRel * (kcl * (xcl[l] - c) + kcr * (xcr[l] - c));
+        fbLong = kLongRel * (kbl * (xbl[l] - b) + kbr * (xbr[l] - b));
+        kcSh = kShearRel * std::sqrt(spring[0][0][l] * spring[0][1][l]);
+        kbSh = kShearRel * std::sqrt(spring[1][0][l] * spring[1][1][l]);
+      } else {
+        fcLong = kLongRel * kc * (xcl[l] - 2 * c + xcr[l]);
+        fbLong = kLongRel * kb * (xbl[l] - 2 * b + xbr[l]);
+        kcSh = kShearRel * kc;
+        kbSh = kShearRel * kb;
+      }
       const float fc = fAir[j][l] + coll - kc * (c - b) - zetaC * damp[0][j][l] * v_[0][j][l] +
-                       kLongRel * kc * (xcl[l] - 2 * c + xcr[l]) + kShearRel * kc * (xc[1 - j][l] - c);
+                       fcLong + kcSh * (xc[1 - j][l] - c);
       const float fb = kc * (c - b) - kb * b - kZetaBody * damp[1][j][l] * v_[1][j][l] +
-                       kLongRel * kb * (xbl[l] - 2 * b + xbr[l]) + kShearRel * kb * (xb[1 - j][l] - b);
+                       fbLong + kbSh * (xb[1 - j][l] - b);
       force[0][j][l] = fc;
       force[1][j][l] = fb;
     }
