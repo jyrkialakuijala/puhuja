@@ -1423,7 +1423,7 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
         {9, {param("LINE_VQ_9_XC", 0.027144234f), param("LINE_VQ_9_AC", 0.62641879f), param("LINE_VQ_9_ALIP", 0.0f), param("LINE_VQ_9_AOR", 0.5198828f), param("LINE_VQ_9_APH", 0.5625193f), param("LINE_VQ_9_HA", 0.55350873f), param("LINE_VQ_9_HL", 0.38570604f), param("LINE_VQ_9_FA", -0.28357577f), param("LINE_VQ_9_FL", 0.5482681f)}},  // ɪ
         {10, {param("LINE_VQ_10_XC", 0.022346587f), param("LINE_VQ_10_AC", 0.35492826f), param("LINE_VQ_10_ALIP", 0.0f), param("LINE_VQ_10_AOR", 0.314900947f), param("LINE_VQ_10_APH", 0.19563349f), param("LINE_VQ_10_HA", -0.07670079f), param("LINE_VQ_10_HL", 0.040320944f), param("LINE_VQ_10_FA", -0.441084f), param("LINE_VQ_10_FL", -0.4397006f)}},  // ɛ
         {11, {param("LINE_VQ_11_XC", 0.04431442f), param("LINE_VQ_11_AC", 0.24759936f), param("LINE_VQ_11_ALIP", -0.65497134f), param("LINE_VQ_11_AOR", -0.40027524f), param("LINE_VQ_11_APH", -0.39249078f), param("LINE_VQ_11_HA", -0.54921794f), param("LINE_VQ_11_HL", -0.55890981f), param("LINE_VQ_11_FA", -0.147358497f), param("LINE_VQ_11_FL", -0.5689555f)}},  // ʊ
-        {12, {param("LINE_VQ_12_XC", 0.048885746f), param("LINE_VQ_12_AC", 0.29909613f), param("LINE_VQ_12_ALIP", -0.55430408f), param("LINE_VQ_12_AOR", 0.33934545f), param("LINE_VQ_12_APH", -0.030553658f), param("LINE_VQ_12_HA", 0.326039595f), param("LINE_VQ_12_HL", -0.20879676f), param("LINE_VQ_12_FA", 0.045803775f), param("LINE_VQ_12_FL", 0.07757727f)}},  // ɔ
+        {12, {param("LINE_VQ_12_XC", 0.048885746f), param("LINE_VQ_12_AC", 0.29909613f), param("LINE_VQ_12_ALIP", -0.55430408f), param("LINE_VQ_12_AOR", 0.33934545f), param("LINE_VQ_12_APH", -0.030553658f), param("LINE_VQ_12_HA", 0.345601971f), param("LINE_VQ_12_HL", -0.20879676f), param("LINE_VQ_12_FA", 0.045803775f), param("LINE_VQ_12_FL", 0.07757727f)}},  // ɔ
         {13, {param("LINE_VQ_13_XC", -0.000747552f), param("LINE_VQ_13_AC", -0.0707598f), param("LINE_VQ_13_ALIP", 0.07171621f), param("LINE_VQ_13_AOR", -0.027715225f), param("LINE_VQ_13_APH", -0.059214833f), param("LINE_VQ_13_HA", 0.19895239f), param("LINE_VQ_13_HL", 0.16157965f), param("LINE_VQ_13_FA", -0.047876228f), param("LINE_VQ_13_FL", -0.06600877f)}},  // ʌ
         {14, {param("LINE_VQ_14_XC", -0.0005219702f), param("LINE_VQ_14_AC", -0.1745711f), param("LINE_VQ_14_ALIP", 0.021226416f), param("LINE_VQ_14_AOR", -0.11820475f), param("LINE_VQ_14_APH", 0.33137179f), param("LINE_VQ_14_HA", -0.1295275f), param("LINE_VQ_14_HL", 0.22114107f), param("LINE_VQ_14_FA", 0.05880237f), param("LINE_VQ_14_FL", 0.07038285f)}},  // ɑ
         {16, {param("LINE_VQ_16_XC", -0.009466477f), param("LINE_VQ_16_AC", 0.13385151f), param("LINE_VQ_16_ALIP", 0.40768432f), param("LINE_VQ_16_AOR", -0.09447974f), param("LINE_VQ_16_APH", -0.17167843f), param("LINE_VQ_16_HA", -0.16399895f), param("LINE_VQ_16_HL", -0.01622923f), param("LINE_VQ_16_FA", 0.24191367f), param("LINE_VQ_16_FL", 0.004624491f)}},  // ɜ
@@ -2433,7 +2433,7 @@ float lineSlit(Ph ph, float ac) {
   // (2026-11-04).
   if (ph == Ph::Z) { static const float zAc = param("LINE_Z_AC", 1.0494454f);  /* 3.2 2026-11-05..06 (the "his" choice); back to 1 with the z's own abduction LINE_AG_Z (zA, 2026-11-06) */  /* 1.0 until 2026-11-05: Jyrki wanted "hiz, soft without edges" and chose x3.2 (hih-Z1) */ ac *= zAc; }
   // v: the same lips-on-teeth slit question as z (2026-11-04, LINE_V_AC).
-  if (ph == Ph::VV) { static const float vAc = param("LINE_V_AC", 2.125464f); ac *= vAc; }
+  if (ph == Ph::VV) { static const float vAc = param("LINE_V_AC", 2.00515461f); ac *= vAc; }
   // ɹ: the oral hump (0.25 cm^2 at 0.75) on top of the onset shape's own
   // pharyngeal narrowing (the ɒ slot, 0.30 cm^2): two narrow constrictions
   // left F2 and F3 damped (LPC bandwidths 250 / ~1000 Hz, the reference 134 / 306),
@@ -6803,7 +6803,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // The reference's ʌ is not held: over its last fifth F1 falls and F2 rises (one-syllable words, male 579 -> 514 /
         // 1183 -> 1305 Hz, female 760 -> 593 / 1548 -> 1755; into t s ʧ: F2 to 1500-1700), puhuja's stays at
         // 567 / 1193, 691 / 1491: a held back vowel, heard as ɑ ("nut" -> not, "shut" -> shot, "slut" -> slot).
-        static const float kAhOffSw = param("LINE_AH_OFF_SCHWA", 0.25995477f), kAhCorOff = param("LINE_AH_COR_OFF", 0.0f),
+        static const float kAhOffSw = param("LINE_AH_OFF_SCHWA", 0.245240346f), kAhCorOff = param("LINE_AH_COR_OFF", 0.0f),
                            kAhLateAph = param("LINE_AH_LATE_APH", 1.0375014f), kAhLateAc = param("LINE_AH_LATE_AC", 1.0890778f);
         if (tok.ph == Ph::AH) {
           TractShape o2;
@@ -14120,7 +14120,7 @@ float Synth::tick() {
       static const float kFricDb = param("GAP_FRIC_DB", 0.0f), kFricS = param("GAP_FRIC_S", -10.0f), kFricP = param("GAP_FRIC_P", 5.0f), kFricE = param("GAP_FRIC_E", 30.0f);
       static const float kAspDb = param("GAP_ASP_DB", 0.0f), kAspS = param("GAP_ASP_S", -10.0f), kAspP = param("GAP_ASP_P", 5.0f), kAspE = param("GAP_ASP_E", 30.0f);
       static const float kOutDb = param("GAP_OUT_DB", 0.0f), kOutS = param("GAP_OUT_S", 0.0f), kOutP = param("GAP_OUT_P", 12.0f), kOutE = param("GAP_OUT_E", 30.0f);
-      static const float kPsDb = param("GAP_PS_DB", -4.2439364f), kPsS = param("GAP_PS_S", -37.346818f), kPsP = param("GAP_PS_P", 0.0f), kPsE = param("GAP_PS_E", 9.723217f);
+      static const float kPsDb = param("GAP_PS_DB", -4.2439364f), kPsS = param("GAP_PS_S", -39.5876274f), kPsP = param("GAP_PS_P", 0.0f), kPsE = param("GAP_PS_E", 9.723217f);
       static const float kFx = param("GAP_F_X", 0.9167059f), kFemX = param("GAP_FEMALE_X", 0.9622642f);
       static const float kEnd = std::max({kFricE, kAspE, kOutE, kPsE, param("GAP_RE_E", 38.045666f)});
       const float rel = static_cast<float>((t_ - gapAt_) * 1000.0 / fs_);
