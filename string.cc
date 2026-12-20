@@ -98,7 +98,7 @@ const float kInertance = param("STRING_INERTANCE", 0.007411131f) /* cost 874 com
 // through a slit of area a is that of an ideal orifice of kDischarge x a.
 // Without it the folds passed ~2x a real glottis's flow and the pressure
 // above them swung by a third of the lung pressure (review 2026-11-01).
-const float kDischarge = param("STRING_CD", 0.92f);  // (Jyrki 2026-11-04: 0.92, a smooth converging glottis; 1.0 from the search)  // (0.65-0.85 with the folds as tuned: the closure is lost, 31 % -> 20 % -> 1 %, 2026-11-01)
+const float kDischarge = param("STRING_CD", 0.867924544f);  // (0.868 by ear 2026-12-20, 0.764-0.92 tried; Jyrki 2026-11-04: 0.92, a smooth converging glottis; 1.0 from the search)  // (0.65-0.85 with the folds as tuned: the closure is lost, 31 % -> 20 % -> 1 %, 2026-11-01)
 const float kRhoOver2Cd2 = 0.5f * kRho / (kDischarge * kDischarge);  // rho / (2 Cd^2): the Bernoulli head per (u / a)^2
 // Rounding of the heard area (cm^2): the flow fades over this much area as a
 // lane closes instead of cutting off (Jyrki 2026-11-01: "closing should be a
