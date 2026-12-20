@@ -476,7 +476,7 @@ bool isEmotiveWord(const std::string& t) {
 // st, the second at least kRepeatSecondAbove above it, falling kRepeatFall
 // within its vowel, after a pause of kRepeatPauseStops (~15 ms each).
 constexpr size_t kRepeatWithin = 5;
-const float kRepeatRise = param("EN_REPEAT_RISE", 1.8980883f), kRepeatSecondAbove = param("EN_REPEAT_ABOVE", 1.0405549f), kRepeatFall = param("EN_REPEAT_FALL", 3.23106038f);
+const float kRepeatRise = param("EN_REPEAT_RISE", 2.01197362f), kRepeatSecondAbove = param("EN_REPEAT_ABOVE", 1.0405549f), kRepeatFall = param("EN_REPEAT_FALL", 3.23106038f);
 const int kRepeatPauseStops = static_cast<int>(param("EN_REPEAT_PAUSE_STOPS", 3));  // Jyrki 2026-11-10: "to help them help themselves" confusing
 const float kRepeatSecondLen = param("EN_REPEAT_LEN", 1.0006443f);  // the repeated word's length x this
 constexpr float kQuoteLift = 1.0f;       // st: quoted speech
@@ -753,7 +753,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
           // errors, combo18). Lab (290 hard words, NG / M / N targets, both voices, seeded draw pairs): M 0.85 98 / 124 /
           // 110 -> 76 / 74 / 82 errors; M and NG 0.85 124 / 110 -> 83 / 84, words right 213 / 233 -> 254 / 266; 1.15
           // made it worse (162, 150: the nasal deleted). The murmur's own level re the vowel peak is unchanged.
-          static const float kPreFinalNgVowel = param("EN_PRE_FINAL_NG_VOWEL", 1.0812f), kPreFinalMVowel = param("EN_PRE_FINAL_M_VOWEL", 1.06f);
+          static const float kPreFinalNgVowel = param("EN_PRE_FINAL_NG_VOWEL", 1.0812f), kPreFinalMVowel = param("EN_PRE_FINAL_M_VOWEL", 1.0f);
           // (FN-PLACE agent27 round Y, lab; 1: as before) EN_PRE_FINAL_N_VOWEL the same before a word-final n.
           static const float kPreFinalNVowel = param("EN_PRE_FINAL_N_VOWEL", 0.8907755f);
           if (i + 2 == tok.size()) prc *= n == "NG" ? kPreFinalNgVowel : n == "M" ? kPreFinalMVowel : n == "N" ? kPreFinalNVowel : 1.0f;
@@ -4067,7 +4067,7 @@ void EnglishReader::sayPhrase(char end) {
           }
           if (phrase_[w].accent && vn[strlen(vn) - 1] == '1') db += kAccentDb;
           else if (!phrase_[w].accent) db += kFunctionWordDb;
-          { static const float kEmoDb = param("EN_EMOTIVE_DB", 1.41509434f); if (kEmoDb != 0 && isEmotiveWord(phrase_[w].text)) db += kEmoDb; }
+          { static const float kEmoDb = param("EN_EMOTIVE_DB", 1.33499466f); if (kEmoDb != 0 && isEmotiveWord(phrase_[w].text)) db += kEmoDb; }
           if (ay && k == 0) db += kAyADb;
           // (OW-2 agent26 round X, lab; 0: as before) oʊ's ʊ level + EN_OW_U_DB, before an l of its word + EN_OWL_U_DB.
           { static const float kOwUDb = param("EN_OW_U_DB", 0.0f), kOwlUDb = param("EN_OWL_U_DB", 0.0f);
