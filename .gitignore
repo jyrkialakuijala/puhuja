@@ -9,3 +9,17 @@
 !/*.h
 !/*.inc
 !/kennedy.txt
+
+# Regression tests run by make test.
+!/tools/
+/tools/*
+!/tools/test_english.py
+!/tools/test_cli.py
+!/tools/chunktest.sh
+!/tests/
+/tests/*
+!/tests/finnish.txt
+!/tests/g2p.tsv
+!/tests/dict_test.tsv
+!/tests/kennedy-berlin.txt
+!/tests/cmudict-ranked.tsv.gz

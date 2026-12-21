@@ -1,0 +1,3 @@
+# A user dictionary for tests/g2p.tsv (idea 172): word<TAB>[[ARPAbet]] or word<TAB>respelling.
+tomato	[[T AH0 M AA1 T OW0]]
+nimbus	nimboose	# a respelling, read by the rules

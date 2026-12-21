@@ -25,6 +25,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <iostream>
 #include <memory>
 #include <string>
 #include <thread>
@@ -157,6 +159,7 @@ void usage(FILE* f) {
       "  -f0 Hz        base pitch (default 105 Hz male, 215 Hz female)\n"
       "  -prosody FILE a reference reading's profile (JSON, tools/prosody_extract.py or\n"
       "                prosody_from_ref.py --json) guides rhythm, pitch and level: Kokoro mode\n"
+      "                Word alignment buffers stdin until EOF.\n"
       "  -prosody-mode L,L  which layers of it (rhythm, pitch, level; default all)\n"
       "  -rate x       English speaking rate, 0.9 = 10 % slower (default 0.95)\n"
       "  -room         a small room: early reflections and a short tail\n"
@@ -360,12 +363,12 @@ int main(int argc, char** argv) {
       }
       puhuja::Synth dummy(48000);
       puhuja::LangReader lr(dummy, *lang);
-      char line[4096];
-      while (fgets(line, sizeof line, stdin)) {
-        line[strcspn(line, "\r\n")] = 0;
+      std::string line;
+      while (std::getline(std::cin, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
         printf("%s", lr.ipaOf(line).c_str());
       }
-      return 0;
+      return std::cin.bad() ? 1 : 0;
     } else if (needArg("-chunk-seed")) {
       chunkSeed = strtoull(argv[++i], nullptr, 10);  // testing: random piece sizes
     } else if (needArg("-chunk")) {
@@ -378,15 +381,15 @@ int main(int argc, char** argv) {
       }
     } else if (!strcmp(argv[i], "-g2p") || !strcmp(argv[i], "-g2p-raw")) {
       const bool rawG2p = !strcmp(argv[i], "-g2p-raw");
-      char line[256];
-      while (fgets(line, sizeof line, stdin)) {
-        line[strcspn(line, "\r\n")] = 0;
+      std::string line;
+      while (std::getline(std::cin, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
         auto ph = lang ? puhuja::langPronounce(*lang, line, rawG2p)
                   : rawG2p ? puhuja::englishRules(line) : puhuja::englishPronounce(line);
         for (size_t k = 0; k < ph.size(); ++k) printf(k ? " %s" : "%s", ph[k].c_str());
         printf("\n");
       }
-      return 0;
+      return std::cin.bad() ? 1 : 0;
     } else if (!strcmp(argv[i], "-female")) {
       female = true;
     } else if (needArg("-duet")) {
@@ -431,14 +434,32 @@ int main(int argc, char** argv) {
   if (f0 > 0) synth.setBaseF0(f0);
   puhuja::ProsodyProfile prosodyProfile;
   std::unique_ptr<puhuja::ProsodyGuide> prosodyGuide;
+  std::deque<std::string> bufferedInput;
+  char line[4096];
   if (!prosodyPath.empty()) {
     std::string err;
     if (!prosodyProfile.load(prosodyPath, &err)) { fprintf(stderr, "puhuja: -prosody: %s\n", err.c_str()); return 2; }
     prosodyGuide.reset(new puhuja::ProsodyGuide(prosodyProfile, prosodyLayers));
-    {  // the input text's words, for the words layer
+    // Word alignment needs the whole utterance. Replay the original chunks
+    // through the stdin path to preserve line seeds and streaming tests.
+    if (!prosodyProfile.words.empty()) {
       std::vector<std::string> words;
       std::string cur;
-      for (char c : text) { if (c == ' ' || c == '\n' || c == '\t') { if (!cur.empty()) words.push_back(cur), cur.clear(); } else cur.push_back(c); }
+      auto collect = [&](std::string_view chunk) {
+        for (char c : chunk) {
+          if (c == ' ' || c == '\n' || c == '\r' || c == '\t') {
+            if (!cur.empty()) words.push_back(cur);
+            cur.clear();
+          } else cur.push_back(c);
+        }
+      };
+      if (text.empty()) {
+        while (fgets(line, sizeof line, stdin)) {
+          bufferedInput.emplace_back(line);
+          collect(bufferedInput.back());
+        }
+        if (ferror(stdin)) { perror("stdin"); return 1; }
+      } else collect(text);
       if (!cur.empty()) words.push_back(cur);
       prosodyGuide->setInputWords(words);
     }
@@ -544,9 +565,14 @@ int main(int argc, char** argv) {
     if (langReader) langReader->flush();
     drain();
   } else {
-    char line[4096];
     bool lineStart = true;  // (a line longer than the buffer comes in several pieces)
-    while (fgets(line, sizeof line, stdin)) {
+    auto nextChunk = [&]() {
+      if (bufferedInput.empty()) return fgets(line, sizeof line, stdin) != nullptr;
+      std::memcpy(line, bufferedInput.front().c_str(), bufferedInput.front().size() + 1);
+      bufferedInput.pop_front();
+      return true;
+    };
+    while (nextChunk()) {
       if (seedLines && lineStart) {  // FNV-1a of the line without its line end
         uint64_t h = 0xcbf29ce484222325ull;
         for (const char* p = line; *p && *p != '\n' && *p != '\r'; ++p) h = (h ^ static_cast<unsigned char>(*p)) * 0x100000001b3ull;
@@ -612,6 +638,15 @@ int main(int argc, char** argv) {
     }
   }
 
+  auto closeOutput = [](FILE* file, const char* path) {
+    const bool failed = ferror(file);
+    if (fclose(file) != 0 || failed) {
+      perror(path);
+      return false;
+    }
+    return true;
+  };
+  bool auxiliaryOk = true;
   if (artPath) {
     FILE* af = fopen(artPath, "w");
     if (!af) {
@@ -626,7 +661,7 @@ int main(int argc, char** argv) {
       for (float a : f.areas) fprintf(af, "\t%.3f", a);
       fputc('\n', af);
     }
-    fclose(af);
+    if (!closeOutput(af, artPath)) auxiliaryOk = false;
   }
   if (labelPath) {
     FILE* lf = fopen(labelPath, "w");
@@ -636,7 +671,7 @@ int main(int argc, char** argv) {
     }
     for (const auto& l : synth.labels())
       fprintf(lf, "%.4f\t%.4f\t%s\n", l.start, l.end, l.symbol.c_str());
-    fclose(lf);
+    if (!closeOutput(lf, labelPath)) auxiliaryOk = false;
   }
   if (wordsPath) {
     FILE* wf = fopen(wordsPath, "w");
@@ -680,7 +715,7 @@ int main(int argc, char** argv) {
         fprintf(wf, "%.4f\t%.4f\t%d\n", startOf(i), j < labels.size() ? startOf(j) : labels[j - 1].end, ++n);
       }
     }
-    fclose(wf);
+    if (!closeOutput(wf, wordsPath)) auxiliaryOk = false;
   }
 
   if (!raw && fseek(out, 0, SEEK_SET) == 0)
@@ -693,5 +728,5 @@ int main(int argc, char** argv) {
     perror(raw ? "stdout" : outPath);
     return 1;
   }
-  return 0;
+  return auxiliaryOk ? 0 : 1;
 }

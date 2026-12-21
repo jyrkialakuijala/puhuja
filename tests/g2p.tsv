@@ -1,0 +1,14 @@
+# The g2p regression list (idea 180): text<TAB>phonemes that must appear in its reading (spaces ignored), optionally
+# <TAB>-dict FILE. Each line records a decision: the owner's by ear, or a fix that must not be undone silently.
+# Checked by tools/test_english.py (make test) besides its own GOLDEN list.
+Because it matters.	bɪkʌz	# CMUdict's first reading is -ɔːz; speakers say bɪˈkʌz (2026-10-30)
+Every day.	ɛvɹi	# two syllables (Jyrki 2026-10-30: "I hear ɛvɛri")
+Puhuja speaks.	puːhjə	# read as "puhuyah" (Jyrki 2026-11-10)
+For the people.	fɔːɹ	# full form before "the" (EN_FOR_WEAK_ROUNDED off)
+And then we left.	ænd	# phrase-initial "and": full form
+# Inline phonemes (idea 171): a word in ARPAbet, as given
+Say [[HH AH0 L OW1]] now.	həloʊ
+The [[T AH0 M AA1 T OW0]] is red.	təmɑtoʊ
+# A user dictionary (idea 172): word<TAB>[[ARPAbet]] or word<TAB>respelling
+The tomato is red.	təmɑtoʊ	-dict tests/dict_test.tsv
+Nimbus clouds.	nɪmbuːs	-dict tests/dict_test.tsv

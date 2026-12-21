@@ -34,6 +34,7 @@ clean:
 	rm -rf obj obj-asan
 
 test: puhuja
+	python3 -I tools/test_cli.py
 	python3 -I tools/test_english.py
 	@$(MAKE) -s chunktest
 
