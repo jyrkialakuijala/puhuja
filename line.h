@@ -195,7 +195,7 @@ class TransmissionLine {
   float rrInv_ = 0, lrInvDt_ = 0;  // the lips' load
   // How open the lips are for radiation (0: a rigid end). Only a true closure
   // (under ~0.03 cm^2) is sealed; a labial fricative's 0.1 cm^2 radiates.
-  float lipOpen_ = 1;
+  float lipOpen_ = 1, lipDecay_ = 1;
   bool subglottal_ = false;
   float wallLoss_ = 1.0f;  // multiplies the wall damping (set before the areas)
   alignas(64) float lossMul_[kMaxSections] = {};  // per-section multiplier of the viscous and wall losses (1 = none; 0 is treated as 1)

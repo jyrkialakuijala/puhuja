@@ -23,6 +23,17 @@ class CliTests(unittest.TestCase):
             self.assertEqual(expected, output(*opts, text="hello"))
             self.assertEqual(expected, output(*opts, "-chunk", "1", text="hello"))
 
+    def test_closed_glottis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trace = Path(tmp) / "flow.tsv"
+            env = dict(os.environ, PUHUJA_STRING_TRACE=str(trace), STRING_CLOSEMS="0")
+            subprocess.run([BIN, "-r", "aaaaaaaa"], env=env, stdout=subprocess.DEVNULL, check=True)
+            rows = [line.split() for line in trace.read_text().splitlines()]
+            self.assertTrue(any(int(count) > 0 and float(flow) != 0 for _, count, flow in rows))
+            closed = [float(flow) for _, count, flow in rows if int(count) == 0]
+            self.assertTrue(closed)
+            self.assertEqual(max(map(abs, closed)), 0.0)
+
     def test_long_lines(self):
         for flag in ("-g2p", "-g2p-raw"):
             self.assertEqual(len(output(flag, text="a" * 255 + "\n").splitlines()), 1)

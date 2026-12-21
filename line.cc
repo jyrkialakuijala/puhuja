@@ -512,6 +512,11 @@ void TransmissionLine::coefficients() {
   const float aSeal = n_ >= 2 ? std::min(aLip, a_[n_ - 2]) : aLip;
   const float t = std::clamp((aSeal - 0.005f) / 0.025f, 0.0f, 1.0f);
   lipOpen_ = t * t * (3.0f - 2.0f * t);
+  // Preserve the calibrated partial-seal decay per second at any step size.
+  // The reference retention is for a 192 kHz internal sample rate.
+  lipDecay_ = 1.0f - 0.02f * (1.0f - lipOpen_);
+  if (lipOpen_ > 0 && lipOpen_ < 1 && fs_ * kSubsteps != 192000.0f)
+    lipDecay_ = std::pow(lipDecay_, 192000.0f * dt_);
 }
 
 float TransmissionLine::substepSubglottal(float lungPressure, float uGlottis) {
@@ -675,14 +680,14 @@ float TransmissionLine::substep(float u0) {
         const float dpExit = kExit * std::fabs(uMid) * uMid;
         const float pRadMid = 0.5f * (pOldLip + pNew) - dpExit;
         uL_ = uL_ + lrOpen * pRadMid;
-        if (lipOpen_ < 1.0f) uL_ *= 1.0f - 0.02f * (1.0f - lipOpen_);
+        if (lipOpen_ < 1.0f) uL_ *= lipDecay_;
         uN_ = uL_ + rrOpen * (pNew - dpExit);
         p_[kLip] = pNew;
       } else {
         const float pStar = pOldLip - cP_[kLip] * (uHist + divOther);
         const float pNew = pStar / (1.0f + cP_[kLip] * yEq);
         uL_ = uL_ + 0.5f * lrOpen * (pOldLip + pNew);
-        if (lipOpen_ < 1.0f) uL_ *= 1.0f - 0.02f * (1.0f - lipOpen_);
+        if (lipOpen_ < 1.0f) uL_ *= lipDecay_;
         uN_ = uL_ + rrOpen * pNew;
         p_[kLip] = pNew;
       }
@@ -1033,8 +1038,10 @@ void VocalTractLine::init(float fs, float nasalScale) {
   pSub_ = 0;
   // 4th-order Butterworth at 18 kHz at the substep rate before the 4:1
   // decimation (one pole at 16 kHz let 24-96 kHz fold back nearly flat).
-  aa1_.set(18000.0f, TransmissionLine::kSubsteps * fs, 0.5412f);
-  aa2_.set(18000.0f, TransmissionLine::kSubsteps * fs, 1.3066f);
+  // Keep the transition below output Nyquist at lower sample rates.
+  const float aaHz = std::min(18000.0f, 0.375f * fs);
+  aa1_.set(aaHz, TransmissionLine::kSubsteps * fs, 0.5412f);
+  aa2_.set(aaHz, TransmissionLine::kSubsteps * fs, 1.3066f);
   aa1_.reset();
   aa2_.reset();
   // The walls' sound passes through the cheeks and the neck, which pass only
