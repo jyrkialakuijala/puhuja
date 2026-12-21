@@ -269,6 +269,8 @@ class FoldLarynx : public Larynx {
   float prevFlow_ = 0;     // glottal flow one sample ago
   bool female_ = false;    // the voice the folds were settled for (setFemale)
   void settle();
+  int stalledSamples_ = 0;
+  float onsetWedge_ = 0;  // fraction of the lower edge opening used to restart voicing
   float flowMean_ = 0, physVib_ = 0;  // flow mean and fluctuation (~10 ms)
   float foldAc_ = 0;       // the folds' radiated-sound envelope
   Biquad foldAcHp2_;       // the folds' sound above 250 Hz, for its envelope

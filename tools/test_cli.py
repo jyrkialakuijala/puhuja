@@ -1,4 +1,5 @@
 """CLI regressions for stdin, pronunciation and auxiliary output files."""
+import array
 import os
 from pathlib import Path
 import subprocess
@@ -22,6 +23,26 @@ class CliTests(unittest.TestCase):
             self.assertNotEqual(expected, output("-en", "-r", "hello"))
             self.assertEqual(expected, output(*opts, text="hello"))
             self.assertEqual(expected, output(*opts, "-chunk", "1", text="hello"))
+
+    def test_vowel_onsets_after_pauses(self):
+        # The last "Off" could lose its whole vowel while the folds stalled.
+        with tempfile.TemporaryDirectory() as tmp:
+            labels = Path(tmp) / "labels"
+            for voice in ([], ["-female"]):
+                raw = subprocess.check_output(
+                    [BIN, "-en", "-r", *voice, "-l", labels, "Off. Life. Off. Life. Off."],
+                    env=dict(os.environ, PUHUJA_SEED="0", PUHUJA_PARAMS=os.devnull))
+                samples = array.array("f", raw)
+                vowels = [(float(a), float(b)) for a, b, symbol in
+                          map(str.split, labels.read_text(encoding="utf-8").splitlines())
+                          if symbol == "ɔː"]
+                self.assertEqual(len(vowels), 3)
+                for start, end in vowels:
+                    with self.subTest(voice=voice, start=start):
+                        quarter = (end - start) / 4
+                        mid = samples[round((start + quarter) * 48000):round((end - quarter) * 48000)]
+                        self.assertTrue(mid)
+                        self.assertGreater(sum(x*x for x in mid) / len(mid), 1e-6)  # -60 dBFS
 
     def test_closed_glottis(self):
         with tempfile.TemporaryDirectory() as tmp:

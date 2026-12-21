@@ -136,6 +136,8 @@ void FoldLarynx::init(float fs, float baseF0, Rng* rng) {
 }
 
 void FoldLarynx::settle() {
+  stalledSamples_ = 0;
+  onsetWedge_ = 0;
   core_->reset();
   VocalFolds::Input in{0, 0, 0.7f, kFoldRestPressed};
   in.female = female_;
@@ -269,6 +271,18 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
   // Its micro-variation: added after the rest position is set (before
   // it, the assignment overwrote it, and the jitter never acted).
   in.rest += kRestJitter * irregular * micro[1];
+  // A nearly closed, parallel slit can stay stationary after a pause despite
+  // voicing pressure. Allow 9 ms for normal cyclic closure. If still stalled,
+  // widen the lower edge by 5 micrometers over 1 ms, then relax over 10 ms
+  // as vibration resumes. Only the string model uses the separate edge gaps.
+  const bool stalled = ag >= 0.044f && ag < 0.060f && core_->area() < 0.0001f && c.ps > 1000.0f;
+  if (!stalled) stalledSamples_ = 0;
+  else if (stalledSamples_ <= fs_ * 0.009f) ++stalledSamples_;
+  if (stalledSamples_ > fs_ * 0.009f)
+    onsetWedge_ = std::min(1.0f, onsetWedge_ + 1000.0f / fs_);
+  else if (onsetWedge_ > 0)
+    onsetWedge_ = std::max(0.0f, onsetWedge_ - 100.0f / fs_);
+  in.restLow += 0.0005f * onsetWedge_;
   // A posterior gap (female voices): softer closure, stronger fundamental.
   // The two-mass folds take it in their rest area; a model with segments
   // along the cord places it at the posterior end itself.
