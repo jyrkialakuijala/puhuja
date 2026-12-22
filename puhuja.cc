@@ -2708,6 +2708,7 @@ float Synth::lineTractScale() const {
 
 void Synth::setTract(Tract t) {
   tract_ = t;
+  updateCarrierGain();
   if (t == Tract::Line) {
     // The female voice's nasal line x LINE_NASAL_SCALE_F long (NG-M-FINAL agent23 round U, lab; 1: as before, 11 cm as
     // the male's): her final m murmur's F2 sat at ~900 Hz ("Kim"), two female references' at 1430-1650, and her final m
@@ -2738,8 +2739,22 @@ void Synth::setSingTract(const SingTract& s) {
   else if (tract_ == Tract::Line && s.epiLen > 0) line_.movePiriform(s.epiLen, female_);
 }
 
+// Match each source's output level to the string source's on the same
+// text, per tract: the fold cores' flows differ by an order of magnitude
+// (grid and block ran 20+ dB over string), so an unscaled source switch
+// was also a large gain switch (and block peaked over 1.0). Measured on a
+// mixed sentence against string in each tract; 1 for string keeps the
+// default output bit-identical.
+void Synth::updateCarrierGain() {
+  static const float kLine[8] = {0.26f, 0.22f, 0.08f, 0.30f, 0.26f, 0.14f, 0.13f, 1.0f};
+  static const float kFormant[8] = {0.39f, 0.58f, 0.64f, 0.63f, 0.66f, 0.33f, 0.23f, 1.0f};
+  const int i = static_cast<int>(carrier_);  // Carrier order: Physical, Triangle, Square, Glottal, Shaped, Grid, Block, String
+  carrierGain_ = (tract_ == Tract::Line ? kLine : kFormant)[i];
+}
+
 void Synth::setCarrier(Carrier c) {
   carrier_ = c;
+  updateCarrierGain();
   larynx_ = makeLarynx(c);
   larynx_->init(fs_, voice_.f0, &rng_);
   larynx_->setFemale(female_);
@@ -5558,7 +5573,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
       if (tok.ph == Ph::DH && kLineDhJetD >= 0) e.lineJetD = kLineDhJetD;
       if (tok.ph == Ph::DH && kLineDhLpr > 0) e.lineFricLpr = kLineDhLpr;
       // ... and θ's own hiss gain (x LINE_FRIC; the reference's θ is 4-8 dB under its s, puhuja's equal to it; 2026-11-09)
-      static const float kLineThFric = param("LINE_TH_FRIC", 0.304829854f);
+      // (0.30 -> 3.5, 2026-12-22: the frication physics moved under that 2026-11-09 value and θ's hiss band sat
+      // 35-50 dB under the vowel, so the word test deleted it, Think -> ink, Health -> hell. On the TH word list:
+      // 3.5 gives 10/12 male, 9/12 female against 5/12 and 4/12 at 0.30, the top-100 control unchanged in both
+      // voices; 5.0 measured the same, so 3.5 stands. FRIC_CS_TH_FRIC below is divided by the same factor, so
+      // connected speech keeps its tuned product 1.31.)
+      static const float kLineThFric = param("LINE_TH_FRIC", 3.5f);
       if (tok.ph == Ph::TH && kLineThFric != 1.0f && e.lineFricMul != 0) e.lineFricMul = (e.lineFricMul < 0 ? 1.0f : e.lineFricMul) * kLineThFric;
       // ... and ð's (LINE_DH_FRIC; 0: no hiss, an approximant-like ð. Its hiss reached -19 dB re the word peak at 5 kHz by its
       // end where the reference's ð keeps its 2-8 kHz 23-30 dB under; lab 2026-11-09 evening)
@@ -5575,8 +5595,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // low-pass (< 0: as before); FRIC_CS_FEMALE 0: male only.
     {
       static const float kCsF = param("FRIC_CS_FEMALE", 0.0f);
-      static const float kFr[5] = {param("FRIC_CS_F_FRIC", 1.035096f), param("FRIC_CS_V_FRIC", 1.0812f), param("FRIC_CS_TH_FRIC", 4.290129f),
+      static const float kFr[5] = {param("FRIC_CS_F_FRIC", 1.035096f), param("FRIC_CS_V_FRIC", 1.0812f), param("FRIC_CS_TH_FRIC", 0.3737f),
                                    param("FRIC_CS_DH_FRIC", 0.5f), param("FRIC_CS_Z_FRIC", 1.9330027f)};
+      // (FRIC_CS_TH_FRIC 4.29 -> 0.374 with LINE_TH_FRIC 0.30 -> 3.5, 2026-12-22: the product, the connected
+      // θ hiss as tuned, is unchanged at 1.31; isolated words take the new base alone.)
       static const float kAc[5] = {param("FRIC_CS_F_AC", 0.9734245f), param("FRIC_CS_V_AC", 0.9549232f), param("FRIC_CS_TH_AC", 1.0571563f),
                                    param("FRIC_CS_DH_AC", 1.97f), param("FRIC_CS_Z_AC", 1.0318549f)};
       static const float kAg[5] = {param("FRIC_CS_F_AG", -1.0f), param("FRIC_CS_V_AG", -1.0f), param("FRIC_CS_TH_AG", -1.0f),
@@ -13894,8 +13916,13 @@ float Synth::tick() {
       // 2026-11-23: "a strange frequency sweeping whistle" in the f of "different").
     }
     else if (lineXArtic_) {  // (LINE_X_ARTIC_MS) the other articulator: fast, until it has arrived
-      lineX_ += (lineXTarget_ - lineX_) * kLineXArticK_;
-      if (std::fabs(lineXTarget_ - lineX_) < 0.002f) lineX_ = lineXTarget_, lineXArtic_ = false;
+      // The last 0.2% of the tract is still about 0.35 mm. Jumping that
+      // distance in one sample clicks through a narrow slit (z into f).
+      // Finish at the speed reached at that boundary, without overshoot.
+      const float distance = lineXTarget_ - lineX_;
+      const float step = kLineXArticK_ * std::max(0.002f, std::fabs(distance));
+      if (std::fabs(distance) <= step) lineX_ = lineXTarget_, lineXArtic_ = false;
+      else lineX_ += std::copysign(step, distance);
     } else lineX_ += (lineXTarget_ - lineX_) * lineXFollow_;
     lineAcPrev_ = ac;
     lineLevel_ += (lineLevelTarget_ - lineLevel_) * lineXFollow_;
@@ -14764,7 +14791,7 @@ float Synth::tick() {
   static const float kRoomToneK = param("LINE_ROOM_TONE", kRoomTone);
   out += kRoomToneK * roomLp2_;
   if (chestGain_ > 0) lastChest_ = tract_ == Tract::Line ? kMasterGain * voice_.gain * kOutGain * kLineGain * chestGain_ * chestHp_.process(line_.chestOutput()) : 0.0f;
-  return kMasterGain * voice_.gain * out;
+  return kMasterGain * voice_.gain * carrierGain_ * out;
 }
 
 

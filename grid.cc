@@ -35,6 +35,7 @@ float massMul(char kind, int f, int j, int i) {
             std::snprintf(name, sizeof name, "%c_%d_%d_%d", k == 0 ? 'M' : 'K', ff, jj, ii);
             const auto& pf = paramFile();
             const auto it = pf.find(name);
+            if (it != pf.end()) noteParamUsed(name);
             table[k][ff][jj][ii] = it != pf.end() ? it->second : 1.0f;
           }
   });

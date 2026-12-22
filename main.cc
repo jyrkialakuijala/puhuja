@@ -39,6 +39,7 @@
 
 #include "english.h"
 #include "langreader.h"
+#include "params.h"
 #include "puhuja.h"
 
 #if defined(__SSE__) || defined(_M_X64)
@@ -171,6 +172,8 @@ void usage(FILE* f) {
       "  -w source     voice source: string (default; one fold of two 16-lane strings against a mirror wall),\n"
       "                grid (4x8 multi-mass folds), block (2x2x6 body-cover folds), physical,\n"
       "                shaped, glottal, triangle, square\n"
+      "  -t tract      vocal tract: line (default; a transmission line driven by the source's flow),\n"
+      "                formant (a cascade of formant resonators)\n"
       "  PUHUJA_PARAMS=file  research parameters (\"name value\" lines, see params.h); without it a\n"
       "                puhuja.params in the working directory or next to the binary is read (a running\n"
       "                tools/word_opt.py keeps its best state there)\n"
@@ -294,18 +297,28 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[i], "-r")) {
       raw = true;
     } else if (needArg("-w")) {
-      ++i;
-      carrier = !strcmp(argv[i], "physical") ? puhuja::Carrier::Physical
-                : !strcmp(argv[i], "glottal") ? puhuja::Carrier::Glottal
-                : !strcmp(argv[i], "shaped") ? puhuja::Carrier::Shaped
-                : !strcmp(argv[i], "grid") ? puhuja::Carrier::Grid
-                : !strcmp(argv[i], "block") ? puhuja::Carrier::Block
-                : !strcmp(argv[i], "string") ? puhuja::Carrier::String
-                : !strcmp(argv[i], "square") ? puhuja::Carrier::Square
-                                             : puhuja::Carrier::Triangle;
+      const char* s = argv[++i];
+      if (!strcmp(s, "physical")) carrier = puhuja::Carrier::Physical;
+      else if (!strcmp(s, "glottal")) carrier = puhuja::Carrier::Glottal;
+      else if (!strcmp(s, "shaped")) carrier = puhuja::Carrier::Shaped;
+      else if (!strcmp(s, "grid")) carrier = puhuja::Carrier::Grid;
+      else if (!strcmp(s, "block")) carrier = puhuja::Carrier::Block;
+      else if (!strcmp(s, "string")) carrier = puhuja::Carrier::String;
+      else if (!strcmp(s, "square")) carrier = puhuja::Carrier::Square;
+      else if (!strcmp(s, "triangle")) carrier = puhuja::Carrier::Triangle;
+      else {
+        fprintf(stderr, "puhuja: invalid -w %s (string, grid, block, physical, shaped, glottal, triangle, square)\n", s);
+        return 2;
+      }
     } else if (needArg("-t")) {
       // -t formant|line: the vocal tract (the formant cascade, or the transmission line).
-      tract = !strcmp(argv[++i], "line") ? puhuja::Tract::Line : puhuja::Tract::Formant;
+      const char* s = argv[++i];
+      if (!strcmp(s, "line")) tract = puhuja::Tract::Line;
+      else if (!strcmp(s, "formant")) tract = puhuja::Tract::Formant;
+      else {
+        fprintf(stderr, "puhuja: invalid -t %s (line, formant)\n", s);
+        return 2;
+      }
     } else if (needArg("-words")) {
       wordsPath = argv[++i];
     } else if (needArg("-l")) {
@@ -322,10 +335,15 @@ int main(int argc, char** argv) {
       }
       leak = static_cast<float>(v);
     } else if (needArg("-m")) {
-      // -m damped|spline: how the formants move between targets.
-      motion = !strcmp(argv[++i], "spline")    ? puhuja::FormantMotion::Spline
-               : !strcmp(argv[i], "damped")  ? puhuja::FormantMotion::Damped
-                                            : puhuja::FormantMotion::Planned;
+      // -m planned|damped|spline: how the formants move between targets.
+      const char* s = argv[++i];
+      if (!strcmp(s, "planned")) motion = puhuja::FormantMotion::Planned;
+      else if (!strcmp(s, "damped")) motion = puhuja::FormantMotion::Damped;
+      else if (!strcmp(s, "spline")) motion = puhuja::FormantMotion::Spline;
+      else {
+        fprintf(stderr, "puhuja: invalid -m %s (planned, damped, spline)\n", s);
+        return 2;
+      }
     } else if (!strcmp(argv[i], "-room")) {
       useRoom = true;
     } else if (!strcmp(argv[i], "-warm-room")) {
@@ -384,9 +402,36 @@ int main(int argc, char** argv) {
       std::string line;
       while (std::getline(std::cin, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
-        auto ph = lang ? puhuja::langPronounce(*lang, line, rawG2p)
-                  : rawG2p ? puhuja::englishRules(line) : puhuja::englishPronounce(line);
-        for (size_t k = 0; k < ph.size(); ++k) printf(k ? " %s" : "%s", ph[k].c_str());
+        // Pronounce word by word: the rules take one word, so sentence
+        // punctuation attached to a word ("Hello.") must not reach them
+        // (it used to drop the word's last phoneme).
+        std::vector<std::string> all;
+        for (size_t p = 0; p < line.size();) {
+          std::string word;
+          if (line.compare(p, 2, "[[") == 0) {
+            const size_t q = line.find("]]", p + 2);
+            if (q == std::string::npos) break;
+            word = line.substr(p, q + 2 - p);
+            p = q + 2;
+          } else {
+            while (p < line.size()) {
+              const unsigned char c = static_cast<unsigned char>(line[p]);
+              if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                  (c >= '0' && c <= '9') || c == '\'' || c >= 0x80)
+                word += line[p++];
+              else
+                break;
+            }
+            if (word.empty()) { ++p; continue; }
+            const size_t a = word.find_first_not_of('\''), b = word.find_last_not_of('\'');
+            word = a == std::string::npos ? "" : word.substr(a, b - a + 1);
+          }
+          if (word.empty()) continue;
+          auto ph = lang ? puhuja::langPronounce(*lang, word, rawG2p)
+                    : rawG2p ? puhuja::englishRules(word) : puhuja::englishPronounce(word);
+          all.insert(all.end(), ph.begin(), ph.end());
+        }
+        for (size_t k = 0; k < all.size(); ++k) printf(k ? " %s" : "%s", all[k].c_str());
         printf("\n");
       }
       return std::cin.bad() ? 1 : 0;
@@ -728,5 +773,6 @@ int main(int argc, char** argv) {
     perror(raw ? "stdout" : outPath);
     return 1;
   }
+  reportUnusedParams();  // a params-file knob nothing read was a silent no-op
   return auxiliaryOk ? 0 : 1;
 }

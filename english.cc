@@ -794,10 +794,11 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
         // Clinical pre-fortis / pre-lenis clipping across all word-final obstruent codas
         // (including after sonorants r/l/n/m/ŋ and in plural/past clusters like "caps"/"cabs", "cart"/"card"):
         // human English vowel duration before voiceless vs voiced codas is ~0.65-0.75 (puhuja baseline ~0.95).
-        // Default 1.0 = unchanged; try EN_PRE_FORTIS_WHOLE=0.80 EN_PRE_LENIS_WHOLE=1.10 for A/B listening.
+        // On by default (0.83 / 1.09 on top of the variable-part factors above): measured from the -l labels,
+        // cab/cap, bad/bat and bag/back sat at a voiced/voiceless ratio of 1.10 against the human 1.3-1.5.
         {
-          static const float kPreFortisWhole = paramPhys("EN_PRE_FORTIS_WHOLE", 1.0f, 0.55f, 1.15f);
-          static const float kPreLenisWhole = paramPhys("EN_PRE_LENIS_WHOLE", 1.0f, 0.85f, 1.45f);
+          static const float kPreFortisWhole = paramPhys("EN_PRE_FORTIS_WHOLE", 0.83f, 0.55f, 1.15f);
+          static const float kPreLenisWhole = paramPhys("EN_PRE_LENIS_WHOLE", 1.09f, 0.85f, 1.45f);
           if (kPreFortisWhole != 1.0f || kPreLenisWhole != 1.0f) {
             size_t j = i + 1;
             if (j < tok.size()) {
@@ -1361,7 +1362,10 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
               baseName(tok[i + 1]) == "T" && (i + 2 == tok.size() || (i + 3 == tok.size() && baseName(tok[i + 2]) == "S")))
             whole *= kPreTSonLen;
         }  // the k's own length (K lab 2026-11-10; 1: unchanged)  // the p's own length (P lab 2026-11-10; 1: unchanged)  // the v's own length (lab 2026-11-09; 1: unchanged)  // the ʒ's own length (2026-11-09: 50 ms against the reference's ~100)
-        { static const float kThLen = param("EN_TH_LEN", 0.59969075f), kDhLen = param("EN_DH_LEN", 0.85f); if (b == "TH") whole *= kThLen; else if (b == "DH") whole *= kDhLen; }
+        { static const float kThLen = param("EN_TH_LEN", 0.59969075f), kDhLen = param("EN_DH_LEN", 1.08f); if (b == "TH") whole *= kThLen; else if (b == "DH") whole *= kDhLen; }
+        // (EN_DH_LEN 0.85 -> 1.08, 2026-12-22: at 48 ms the initial ð was deleted by the word test, This -> is,
+        // These -> is, They -> a; at 1.08 the DH-initial list went 5/11 -> 8/11 male, 8/11 female, the top-100
+        // control unchanged, and the Kennedy reading lengthens 0.68 % (1.15 and 1.35 scored no better).)
         // θ's length by context (TH agent7, round H; 1: unchanged): word-initial (EN_INIT_TH_LEN), between two vowels of a
         // word (EN_MED_TH_LEN: "author" -> "over", "nothing": V the commonest medial confusion, 45 % errors before an
         // unstressed vowel), before an unstressed vowel (EN_TH_UNSTR_LEN), before an s (EN_TH_S_LEN: "paths" -> "pass").
@@ -3293,9 +3297,22 @@ void EnglishReader::sayPhrase(char end) {
       }
       std::vector<float> d(syl.size(), 0.0f);
       const size_t ns = syl.size();
+      // Unaccented function words ride a little above the baseline: pitch
+      // followed word class more than phrase position (the content/function
+      // median gap measured 2.1 st male on Kennedy against 0.3-1.1 in
+      // reference readers; with this lift and range compression
+      // (MEL_RANGE_M 0.88), ~1.3). The female voice already sat at 0.1 st
+      // there, so her lift is 0 (EN_FUNC_LIFT_ST_F): the same lift inverted
+      // her seesaw. Both off by default: the owner heard the pair as
+      // neither better nor worse (2026-12-22), and a neutral variant stays
+      // off; set EN_FUNC_LIFT_ST=0.7 MEL_RANGE_M=0.88 to hear it again.
+      static const float kFuncLiftM = param("EN_FUNC_LIFT_ST", 0.0f), kFuncLiftF = param("EN_FUNC_LIFT_ST_F", 0.0f);
+      const float kFuncLift = fem ? kFuncLiftF : kFuncLiftM;
       for (size_t k = 0; k < ns; ++k) {
         if (syl[k].word == 0) d[k] += kStart;
         if (kDecl != 0 && ns > 1) d[k] += kDecl * static_cast<float>(k) / static_cast<float>(ns - 1);
+        if (kFuncLift != 0.0f && !syl[k].accent && isFunctionWord(phrase_[syl[k].word].text))
+          d[k] += kFuncLift;
         if (!syl[k].accent) continue;
         d[k] += kAcc;
         if (k > 0 && !syl[k - 1].accent) d[k - 1] += kLead;

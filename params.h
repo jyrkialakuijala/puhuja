@@ -126,6 +126,40 @@ inline const std::map<std::string, float>& paramFile() {
   return m;
 }
 
+// Every knob name actually read, for the unused-knob warning below: a
+// misspelled name in a params file otherwise changes nothing, silently, so
+// an experiment can run as a placebo while believed to be a treatment.
+inline std::set<std::string>& usedParams() {
+  static std::set<std::string> s;
+  return s;
+}
+inline void noteParamUsed(const char* name) {
+  static std::mutex mu;
+  std::lock_guard<std::mutex> lock(mu);
+  usedParams().insert(name);
+}
+
+// Warn (once, on stderr) about every params-file knob that nothing read
+// during this run. Keys consumed through paramFile() by generated name
+// families (the grid's M_/K_ cell tables) count as read. Returns the count.
+inline int reportUnusedParams() {
+  const ParamFiles& pf = paramFiles();
+  std::set<std::string> keys;
+  for (const auto& kv : pf.plain) keys.insert(kv.first);
+  for (int v = 0; v < 2; ++v)
+    for (const auto& kv : pf.voice[v]) keys.insert(kv.first);
+  int bad = 0;
+  for (const std::string& k : keys) {
+    if (usedParams().count(k)) continue;
+    if ((k.size() > 2 && (k[0] == 'M' || k[0] == 'K') && k[1] == '_') ||
+        k.compare(0, 9, "DUR_CS_P_") == 0)
+      continue;  // read by generated name through paramFile(), above
+    std::fprintf(stderr, "puhuja: warning: params knob %s was never read (ignored)\n", k.c_str());
+    ++bad;
+  }
+  return bad;
+}
+
 // The default in effect for a voice: tuned_defaults.h's "NAME@f" / "NAME@m", else its "NAME", else the code's.
 inline float tunedDefault(const char* name, float def, bool female) {
   const auto& td = tunedDefaults();
@@ -149,6 +183,7 @@ inline void paramLog(const char* name, float def) {
 // A knob's value for one voice: the params file's line for that voice, its plain line, NAME=value in the
 // environment, tuned_defaults.h (for that voice, then plain), the code's default.
 inline float param(const char* name, float def, bool female) {
+  noteParamUsed(name);
   paramLog(name, tunedDefault(name, def, female));  // the default in effect (tuned_defaults.h first)
   const ParamFiles& pf = paramFiles();
   auto it = pf.voice[female].find(name);

@@ -1048,7 +1048,9 @@ void VocalTractLine::init(float fs, float nasalScale) {
   // the low frequencies. Unfiltered, b's voice bar under a strong expansion
   // had its 2-8 kHz only 6 dB under the whole band (the readers': 35-45 dB under)
   // (2026-11-04; 0: off).
-  static const float kWallRadLp = param("LINE_WALL_RAD_LP", 0.0f);
+  // Limit the wall path alone. Rapid constriction motion otherwise radiates
+  // the 12 kHz geometry update rate through the tissue (v into g in "of God").
+  static const float kWallRadLp = param("LINE_WALL_RAD_LP", 6000.0f);
   wallLpHz_ = kWallRadLp;
   if (wallLpHz_ > 0) wallLp_.set(wallLpHz_, TransmissionLine::kSubsteps * fs, 0.7071f);
   wallLp_.reset();

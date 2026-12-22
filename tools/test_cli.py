@@ -62,6 +62,180 @@ class CliTests(unittest.TestCase):
         self.assertEqual(output(*opts, text="è bello\n"),
                          output(*opts, text=" " * 4094 + "è bello\r\n"))
 
+    def test_invalid_enum_option_values(self):
+        # A mistyped -w/-t/-m value must fail loudly, not fall through to a
+        # default (which for -w bogus used to mean the silent triangle).
+        for args in (["-w", "bogus"], ["-t", "bogus"], ["-m", "bogus"]):
+            with self.subTest(args=args):
+                result = subprocess.run([BIN, "-en", "-r", *args, "hello"],
+                                        capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(b"bogus", result.stderr)
+
+    def test_voice_sources_audible_with_default_tract(self):
+        # Every documented -w source must make sound with the default
+        # (line) tract: glottal/triangle/square/shaped used to render at
+        # about -48 dB (their larynx never drove the line) with rc 0.
+        import math
+        for source in ("string", "physical", "grid", "block", "shaped",
+                       "glottal", "triangle", "square"):
+            with self.subTest(source=source):
+                raw = output("-en", "-r", "-w", source,
+                             "Hello, this is a test of the voice source.")
+                samples = array.array("f", raw)
+                self.assertTrue(samples)
+                self.assertTrue(all(map(math.isfinite, samples)))
+                rms = math.sqrt(sum(x * x for x in samples) / len(samples))
+                self.assertGreater(rms, 0.002)
+                self.assertLess(max(map(abs, samples)), 1.0)
+
+    def test_voice_source_levels_comparable(self):
+        # Switching the voice source must not act as a large gain switch:
+        # grid/block used to run 20+ dB over string on the same text.
+        import math
+        levels = {}
+        for source in ("string", "physical", "grid", "block", "shaped",
+                       "glottal", "triangle", "square"):
+            raw = output("-en", "-r", "-w", source,
+                         "Hello, this is a test of the voice source.")
+            samples = array.array("f", raw)
+            levels[source] = math.sqrt(sum(x * x for x in samples) / len(samples))
+        ratio = max(levels.values()) / min(levels.values())
+        self.assertLess(ratio, 4.0, levels)
+
+    def test_g2p_ignores_sentence_punctuation(self):
+        # -g2p used to feed "Hello." to the word rules whole, dropping the
+        # last phoneme (HH EH1 L AH0); a final period is not part of a word.
+        plain = output("-g2p", text="Hello\nThe\nThis\nflower\n")
+        dotted = output("-g2p", text="Hello.\nThe.\nThis.\nflower.\n")
+        self.assertEqual(plain, dotted)
+        self.assertEqual(plain.splitlines()[0], b"HH AH0 L OW1")
+
+    def test_unknown_params_knob_warns(self):
+        # A misspelled knob in a params file is a no-op intervention: it
+        # must be reported, while a knob the render actually read is not.
+        with tempfile.TemporaryDirectory() as tmp:
+            params = Path(tmp) / "p.params"
+            params.write_text("LINE_ROOM_TONE 0.038\nTOTALLY_MISSPELLED_KNOB 999\n")
+            result = subprocess.run(
+                [BIN, "-en", "-r", "Hello."],
+                capture_output=True,
+                env=dict(os.environ, PUHUJA_PARAMS=str(params)))
+            self.assertEqual(result.returncode, 0)
+            self.assertIn(b"TOTALLY_MISSPELLED_KNOB", result.stderr)
+            self.assertNotIn(b"LINE_ROOM_TONE", result.stderr)
+
+    def test_final_voicing_vowel_duration(self):
+        # The vowel before a final voiced stop is longer than before the
+        # voiceless one (human ratio about 1.3-1.5); puhuja gave 1.10 and
+        # inverted dog/dock. Read the durations from the -l labels.
+        with tempfile.TemporaryDirectory() as tmp:
+            labels = Path(tmp) / "labels"
+
+            def vowel_ms(word, vowel):
+                subprocess.run([BIN, "-en", "-r", "-l", labels, word + "."],
+                               stdout=subprocess.DEVNULL, check=True,
+                               env=dict(os.environ, PUHUJA_PARAMS=os.devnull))
+                for line in labels.read_text(encoding="utf-8").splitlines():
+                    a, b, symbol = line.split("\t")
+                    if symbol == vowel:
+                        return (float(b) - float(a)) * 1000
+                raise AssertionError(f"no {vowel} in {word}")
+
+            for voiced, voiceless, vowel in (("cab", "cap", "æ"),
+                                             ("bad", "bat", "æ"),
+                                             ("bag", "back", "æ")):
+                with self.subTest(pair=(voiced, voiceless)):
+                    ratio = vowel_ms(voiced, vowel) / vowel_ms(voiceless, vowel)
+                    self.assertGreater(ratio, 1.25)
+
+    def test_dental_fricatives_audible(self):
+        # The word test lost the initial dental fricatives (Think -> ink,
+        # This -> is): theta's hiss band sat 35-50 dB under the vowel and
+        # the initial dh was 48 ms. Guard both numbers without it:
+        # theta's high-passed level and dh's duration in "Think. This."
+        import math
+        with tempfile.TemporaryDirectory() as tmp:
+            labels = Path(tmp) / "labels"
+            raw = subprocess.run(
+                [BIN, "-en", "-r", "-l", labels, "Think. This. They."],
+                stdout=subprocess.PIPE, check=True,
+                env=dict(os.environ, PUHUJA_PARAMS=os.devnull)).stdout
+            rows = [line.split("\t") for line in labels.read_text(encoding="utf-8").splitlines()]
+        samples = array.array("f", raw)
+
+        def rms(a, b, highpass=False):
+            seg = samples[int(float(a) * 48000):int(float(b) * 48000)]
+            if highpass:
+                seg = array.array("f", (seg[i] - seg[i - 1] for i in range(1, len(seg))))
+            return math.sqrt(sum(x * x for x in seg) / len(seg)) if seg else 0.0
+
+        vowels = "æɛɪɔʊʌɑːeiouɜə"
+        vowel_rms = next(rms(a, b) for a, b, s in rows if any(c in s for c in vowels))
+        theta = next((a, b) for a, b, s in rows if s == "θ")
+        self.assertGreater(20 * math.log10(rms(*theta, highpass=True) / vowel_rms), -42.0)
+        dh_durations = [(float(b) - float(a)) * 1000 for a, b, s in rows if s == "ð"]
+        self.assertTrue(dh_durations)
+        self.assertGreater(min(dh_durations), 52.0)
+
+    def test_pitch_follows_phrase_not_word_class(self):
+        # Content words sit 2.1-2.4 st over function words by default (the
+        # reference readers: 0.3-1.1), a word-class seesaw. The remedy
+        # (EN_FUNC_LIFT_ST + MEL_RANGE compression) is off by default --
+        # the owner heard it as neither better nor worse (2026-12-22) --
+        # so this exercises it through the knobs: it must close the male
+        # gap without inverting the already-balanced female voice.
+        import math
+        import re
+        import statistics
+        func_words = set(
+            "a an the and or but nor if of to in on at by for with from as into onto than that this these those "
+            "is are was were be been am do does did have has had i you he she it we they me him her us them my "
+            "your his its our their can could will would shall should may might must so there then just who "
+            "whom whose which where when what while because about through over being having".split())
+        text = ("The world is very different now, and the people of the world are asking "
+                "what it means for them and for their children.")
+        words = re.findall(r"[A-Za-z']+", text)
+        with tempfile.TemporaryDirectory() as tmp:
+            wpath, apath = str(Path(tmp) / "w"), str(Path(tmp) / "a")
+            for voice in ([], ["-female"]):
+                with self.subTest(voice=voice):
+                    subprocess.run([BIN, "-en", "-r", *voice, "-words", wpath, "-a", apath, text],
+                                   stdout=subprocess.DEVNULL, check=True,
+                                   env=dict(os.environ, PUHUJA_PARAMS=os.devnull,
+                                            EN_FUNC_LIFT_ST="0.7", MEL_RANGE_M="0.88",
+                                            MEL_RANGE_F="0.82"))
+                    spans = []
+                    for line in Path(wpath).read_text().splitlines():
+                        a, b, num = line.split("\t")
+                        spans.append((float(a), float(b), int(num)))
+                    f0 = []
+                    for line in Path(apath).read_text().splitlines():
+                        if line.startswith("#"):
+                            continue
+                        parts = line.split("\t")
+                        f0.append((float(parts[0]), float(parts[1])))
+
+                    def median_f0(a, b):
+                        vals = [f for t, f in f0 if a <= t < b and f > 40]
+                        return statistics.median(vals) if len(vals) >= 3 else None
+
+                    content, func = [], []
+                    for a, b, num in spans:
+                        if num - 1 >= len(words):
+                            continue
+                        f = median_f0(a, b)
+                        if f is not None:
+                            (func if words[num - 1].lower() in func_words else content).append(f)
+                    base = statistics.median(content + func)
+                    gap = (statistics.median([12 * math.log2(f / base) for f in content])
+                           - statistics.median([12 * math.log2(f / base) for f in func]))
+                    if voice:
+                        self.assertLess(abs(gap), 0.9)
+                    else:
+                        self.assertGreater(gap, 0.3)
+                        self.assertLess(gap, 2.0)
+
     @unittest.skipUnless(Path("/dev/full").is_char_device(), "requires /dev/full")
     def test_output_failure(self):
         for flag in ("-a", "-l", "-words"):

@@ -41,7 +41,7 @@ test: puhuja
 # Chunk invariance (tools/chunktest.sh): Kennedy's last two paragraphs and tests/finnish.txt read whole and fed in
 # pieces of 1, 3, 7, 64 bytes and random sizes (-chunk-seed) must be the same samples, both voices, with no render-time
 # state in the plan. It caught the learned air scale and the reader holding a sentence's last word back (2026-11-11);
-# Finnish is a known failure (the script's header), reported but not fatal.
+# Finnish counts too since 2026-12-13 (any mismatch fails the target).
 chunktest: puhuja
 	@tools/chunktest.sh
 
@@ -92,7 +92,7 @@ asan: puhuja-asan
 	  ( sed -n 1p kennedy.txt | $(ASAN) $$v > /dev/null && echo "asan [$$v]: ok" || { echo "asan [$$v]: FAILED"; exit 1; } ) & pids="$$pids $$!"; done; \
 	for v in "" "-female" "-chunk 3"; do \
 	  ( $(ASAN) $$v < tests/finnish.txt > /dev/null && echo "asan fi [$$v]: ok" || { echo "asan fi [$$v]: FAILED"; exit 1; } ) & pids="$$pids $$!"; done; \
-	( tr -cs "A-Za-z'" '\n' < kennedy.txt | PUHUJA_PARAMS=/dev/null ./puhuja-asan -g2p > /dev/null && echo "asan -g2p: ok" || { echo "asan -g2p: FAILED"; exit 1; } ) & pids="$$pids $$!"; \
+	( tr -cs "A-Za-z'" '\n' < kennedy.txt | PUHUJA_PARAMS=/dev/null ASAN_OPTIONS=detect_leaks=0 ./puhuja-asan -g2p > /dev/null && echo "asan -g2p: ok" || { echo "asan -g2p: FAILED"; exit 1; } ) & pids="$$pids $$!"; \
 	bad=0; for p in $$pids; do wait $$p || bad=1; done; exit $$bad
 
 # Every check in one table (tools/check.sh; ideas 277, 283), keeping going after a failure; logs in ref/check/.

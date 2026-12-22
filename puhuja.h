@@ -249,6 +249,7 @@ class Synth {
   void setCarrier(Carrier c);  // (the shaped pulse gets its own treble shelf)
   void setFormantMotion(FormantMotion m) { motion_ = m; }
   void setTract(Tract t);
+  void updateCarrierGain();  // carrierGain_ from carrier_ and tract_ (setCarrier, setTract)
   // Plans the formant and pitch paths of the keyframes queued since the last
   // call (one sentence; the English reader calls it at each sentence end).
   void planSentence();
@@ -994,6 +995,7 @@ class Synth {
 
   // Voicing source state.
   Carrier carrier_ = Carrier::String;  // the default voice source (Jyrki 2026-11-01: "make line and string the defaults")
+  float carrierGain_ = 1.0f;           // the source's output level matched to string's (setCarrier)
   std::unique_ptr<Larynx> larynx_;     // the voice source (larynx.h)
   const PulseShape* pulse_ = nullptr;  // the voice's drawn pulse (set with the voice)
   FormantMotion motion_ = FormantMotion::Damped;
