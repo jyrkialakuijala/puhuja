@@ -117,8 +117,8 @@ inline float cellAvgCos2(double xLo, double xHi, double xT, double wT) {
 // whistling between phonemes (2026-11-03). A resistance on the high-passed
 // flow, du/dt = -2 pi B u_hp: B Hz of bandwidth well above the corner, half of
 // it at the corner, little at F1. Passive (Re{s/(s+wc)} >= 0), so stable.
-const float kHfBandwidth = param("LINE_HF_BW", 107.54065f) /* cost 5.3123456789012345 schwa-run2-dB */;  // Hz added well above the corner
-const float kHfCorner = param("LINE_HF_FC", 3000.0f) /* cost 1814 run1-phon_err */;    // Hz
+const VoiceKnob kHfBandwidth("LINE_HF_BW", 107.54065f) /* cost 5.3123456789012345 schwa-run2-dB */;  // Hz added well above the corner
+const VoiceKnob kHfCorner("LINE_HF_FC", 3000.0f) /* cost 1814 run1-phon_err */;    // Hz
 
 void TransmissionLine::hfLoss(int nb) {
   // 2-pole passive Foster rational sqrt(s) viscothermal boundary-layer loss (LINE_SQRT_LOSS).
@@ -209,8 +209,8 @@ void TransmissionLine::init(float length, float fs, int sections) {
   hasTeeth_ = false;
   oralWallProfile_ = false;
   wallSurfScale_ = 1.0f;
-  hfK_ = 2.0f * kPiL * kHfBandwidth * dt_;
-  hfA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(kHfCorner) * dt_));
+  hfK_ = 2.0f * kPiL * kHfBandwidth(paramVoiceFemale()) * dt_;
+  hfA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * static_cast<double>(kHfCorner(paramVoiceFemale())) * dt_));
   sqrtA1_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 600.0 * dt_));
   sqrtA2_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 4000.0 * dt_));
   pumpA_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * 80.0 * dt_));
@@ -657,9 +657,17 @@ float TransmissionLine::substep(float u0) {
     const float pumpLip = hasPump_ ? kAlePump * pumpU_[kLip] : 0.0f;
     const float divOther = -u_[kLip] + sWall_[kLip] * wallV_[kLip] + pumpLip;
     if (lipOpen_ <= 0.0f) {
-      uL_ = 0.0f;
-      uN_ = 0.0f;
-      p_[kLip] = pOldLip - cP_[kLip] * divOther;
+      // LINE_LIP_SEAL_MS > 0: the radiation inertance's stored flow runs down with this time constant after the lips
+      // meet. Cut to zero in one substep, its time derivative was a click at every m (3-9 kHz, 15-22 dB over the pulses).
+      static const float kLipSealMs = param("LINE_LIP_SEAL_MS", 0.25f);
+      if (kLipSealMs > 0 && uL_ != 0.0f) {
+        uL_ *= std::exp(-dt_ / (0.001f * kLipSealMs));
+        if (std::fabs(uL_) < 1e-6f) uL_ = 0.0f;
+      } else {
+        uL_ = 0.0f;
+      }
+      uN_ = uL_;
+      p_[kLip] = pOldLip - cP_[kLip] * (uL_ + divOther);
     } else {
       const float rrOpen = lipOpen_ * rrInv_;
       const float lrOpen = lipOpen_ * lrInvDt_;
@@ -873,9 +881,10 @@ const float kNostrilArea = param("LINE_NOSTRIL_A", 1.42411263f) /* cost 1814 run
 void VocalTractLine::setFemale(bool female) {
   // LINE_HF_BW_F: the female voice's oral HF loss (< 0: LINE_HF_BW; round Z VQ agent28)
   static const float kHfBwF = param("LINE_HF_BW_F", 202.48254f);
-  if (kHfBwF >= 0) oral_.setHfLoss(female ? kHfBwF : kHfBandwidth, kHfCorner);
-  if (kHfBwF >= 0) sub_.setHfLoss(female ? kHfBwF : kHfBandwidth, kHfCorner);  // (the trachea's from the same knob)
-  oralHfBw_ = kHfBwF >= 0 && female ? kHfBwF : kHfBandwidth;
+  if (kHfBwF >= 0) oral_.setHfLoss(female ? kHfBwF : kHfBandwidth(female), kHfCorner(female));
+  if (kHfBwF >= 0) sub_.setHfLoss(female ? kHfBwF : kHfBandwidth(female), kHfCorner(female));  // (the trachea's from the same knob)
+  oralHfBw_ = kHfBwF >= 0 && female ? kHfBwF : kHfBandwidth(female);
+  hfCorner_ = kHfCorner(female);
   // LINE_HF_F2_BW (Hz at 8 kHz, 0: off; _F the female's, < 0: the male's): the oral line's loss ~ f^2 (radiation, the
   // boundary layers, and above 4-5 kHz the cross modes that scatter what a 1-D line keeps as sharp whole-tract modes).
   // 2026-11-23: the sh's hiss showed those modes as a comb, teeth every c / 2L = 1.05 kHz from 6 to 10 kHz, 4-11 dB.
@@ -931,14 +940,14 @@ void VocalTractLine::setSubglottalGeom(bool female) {
 void VocalTractLine::movePiriform(float at, bool female) {  // (line.h; setFemale's piriform, at `at` cm)
   static const float pfHz = param("LINE_PIRIFORM_HZ", 4300.0f), pfHzF = param("LINE_PIRIFORM_HZ_F", 4800.0f);
   static const float pfV = param("LINE_PIRIFORM_V", 2.0f), pfA = param("LINE_PIRIFORM_A", 1.0f);
-  static const float pfQ = param("LINE_PIRIFORM_Q", 4.0f);
+  static const VoiceKnob pfQ("LINE_PIRIFORM_Q", 4.0f);  // male 12 (tuned_defaults.h)
   const float hz = female && pfHzF >= 0 ? pfHzF : pfHz;
   piriformOn_ = hz > 0;
   piriformAtCm_ = piriformOn_ ? at : -1.0f;
   if (piriformOn_) {
     const float w0 = 2.0f * 3.14159265f * hz;
     const float len = TransmissionLine::kC * TransmissionLine::kC * pfA / (pfV * w0 * w0);  // w0^2 = c^2 A / (V L)
-    oral_.setSinus(kPiriformSlot, std::max(1, std::min(oral_.sections() - 2, static_cast<int>(at / oral_.dx()))), pfV, pfA, len, pfQ);
+    oral_.setSinus(kPiriformSlot, std::max(1, std::min(oral_.sections() - 2, static_cast<int>(at / oral_.dx()))), pfV, pfA, len, pfQ(female));
   } else {
     oral_.disableSinus(kPiriformSlot);
   }
@@ -959,7 +968,7 @@ void VocalTractLine::setPiriform(float hz, float volume, float neck, float q, fl
 }
 
 void VocalTractLine::setOralHfMix(float consBw, float openness) {  // (round AB VQ3: LINE_HF_BW_CONS)
-  oral_.setHfLoss(consBw + (oralHfBw_ - consBw) * openness, kHfCorner);
+  oral_.setHfLoss(consBw + (oralHfBw_ - consBw) * openness, hfCorner_);
 }
 
 void VocalTractLine::init(float fs, float nasalScale) {

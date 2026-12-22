@@ -54,7 +54,7 @@ namespace {
 // digital silence.
 class Room {
  public:
-  explicit Room(float fs, bool warm = false) : warm_(warm) {
+  explicit Room(float fs, bool warm = false, float level = 1.0f) : warm_(warm), level_(level) {
     const float tapMsDry[4] = {7, 11, 17, 23}, tapDbDry[4] = {-14, -17, -19, -22};
     const float tapMsWarm[4] = {4.2f, 7.8f, 12.6f, 17.9f}, tapDbWarm[4] = {-15, -18, -21, -24};
     const float* tapMs = warm ? tapMsWarm : tapMsDry;
@@ -115,12 +115,14 @@ class Room {
       const float quiet = std::clamp((0.10f - envLp_) / 0.08f, 0.0f, 1.0f);
       prox = (0.06f + 0.18f * quiet) * proxLp_;
     }
+    if (level_ != 1.0f) return x + level_ * (prox + early + tailGain_ * tail);
     return x + prox + early + tailGain_ * tail;
   }
 
  private:
   static constexpr float kRt60 = 0.25f, kTailGain = 0.063f;  // -24 dB
   bool warm_ = false;
+  float level_ = 1.0f;  // of the reflections and the tail
   float tailGain_ = kTailGain, combDamp_ = 0.4f;
   float proxLp_ = 0, proxLpK_ = 0, envLp_ = 0, envLpK_ = 0;
   std::vector<float> line_, comb_[4], ap_[4];
@@ -163,7 +165,8 @@ void usage(FILE* f) {
       "                Word alignment buffers stdin until EOF.\n"
       "  -prosody-mode L,L  which layers of it (rhythm, pitch, level; default all)\n"
       "  -rate x       English speaking rate, 0.9 = 10 % slower (default 0.95)\n"
-      "  -room         a small room: early reflections and a short tail\n"
+      "  -room         a small room: early reflections and a short tail (default: at half this level)\n"
+      "  -dry          no room: the voice alone\n"
       "  -warm-room    an intimate wooden room: closer damped early reflections and soft-voice proximity warmth\n"
       "  -story        storytelling / folk-prosody delivery (living vocal grain, rubato, stanza arcs, warm room)\n"
       "  -l file       write phoneme timings (start, end, symbol)\n"
@@ -258,6 +261,7 @@ int main(int argc, char** argv) {
   std::string text;
   bool english = false;
   const puhuja::Language* lang = nullptr;  // -lang
+  bool dry = false;  // -dry: no room at all
   bool useRoom = false;  // -room: early reflections and a short tail
   bool warmRoom = false;  // -warm-room: intimate wooden room with proximity warmth
   bool story = false;     // -story: storytelling / folk-prosody delivery mode
@@ -277,7 +281,7 @@ int main(int argc, char** argv) {
     if (argv[i][0] == '-' && argv[i][1] && !(argv[i][1] >= '0' && argv[i][1] <= '9') &&
         strcmp(argv[i], "-o") && strcmp(argv[i], "-r") && strcmp(argv[i], "-w") &&
         strcmp(argv[i], "-l") && strcmp(argv[i], "-a") && strcmp(argv[i], "-words") && strcmp(argv[i], "-leak") && strcmp(argv[i], "-m") && strcmp(argv[i], "-t") &&
-        strcmp(argv[i], "-room") && strcmp(argv[i], "-warm-room") && strcmp(argv[i], "-story") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
+        strcmp(argv[i], "-room") && strcmp(argv[i], "-dry") && strcmp(argv[i], "-warm-room") && strcmp(argv[i], "-story") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
         strcmp(argv[i], "-g2p") && strcmp(argv[i], "-g2p-raw") && strcmp(argv[i], "-female") && strcmp(argv[i], "-duet") &&
         strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-chunk-seed") && strcmp(argv[i], "-dict") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
       fprintf(stderr, "puhuja: unknown option %s\n\n", argv[i]);
@@ -344,6 +348,8 @@ int main(int argc, char** argv) {
         fprintf(stderr, "puhuja: invalid -m %s (planned, damped, spline)\n", s);
         return 2;
       }
+    } else if (!strcmp(argv[i], "-dry")) {
+      dry = true;
     } else if (!strcmp(argv[i], "-room")) {
       useRoom = true;
     } else if (!strcmp(argv[i], "-warm-room")) {
@@ -545,8 +551,14 @@ int main(int argc, char** argv) {
   const char* warmEnv = std::getenv("STORY_WARM_ROOM");
   const bool storyWarm = synth.storyMode() && (!warmEnv || std::atoi(warmEnv) != 0);
   const bool envWarm = warmEnv && std::atoi(warmEnv) != 0;
-  if (warmRoom || envWarm || (!useRoom && storyWarm)) room = std::make_unique<Room>(48000.0f, true);
+  if (warmRoom || envWarm || (!useRoom && !dry && storyWarm)) room = std::make_unique<Room>(48000.0f, true);
   else if (useRoom) room = std::make_unique<Room>(48000.0f, false);
+  else if (!dry) {
+    // The default: the small room at half level (owner 2026-12-22, by ear), so that phrase ends die away. Tests and
+    // measurements set ROOM_LEVEL=0 (a room hides clicks and changes the word test).
+    const float level = param("ROOM_LEVEL", 0.5f);
+    if (level > 0) room = std::make_unique<Room>(48000.0f, false, level);
+  }
   auto emit = [&](float* b, size_t n) {
     for (size_t k = 0; k < n; ++k) b[k] = denan(b[k], &nanCount);
     if (room)

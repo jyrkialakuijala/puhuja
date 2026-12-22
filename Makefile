@@ -8,6 +8,9 @@ SRCS = main.cc puhuja.cc prosody.cc larynx.cc grid.cc block.cc string.cc folds.c
 OBJS = $(SRCS:%.cc=obj/%.o)
 ASAN_OBJS = $(SRCS:%.cc=obj-asan/%.o)
 
+# Tests and measurements hear the voice alone, without the default room (main.cc, ROOM_LEVEL).
+export ROOM_LEVEL ?= 0
+
 puhuja: $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $@.new $(OBJS) && mv $@.new $@  # atomic: a running search keeps the old binary
 

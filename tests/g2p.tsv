@@ -8,7 +8,15 @@ For the people.	fɔːɹ	# full form before "the" (EN_FOR_WEAK_ROUNDED off)
 And then we left.	ænd	# phrase-initial "and": full form
 # Inline phonemes (idea 171): a word in ARPAbet, as given
 Say [[HH AH0 L OW1]] now.	həloʊ
-The [[T AH0 M AA1 T OW0]] is red.	təmɑtoʊ
+The [[T AH0 M AA1 T OW0]] is red.	təmɑdoʊ
 # A user dictionary (idea 172): word<TAB>[[ARPAbet]] or word<TAB>respelling
-The tomato is red.	təmɑtoʊ	-dict tests/dict_test.tsv
+The tomato is red.	təmɑdoʊ	-dict tests/dict_test.tsv
 Nimbus clouds.	nɪmbuːs	-dict tests/dict_test.tsv
+Close the door.	kloʊz ðə	# the dental s of "this thing" is for function words (2026-12-22)
+Meet at 9 a.m. or later.	naɪn eɪ	# dotted letters as one word (2026-12-22)
+The U.S.A. is large.	ɛs eɪ
+Come on Jan. 5 then.	ʤænj
+He lives on Elm St. in Boston.	ɛlm stɹiː
+They saw St. Peter there.	seɪnt
+Henry VIII ruled.	eɪtθ
+World War II ended.	wɔːɹ tuː

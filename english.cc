@@ -1669,6 +1669,30 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
       }
     }
   }
+  // Content words by context (EN_WORD_CONTEXT_LEN, on by ear 2026-12-22; 0: off): a log-linear correction of each content word's whole length
+  // from its place in the phrase, its last sound and its planned length; ridge fit to reference Kennedy readings, both sides
+  // aligned alike. Function words keep their length, and so does the phrase: the content words share the same total time.
+  static const float kCtx = param("EN_WORD_CONTEXT_LEN", 1.0f);
+  if (kCtx != 0.0f && phrase_.size() > 2) {
+    std::vector<float> f(phrase_.size(), 1.0f), sum(phrase_.size(), 0.0f);
+    float before = 0, after = 0;
+    for (size_t w = 0; w < phrase_.size(); ++w) {
+      if (!phrase_[w].accent || out[w].empty()) continue;
+      int vowels = 0;
+      for (uint8_t t : phrase_[w].tokens) vowels += isVowelToken(t);
+      for (float d : out[w]) sum[w] += d;
+      const bool open = isVowelToken(phrase_[w].tokens.back());
+      const float x = 1.431f - 0.224f * std::log(std::max(sum[w], 50.0f)) + (w + 1 == phrase_.size() ? 0.116f : 0.0f) -
+                      (w + 2 == phrase_.size() ? 0.046f : 0.0f) - (open ? (vowels <= 1 ? 0.361f : 0.087f) : 0.0f);
+      f[w] = std::exp(kCtx * std::clamp(x, -0.35f, 0.35f));
+      before += sum[w];
+      after += sum[w] * f[w];
+    }
+    if (after > 0)
+      for (size_t w = 0; w < phrase_.size(); ++w)
+        if (sum[w] > 0)
+          for (float& d : out[w]) d *= f[w] * before / after;
+  }
   return out;
 }
 
@@ -1696,12 +1720,14 @@ constexpr int kSymmetryPauseStops = 10;  // ~150 ms before the "and" of parallel
 struct Homograph {
   const char* word;
   const char* verb;  // ARPAbet of the verb reading
+  const char* noun = nullptr;  // the other reading, where the dictionary's first is not it
 };
 const Homograph kHomographs[] = {
     {"live", "L IH1 V"}, {"close", "K L OW1 Z"}, {"closes", "K L OW1 Z IH0 Z"},
     {"read", "R IY1 D"}, {"lead", "L IY1 D"}, {"use", "Y UW1 Z"}, {"wind", "W AY1 N D"},
     {"tear", "T EH1 R"}, {"excuse", "IH0 K S K Y UW1 Z"}, {"house", "HH AW1 Z"},
-    {"abuse", "AH0 B Y UW1 Z"}, {"refuse", "R IH0 F Y UW1 Z"}};
+    {"abuse", "AH0 B Y UW1 Z"}, {"refuse", "R IH0 F Y UW1 Z"},
+    {"object", "AH0 B JH EH1 K T"}, {"record", "R IH0 K AO1 R D", "R EH1 K ER0 D"}, {"present", "P R IY0 Z EH1 N T"}};
 const char* const kVerbCues[] = {
     "i", "you", "we", "they", "who", "to", "will", "would", "can", "could", "may", "might",
     "must", "shall", "should", "do", "don't", "did", "didn't", "not", "people", "men", "let's"};
@@ -1845,7 +1871,9 @@ void EnglishReader::addWord(const std::string& raw) {
     for (const char* c : kVerbCues) verb = verb || prev == c;
     if (w == "read")
       for (const char* c : kPastCues) verb = verb && prev != c;
+    if (w == "present" && (prev == "not" || prev == "people" || prev == "men" || prev == "do")) verb = false;  // "not present"
     if (verb) t = arpaTokens(h.verb);
+    else if (h.noun) t = arpaTokens(h.noun);
     // "wind": CMUdict's first reading is the verb; without a verb cue it is
     // the noun ("the wind blew").
     else if (w == "wind") t = arpaTokens("W IH1 N D");
@@ -1856,9 +1884,16 @@ void EnglishReader::addWord(const std::string& raw) {
   // reading scored 0.032, 2026-10-30.)
   // ("every": the dictionary's first reading has three syllables, ɛvəri;
   // speakers say ɛvri, its second reading. Jyrki, 2026-10-30: "I hear ɛvɛri".)
-  static const Homograph kReadings[] = {{"because", "B IH0 K AH1 Z"}, {"every", "EH1 V R IY0"}};
+  static const Homograph kReadings[] = {{"because", "B IH0 K AH1 Z"}, {"every", "EH1 V R IY0"}, {"y'all", "Y AO1 L"}};
   for (const Homograph& r : kReadings)
     if (w == r.word) t = arpaTokens(r.verb);
+  // "the wound" (the dictionary's first reading is wind's past tense), "she dove".
+  if (w == "wound")
+    for (const char* c : {"the", "a", "his", "her", "my", "your", "their", "this", "that", "open", "old", "deep"})
+      if (prev == c) t = arpaTokens("W UW1 N D");
+  if (w == "dove")
+    for (const char* c : {"i", "he", "she", "we", "they", "who"})
+      if (prev == c) t = arpaTokens("D OW1 V");
   lastWord_ = w;
   // Spelled letter by letter: words without a vowel ("bg", "zh") and short
   // all-capital words that are not in the dictionary (acronyms: "NSA").
@@ -2793,6 +2828,12 @@ void EnglishReader::sayPhrase(char end) {
     return static_cast<uint8_t>(0);
   };
   static const uint8_t kS = tokenOf("S"), kZ = tokenOf("Z"), kTH = tokenOf("TH"), kDH = tokenOf("DH");
+  // "close the door", "close your eyes": before its object close is the verb, also at the start, where no cue stands before it.
+  for (size_t w = 0; w + 1 < phrase_.size(); ++w) {
+    if (phrase_[w].text != "close" || phrase_[w].userGiven || phrase_[w].tokens.empty() || phrase_[w].tokens.back() != kS) continue;
+    for (const char* o : {"the", "your", "my", "his", "her", "our", "their", "it", "this", "that"})
+      if (phrase_[w + 1].text == o) phrase_[w].tokens.back() = kZ;
+  }
   for (size_t w = 0; w < phrase_.size(); ++w) {
     auto& t = phrase_[w].tokens;
     for (size_t i = 0; i < t.size(); ++i) {
@@ -2808,7 +2849,9 @@ void EnglishReader::sayPhrase(char end) {
                               prev != tokenOf("ER1") && prev != tokenOf("ER2");
       // Inside a word the cluster simplifies anyway ("sixth" sɪkθ).
       const bool inWord = i + 1 < t.size();
-      if ((afterVowel || inWord) && (next == kDH || next == kTH)) t[i] = t[i] == kZ ? kDH : kTH;
+      // Across words in function words only ("is that", "this thing"): in a content word the sibilant carries the word
+      // ("close the door" was said kloʊð, "house the" haʊð).
+      if ((inWord || (afterVowel && isFunctionWord(phrase_[w].text))) && (next == kDH || next == kTH)) t[i] = t[i] == kZ ? kDH : kTH;
     }
   }
   // -tion, -sion ("revolution" ʃən): the schwa drops and the n carries the
@@ -3381,9 +3424,9 @@ void EnglishReader::sayPhrase(char end) {
   // full t in "poverty", 65 ms of silence while the pressure builds and a
   // 30 ms puff at the release; the tap had neither, and the listener lost
   // the t. kFlapping 1 restores the American tap.)
-  // (STOP agent31 round AC, lab; 0: off) EN_FLAP_CS 1: the tap also in a phrase of 2+ words (connected speech;
+  // (STOP agent31 round AC; on by ear 2026-12-22, with EN_FLAP_D and EN_FLAP_LINK; 0: off) EN_FLAP_CS 1: the tap also in a phrase of 2+ words (connected speech;
   // single words keep the full t): the reference readings tap "whatever", "liberty", "it is" (a voiced 10-40 ms dip).
-  static const float kFlapCs = param("EN_FLAP_CS", 0.0f);
+  static const float kFlapCs = param("EN_FLAP_CS", 1.0f);
   if (kFlapping > 0.5f || kFlapSyllabicL > 0.5f || (kFlapCs > 0.5f && phrase_.size() >= 2)) {
     static const uint8_t kT = tokenOf("T"), kD = tokenOf("D"), kR = tokenOf("R");
     auto unstressedVowel = [](uint8_t t) {
@@ -3402,10 +3445,31 @@ void EnglishReader::sayPhrase(char end) {
         const bool syllabic = i + 2 == t.size() && (phrase_[w].syllabicL || phrase_[w].syllabicN);
         const bool csFlap = kFlapCs > 0.5f && phrase_.size() >= 2;
         if (kFlapping <= 0.5f && !csFlap && !(i + 2 == t.size() && phrase_[w].syllabicL)) continue;
-        if (i + 1 >= t.size() || !(unstressedVowel(t[i + 1]) || syllabic)) continue;
+        // "whatever": tapped before its stressed vowel too (86 % of the reference readings), as across a word boundary.
+        const std::string& wt = phrase_[w].text;
+        const bool ever = csFlap && wt.size() > 6 && wt.compare(wt.size() - 5, 5, "tever") == 0 && i + 1 < t.size() && isVowelToken(t[i + 1]);
+        if (i + 1 >= t.size() || !(unstressedVowel(t[i + 1]) || syllabic || ever)) continue;
         t[i] = kD;
         phrase_[w].flaps |= 1u << i;
       }
+    }
+  }
+  // EN_FLAP_LINK 1 (0: off): the tap across a word boundary: a word-final t or d after a vowel or r, before a word that
+  // begins with an unstressed vowel, or 2: also before any vowel-initial function word ("it is", "meet a", "ended up").
+  // The reference readings tap 71-100 % of these on Kennedy, and 7-36 % before a stressed content word ("let every").
+  static const int kFlapLink = static_cast<int>(param("EN_FLAP_LINK", 2.0f));
+  if (kFlapLink > 0) {
+    static const uint8_t kT = tokenOf("T"), kD = tokenOf("D"), kR = tokenOf("R");
+    for (size_t w = 0; w + 1 < phrase_.size(); ++w) {
+      auto& t = phrase_[w].tokens;
+      const auto& n = phrase_[w + 1].tokens;
+      if (t.size() < 2 || t.size() > 32 || n.empty() || !isVowelToken(n[0])) continue;
+      const size_t i = t.size() - 1;
+      if ((t[i] != kT && t[i] != kD) || (!isVowelToken(t[i - 1]) && t[i - 1] != kR)) continue;
+      const char* s = kEnglishTokens[n[0] - 0x80];
+      if (s[strlen(s) - 1] != '0' && !(kFlapLink >= 2 && isFunctionWord(phrase_[w + 1].text))) continue;
+      t[i] = kD;
+      phrase_[w].flaps |= 1u << i;
     }
   }
   // Final devoicing: before a sentence-end pause a final b d g loses its
@@ -3947,7 +4011,7 @@ void EnglishReader::sayPhrase(char end) {
           }
         }
         if (baseName(tokens[i]) == "D") {
-          static const float kFlapD = param("EN_FLAP_D", 0.0f), kFlapDMs = param("EN_FLAP_D_MS", -1.0f);
+          static const float kFlapD = param("EN_FLAP_D", 1.0f), kFlapDMs = param("EN_FLAP_D_MS", -1.0f);
           const bool pv = i > 0 && isVowelToken(tokens[i - 1]), nv = i + 1 < tokens.size() && isVowelToken(tokens[i + 1]);
           const std::string pb = i > 0 ? baseName(tokens[i - 1]) : "", nb = i + 1 < tokens.size() ? baseName(tokens[i + 1]) : "";
           if (pv && nv && kEnglishTokens[tokens[i + 1] - 0x80][strlen(kEnglishTokens[tokens[i + 1] - 0x80]) - 1] == '0') shape.dctx = 1;
@@ -4422,6 +4486,68 @@ const Abbreviation kAbbreviations[] = {
     {"gov", "governor"}, {"sen", "senator"}, {"rep", "representative"}, {"mt", "mount"},
     {"etc", "et cetera", true}, {"approx", "approximately", true}, {"dept", "department", true}};
 
+namespace {
+// Months and weekdays: with a period and a capital only. Not Sat. and Sun., which end sentences as words.
+const Abbreviation kCalendar[] = {
+    {"jan", "january"}, {"feb", "february"}, {"mar", "march"}, {"apr", "april"}, {"jun", "june"}, {"jul", "july"},
+    {"aug", "august"}, {"sept", "september"}, {"sep", "september"}, {"oct", "october"}, {"nov", "november"}, {"dec", "december"},
+    {"mon", "monday"}, {"tue", "tuesday"}, {"tues", "tuesday"}, {"wed", "wednesday"}, {"thu", "thursday"}, {"thur", "thursday"},
+    {"thurs", "thursday"}, {"fri", "friday"}};
+const char* calendarName(const std::string& w) {
+  for (const Abbreviation& a : kCalendar)
+    if (w == a.abbr) return a.full;
+  return nullptr;
+}
+
+bool isCalendarWord(const std::string& w) {  // "jan" or "january", in small letters
+  for (const Abbreviation& a : kCalendar)
+    if (w == a.abbr || w == a.full) return true;
+  return false;
+}
+bool isUpper(char c) { return c >= 'A' && c <= 'Z'; }
+bool isAlnum(char c) { return isalnum(static_cast<unsigned char>(c)) != 0; }
+
+// Two or more letters each with its period, starting at i ("a.m.", "U.S.A.", "e.g."): the length, or 0.
+size_t dottedLetters(std::string_view s, size_t i) {
+  if (i > 0 && (s[i - 1] == '.' || s[i - 1] == '\'' || isalpha(static_cast<unsigned char>(s[i - 1])))) return 0;
+  size_t j = i;
+  while (j + 1 < s.size() && isalpha(static_cast<unsigned char>(s[j])) && s[j + 1] == '.') j += 2;
+  if (j < i + 4 || (j < s.size() && (isAlnum(s[j]) || s[j] == '\''))) return 0;
+  return j - i;
+}
+
+// A period at k whose meaning depends on the next word ("5 p.m. He" / "5 p.m. today", "Elm St. in" / "St. Peter"): a
+// read of the text is not cut there, so that input in pieces is read as the whole.
+bool periodNeedsNext(std::string_view s, size_t k) {
+  if (s[k] != '.' || k < 2) return false;
+  if (k >= 3 && isalpha(static_cast<unsigned char>(s[k - 1])) && s[k - 2] == '.' && isalpha(static_cast<unsigned char>(s[k - 3]))) return true;
+  return s[k - 2] == 'S' && s[k - 1] == 't' && (k == 2 || !isAlnum(s[k - 3]));
+}
+
+// The word written before position i (over spaces), as written.
+std::string_view wordBefore(std::string_view s, size_t i) {
+  while (i > 0 && s[i - 1] == ' ') --i;
+  size_t a = i;
+  while (a > 0 && isalpha(static_cast<unsigned char>(s[a - 1]))) --a;
+  return s.substr(a, i - a);
+}
+
+// II .. XXXIX in capitals (and a single V, X, I); 0: not a numeral.
+int romanValue(std::string_view s) {
+  int v = 0, last = 0;
+  for (size_t k = s.size(); k-- > 0;) {
+    const int d = s[k] == 'I' ? 1 : s[k] == 'V' ? 5 : s[k] == 'X' ? 10 : 0;
+    if (!d) return 0;
+    v += d < last ? -d : d;
+    last = std::max(last, d);
+  }
+  // Only the regular spelling: rebuilt and compared.
+  static const char* const kOnes[10] = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"};
+  if (v <= 0 || v > 39) return 0;
+  return std::string(static_cast<size_t>(v / 10), 'X') + kOnes[v % 10] == s ? v : 0;
+}
+}  // namespace
+
 bool EnglishReader::expandAbbreviation(bool bare, bool singleLetter, const std::string& rawWord, size_t beforePhrase) {
   if (singleLetter && phrase_.back().text.size() == 1 && rawWord != "i") return true;  // an initial: keep reading
   for (const Abbreviation& a : kAbbreviations) {
@@ -4562,7 +4688,7 @@ void EnglishReader::pushRead(std::string_view input) {
     size_t cut = 0;
     for (size_t k = text.size(); k-- > 0;) {
       const char c = text[k];
-      if (c == '\n' || ((c == '.' || c == '!' || c == '?') && k + 1 < text.size() &&
+      if (c == '\n' || ((c == '.' || c == '!' || c == '?') && k + 1 < text.size() && !periodNeedsNext(text, k) &&
                          (text[k + 1] == ' ' || text[k + 1] == '\t' || text[k + 1] == '\r' || text[k + 1] == '\n'))) {
         // PLAN_INVARIANT 1: the white space after the mark goes with it. Cut at the mark, the sentence's last word
         // ("life.") had no space after it and the rule below held it back too, so the breath planner's rest of
@@ -4645,6 +4771,96 @@ void EnglishReader::pushRead(std::string_view input) {
         ++i;
       }
       continue;
+    }
+    // "a.m.", "U.S.A.", "e.g.": the letters' names as one word, the last one stressed. The last period ends the sentence
+    // too at a line's or the text's end, and after a.m. / p.m. before a capital that is not a day, month or time zone.
+    if (const size_t n = word_.empty() ? dottedLetters(text, i) : 0; n > 0) {
+      if (!digits_.empty()) endWord();
+      numberJustSaid_ = false;
+      dollarNext_ = 0;
+      std::string arpa;
+      for (size_t k = i; k < i + n; k += 2) {
+        std::string l = kLetterNames[(text[k] | 0x20) - 'a'];
+        if (k + 2 < i + n) std::replace(l.begin(), l.end(), '1', '2');
+        arpa += (arpa.empty() ? "" : " ") + l;
+      }
+      ++sourceWord_;
+      addWord("[[" + arpa + "]]");
+      newlines_ = 0;
+      sentenceEnded_ = false;
+      size_t j = i + n;
+      while (j < text.size() && text[j] == ' ') ++j;
+      bool ends = j >= text.size() || text[j] == '\n' || text[j] == '\r';
+      if (!ends && n == 4 && (text[i + 2] | 0x20) == 'm' && isUpper(text[j])) {
+        size_t b = j;
+        std::string nw;
+        while (b < text.size() && isalpha(static_cast<unsigned char>(text[b]))) nw += static_cast<char>(text[b++] | 0x20);
+        ends = !isCalendarWord(nw) && nw != "may" && nw != "saturday" && nw != "sunday" && nw != "eastern" && nw != "central" &&
+               nw != "mountain" && nw != "pacific" && nw != "gmt" && nw != "utc" && nw != "est" && nw != "pst" && nw != "cet";
+      }
+      i += n - (ends ? 2 : 1);  // (the period itself is read next when it ends the sentence)
+      continue;
+    }
+    // 555-1234, 212-555-1234: a telephone number, digit by digit (not the ranges 100-2000, 500-1000).
+    if (c >= '0' && c <= '9' && digits_.empty() && word_.empty() && !dollarNext_ && (i == 0 || (!isAlnum(text[i - 1]) && !strchr("-.,/", text[i - 1])))) {
+      size_t j = i;
+      while (j < text.size() && (isdigit(static_cast<unsigned char>(text[j])) || text[j] == '-')) ++j;
+      const std::string_view p = text.substr(i, j - i);
+      const bool local = p.size() == 8 && p[3] == '-' && p.find('-', 4) == std::string_view::npos && !(p[2] == '0' && p.substr(6) == "00");
+      const bool full = p.size() == 12 && p[3] == '-' && p[7] == '-' && std::count(p.begin(), p.end(), '-') == 2;
+      if ((local || full) && (j >= text.size() || !isalpha(static_cast<unsigned char>(text[j])))) {
+        static const char* const kDigitNames[10] = {"oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"};
+        ++sourceWord_;
+        for (char d : p)
+          if (d != '-') addWord(kDigitNames[d - '0']);
+        newlines_ = 0;
+        sentenceEnded_ = false;
+        i = j - 1;
+        continue;
+      }
+    }
+    // 4x4: "four by four".
+    if (c == 'x' && !digits_.empty() && digits_ != "0" && word_.empty() && i + 1 < text.size() && isdigit(static_cast<unsigned char>(text[i + 1]))) {
+      endWord();
+      numberJustSaid_ = false;
+      addWord("by");
+      continue;
+    }
+    // Roman numerals: "World War II", "Chapter IV" two, four; "Henry VIII" the eighth. After a capitalised word of these
+    // lists only; a single I after the first kind only.
+    if (word_.empty() && digits_.empty() && (c == 'I' || c == 'V' || c == 'X') && i > 0 && text[i - 1] == ' ') {
+      size_t j = i;
+      while (j < text.size() && isUpper(text[j])) ++j;
+      const std::string_view before = wordBefore(text, i);
+      const int v = j < text.size() && (isAlnum(text[j]) || text[j] == '\'') ? 0 : romanValue(text.substr(i, j - i));
+      if (v > 0 && !before.empty() && isUpper(before[0])) {
+        std::string b;
+        for (char ch : before) b += static_cast<char>(ch | 0x20);
+        bool count = false, ruler = false;
+        for (const char* p : {"war", "chapter", "part", "act", "volume", "book", "section", "phase", "type", "class", "bowl", "article", "appendix"})
+          count = count || b == p;
+        for (const char* p : {"henry", "louis", "george", "edward", "charles", "william", "james", "richard", "philip", "john", "paul", "pius",
+                              "benedict", "elizabeth", "mary", "leo", "gregory", "alexander", "catherine", "nicholas", "peter", "frederick",
+                              "napoleon", "innocent", "clement", "urban", "ferdinand", "francis", "otto", "robert", "david", "christian"})
+          ruler = ruler || b == p;
+        const bool initial = j == i + 1 && j < text.size() && text[j] == '.';  // "John V. Smith"
+        if ((count && !(initial && j + 1 < text.size() && text[j + 1] == ' ')) || (ruler && v > 1 && !initial)) {
+          if (!count) addWord("the");
+          ordinalNext_ = !count;
+          digits_ = std::to_string(v);
+          endWord();
+          newlines_ = 0;
+          sentenceEnded_ = false;
+          i = j - 1;
+          continue;
+        }
+      }
+    }
+    // "ChatGPT": a run of capitals to the word's end after small letters is a word of its own.
+    if (isUpper(static_cast<char>(c)) && c < 0x80 && word_.size() >= 2 && i > 0 && text[i - 1] >= 'a' && text[i - 1] <= 'z') {
+      size_t j = i;
+      while (j < text.size() && isUpper(text[j])) ++j;
+      if (j - i >= 2 && (j >= text.size() || !isAlnum(text[j]))) endWord();
     }
     // 10:30 "ten thirty", 9:05 "nine oh five", 9:00 "nine o'clock".
     if (c == ':' && !digits_.empty() && digits_.size() <= 2 && word_.empty() && i + 2 < text.size() &&
@@ -4809,7 +5025,25 @@ void EnglishReader::pushRead(std::string_view input) {
     const bool canExpand = afterWord && !expandedUnit && !phrase_.empty() && lastWordStart_ < phrase_.size();
     // A full stop right after an abbreviation or a capital initial ("Mr.",
     // "U.S.", "John F. Kennedy") does not end the sentence.
-    if (c == '.' && canExpand &&
+    if (c == '.' && canExpand && rawWord == "st" && i >= 2 && text[i - 2] == 'S') {
+      // "Elm St. in", "Main St.": street after a capitalised name unless a capital follows ("St. Peter", "Lake St. Clair").
+      const std::string_view before = wordBefore(text, i - 2);
+      size_t j = i + 1;
+      while (j < text.size() && text[j] == ' ') ++j;
+      const bool last = j >= text.size() || text[j] == '\n' || text[j] == '\r';
+      if (!before.empty() && isUpper(before[0]) && (last || !isUpper(text[j]))) {
+        phrase_.resize(lastWordStart_);
+        addWord("street");
+        if (!last) continue;
+      }
+    }
+    if (const char* full = c == '.' && canExpand && rawWord.size() <= i && isUpper(text[i - rawWord.size()]) ? calendarName(rawWord) : nullptr) {
+      phrase_.resize(lastWordStart_);
+      addWord(full);
+      if (i + 2 < text.size() && text[i + 1] == '-' && isUpper(text[i + 2])) addWord("to");  // "Mon.-Fri."
+      continue;
+    }
+    if (c == '.' && canExpand && phrase_.back().text != "street" &&
         expandAbbreviation(false, singleInitial, rawWord, lastWordStart_)) continue;
     if (c != '.' && canExpand)
       expandAbbreviation(true, false, rawWord, lastWordStart_);
@@ -4875,7 +5109,7 @@ void EnglishReader::pushRead(std::string_view input) {
         // comma inside the sentence. EN_SENT_COMMA_RATIO (> 0, e.g. 1.7) enforces
         // a human sentence-to-comma pause ratio (baseline ~1.13 vs human 1.6-2.0).
         // (a one-word sentence, the dictionary stream's "Word.", keeps its pause)
-        static const float kSentCommaRatio = paramPhys("EN_SENT_COMMA_RATIO", 0.0f, 0.0f, 3.0f);
+        static const float kSentCommaRatio = paramPhys("EN_SENT_COMMA_RATIO", 2.2f, 0.0f, 3.0f);  // owner 2026-12-22, by ear (0 before)
         static const float kCommaScaleRef = param("EN_PAUSE_COMMA_SCALE", 0.7f);
         static const float kSentScaleRef = param("EN_PAUSE_SENT_SCALE", 0.6f);
         int sentStops = std::max(static_cast<int>(kSentencePauseStops * vary + 0.5f), maxCommaStops_);

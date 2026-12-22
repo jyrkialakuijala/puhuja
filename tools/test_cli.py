@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+os.environ.setdefault("ROOM_LEVEL", "0")  # measure the voice alone, without the default room
 
 BIN = Path(__file__).resolve().parents[1] / "puhuja"
 

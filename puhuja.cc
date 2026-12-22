@@ -1995,6 +1995,9 @@ const float kCrEndAsp = param("CREAK_END_ASP", 1.80485863f), kCrEndPs = param("C
 const float kCrEndAg = param("CREAK_END_AG", 0.0f), kCrEndDiplo = param("CREAK_END_DIPLO", 0.0f);
 const float kCrEndJit = param("CREAK_END_JIT", 0.0f), kCrEndShim = param("CREAK_END_SHIM", 0.0f);
 const float kCrEndGapF = param("CREAK_END_GAP_F", 0.032f);  // the female's phrase-end chink (cm^2, not x CREAK_F_X); < 0: CREAK_END_GAP x CREAK_F_X
+// The next phrase lets the end envelope go over this long (0: at once). At once, the chink (CREAK_END_GAP) shut and the
+// breath (CREAK_END_PS) came back in one sample, a lone click 10 ms before every phrase that starts with a vowel, j w l.
+const float kCrEndOffMs = param("CREAK_END_OFF_MS", 20.0f);
 const float kCrOnMs = param("CREAK_ON_MS", 99.987113f), kCrOnGap = param("CREAK_ON_GAP", 0.0f);
 const float kCrOnAsp = param("CREAK_ON_ASP", 0.0f), kCrOnPs = param("CREAK_ON_PS", 0.0f);
 const float kCrOnAg = param("CREAK_ON_AG", 0.0f), kCrFemX = param("CREAK_F_X", 0.96846427f);
@@ -2095,7 +2098,7 @@ const Voice kMaleVoice = {param("kMaleF0", 105.3114) /* cost 1814 run1-phon_err 
 // bandwidths x1.15/1.1/1.05, no gap, breathiness 1.1, micro 3: HNR ~18,
 // H1-H2 1.7 (goog 2.0), H1-A1 -2.5, H1-A3 15.4, jitter 0.8 % (goog 1.2),
 // F0 207; female word error rate on 60 statements 10.4 -> 7.6 %.
-const Voice kFemaleVoice = {param("kFemaleF0", 215) /* cost 0.0298241432933307 n14-stringline-w30-c */, {1.12f, 1.15f, 1.06f}, 1.15f, 0.92f, 1.8f, 1.1f, param("kFemaleGain", 3.92624f) /* cost 0.0322859615827058 n13-speaker-w30 */, param("VOICE_TREBLE_F", 0.0f) /* the output treble shelf (dB) */, 1.0f,
+const Voice kFemaleVoice = {param("kFemaleF0", 215) /* cost 0.0298241432933307 n14-stringline-w30-c */, {1.12f, 1.15f, 1.06f}, 1.15f, 0.92f, 1.8f, 1.1f, param("kFemaleGain", 3.2507f) /* 3.92624 until 2026-12-22; STRING_SHEAR@f 3.5 made her 1.64 dB louder on Kennedy */ /* cost 0.0322859615827058 n13-speaker-w30 */, param("VOICE_TREBLE_F", 0.0f) /* the output treble shelf (dB) */, 1.0f,
                                 {1.15f, 1.1f, 1.05f}, 1.12f, 1.41f, 0.0f,
                                 // F4, F5: goog and the female voice-over have F4 at ~3.98 kHz (LPC of
                                 // the vowel middles). F3 x1.15 (2960 Hz vs 2770-2840) with F4 3850
@@ -5622,6 +5625,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
       static const float kVvAg[5] = {-1.0f, -1.0f, -1.0f, param("FRIC_CS_DH_VV_AG", 0.07979381f), param("FRIC_CS_Z_VV_AG", -1.0f)};
       const int xi = tok.ph == Ph::F ? 0 : tok.ph == Ph::VV ? 1 : tok.ph == Ph::TH ? 2 : tok.ph == Ph::DH ? 3 : tok.ph == Ph::Z ? 4 : -1;
       const bool on = tract_ == Tract::Line && csSpeech_ && (!female_ || kCsF > 0.5f);
+      // The female voice's connected θ (this block is male only): x this, so that LINE_TH_FRIC 0.30 -> 3.5 changes her isolated
+      // words alone, as it does his (0.0871 = 0.3048 / 3.5; without it 7 of 13 connected θ rose by 5-20 dB, 2026-12-22).
+      static const float kThFrF = param("FRIC_CS_TH_FRIC_F", 0.08709424f);
+      if (tract_ == Tract::Line && csSpeech_ && !on && xi == 2 && e.lineFricMul != 0) e.lineFricMul = (e.lineFricMul < 0 ? 1.0f : e.lineFricMul) * kThFrF;
       if (fricCsPress_ && e.press < 0) { e.press = 1.0f; e.pressMs = 20; }
       fricCsPress_ = false;
       if (fricCsRe_ && e.lineFricReMul < 0) e.lineFricReMul = 1.0f;
@@ -7553,6 +7560,34 @@ void Synth::emit(const Token& tok, const Ph* next) {
               if (kRedFrom >= 0) dFrom = kRedFrom;
               if (kRedTo >= 0) dTo = std::max(dFrom, static_cast<double>(kRedTo));
               gRedTongueW = kRedTW; gRedLipW = kRedLW; gRedJawW = kRedJW;
+            }
+            // RED_FULL (by ear 2026-12-22, male 0.5 in tuned_defaults.h; 0: off): in connected speech a full vowel's target too takes colour from its neighbours, as
+            // RED_* gives the reduced ones: mixed toward the previous sound's locus by RED_FULL x RED_FULL_P x the class
+            // share, toward the next one's by RED_FULL x the class share.
+            static const VoiceKnob kFullMixV("RED_FULL", 0.0f);
+            static const float kFullP = param("RED_FULL_P", 0.7f);
+            const float kFullMix = kFullMixV(female_);
+            if (kFullMix > 0 && !redV && vqCsNow && !er) {
+              static const float kCor = param("RED_FULL_COR", 0.0f), kPal = param("RED_FULL_PAL", 0.0f), kLab = param("RED_FULL_LAB", 0.0f),
+                                 kVel = param("RED_FULL_VEL", 0.0f), kWx = param("RED_FULL_W", 0.3f), kRx = param("RED_FULL_R", 1.0f),
+                                 kLx = param("RED_FULL_L", 1.0f);
+              auto share = [&](Ph n, Ph* loc) -> float {
+                switch (n) {
+                  case Ph::T: case Ph::D: case Ph::S: case Ph::Z: case Ph::N: case Ph::TH: case Ph::DH: *loc = Ph::IH; return kCor;
+                  case Ph::SH: case Ph::ZH: case Ph::CH: case Ph::JH: case Ph::J: *loc = Ph::I; return kPal;
+                  case Ph::P: case Ph::B: case Ph::M: case Ph::F: case Ph::VV: *loc = Ph::O; return kLab;
+                  case Ph::K: case Ph::G: case Ph::NG: *loc = Ph::I; return kVel;
+                  case Ph::W: *loc = Ph::W; return kWx;
+                  case Ph::RR: *loc = Ph::RR; return kRx;
+                  case Ph::L: *loc = Ph::L; return kLx;
+                  default: return 0.0f;
+                }
+              };
+              Ph lp = Ph::Count, ln = Ph::Count;
+              TractShape o;
+              const float mp = prevWasPause_ ? 0.0f : kFullMix * kFullP * share(lastPh_, &lp), mn = next ? kFullMix * share(*next, &ln) : 0.0f;
+              if (mp > 0 && lineShapeOf(lp, &o)) shD = lineShapeMix(shD, o, std::min(mp, 1.0f));
+              if (mn > 0 && lineShapeOf(ln, &o)) shD = lineShapeMix(shD, o, std::min(mn / (1.0f + mp), 1.0f));
             }
             addShapeDemand(preMs > 0 ? t0 - preMs * ms : t0 + dFrom * dur, t0 + dTo * dur, shD, tok.ph, vonPre ? dW * kVonPreW : dW, er ? std::max(preR, kErPlaceW) : iy || uhD || uwD || ahD || aoD || swD ? std::max(preR, vPlaceW) : preR);
             if (wRamp) {
@@ -10595,7 +10630,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // up over 25 ms it sounded like a fricative: "choose" -> "sure").
   if (aspirate_ && tok.ph == Ph::CH) pi.releaseMs = kEnglishChReleaseMs;
   // English word-final d into a vowel-initial word: released fully (see below).
-  const bool linkedD = aspirate_ && tok.ph == Ph::D && nextWordStart_ && next && isVowel(*next);
+  const bool linkedD = aspirate_ && tok.ph == Ph::D && !tok.shape.flap && nextWordStart_ && next && isVowel(*next);
   if (linkedD) pi.releaseMs *= kLinkedDReleaseSlow;
   if (aspirate_ && tok.ph == Ph::K) {
     pi.noiseGain *= kEnglishKBurst;
@@ -13541,11 +13576,11 @@ float Synth::tick() {
     if (e.creak >= 0) creakTarget_ = e.creak;
     if (e.endQ >= 0) {  // (round AC CREAK agent31)
       if (e.endQ == 0) {
-        endNow_ = 0;
+        if (kCrEndOffMs <= 0) endNow_ = 0;
         if (e.endQMs > 0) onNow_ = 1;
       }
       endTarget_ = e.endQ;
-      endStep_ = e.endQ > 0 ? 1.0f / (std::max(e.endQMs, 1.0f) * 0.001f * fs_) : 1.0f;
+      endStep_ = 1.0f / (std::max(e.endQ > 0 ? e.endQMs : kCrEndOffMs, 1.0f) * 0.001f * fs_);
     }
     if (e.aspBurst) aspBurst_ = aspirationGain_ * e.aspBurstGain;
     if (e.ac >= 0) ac_.start(e.ac, msToSamples(e.acMs, fs_), e.acLog);
@@ -14406,7 +14441,7 @@ float Synth::tick() {
       if (gp > 0) lc.gap += gp;
     }
     if (kCrOn) {  // (round AC CREAK agent31) the phrase-end / post-pause voice quality
-      endNow_ = endNow_ < endTarget_ ? std::min(endTarget_, endNow_ + endStep_) : endTarget_;
+      endNow_ = endNow_ < endTarget_ ? std::min(endTarget_, endNow_ + endStep_) : std::max(endTarget_, endNow_ - endStep_);
       if (ag <= kAgBreathy) onNow_ *= kCrOnDecay_;
       const float fx = female_ ? kCrFemX : 1.0f;
       endE_ = fx * (kCrEndPow == 1.0f ? endNow_ : std::pow(endNow_, kCrEndPow));
@@ -14725,7 +14760,7 @@ float Synth::tick() {
     if (kLineEqPeakDb != 0) y = lineEqPeak_.process(y);
     // (PROSODY agent11, lab knob; 0: as before) the breathing-in noise x LINE_INHALE_GAIN: the line tract dropped it
     // with the parallel branch, so every breath was silent (the reference readers' are ~9 dB over puhuja's room tone).
-    static const float kLineInhaleGain = param("LINE_INHALE_GAIN", 0.35f);
+    static const float kLineInhaleGain = param("LINE_INHALE_GAIN", 0.06f);  // owner 2026-12-22, by ear: breaths about -46 dB re speech (0.35: -31)
     // (PROS agent28, lab knob; 1: as before) the utterance's opening breath x LINE_INHALE_FIRST (0: silent, so a single
     // word or a sentence does not start with a breath noise; the breaths between phrases stay audible).
     static const float kLineInhaleFirst = param("LINE_INHALE_FIRST", 0.0f);

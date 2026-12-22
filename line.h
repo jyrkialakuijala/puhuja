@@ -274,6 +274,7 @@ class VocalTractLine {
   void setSublingual(float amount) { sublingualTarget_ = std::clamp(amount, 0.0f, 1.0f); } // /r, er/ sublingual cavity [0, 1]
   void setOralHfMix(float consBw, float openness);  // the oral HF loss between consBw (closed) and the voice's (open)
   float oralHfBw_ = 100.0f;  // the voice's oral HF bandwidth (setFemale)
+  float hfCorner_ = 3000.0f;  // ... and its corner, Hz (LINE_HF_FC)
   bool oralSinus_ = false;  // a piriform side branch on the oral line (LINE_PIRIFORM_HZ)
   // (pajupilli, singing: CHANGES.md 2026-12-08) The piriform recesses for this voice, in place of LINE_PIRIFORM_*'s:
   // a side branch of `volume` cm^3 through a neck of `neck` cm^2, `at` cm above the folds, tuned to hz, its loss q. After init.
