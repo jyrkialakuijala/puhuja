@@ -180,12 +180,12 @@ class CliTests(unittest.TestCase):
         self.assertGreater(min(dh_durations), 52.0)
 
     def test_pitch_follows_phrase_not_word_class(self):
-        # Content words sit 2.1-2.4 st over function words by default (the
-        # reference readers: 0.3-1.1), a word-class seesaw. The remedy
-        # (EN_FUNC_LIFT_ST + MEL_RANGE compression) is off by default --
-        # the owner heard it as neither better nor worse (2026-12-22) --
-        # so this exercises it through the knobs: it must close the male
-        # gap without inverting the already-balanced female voice.
+        # The hand rules (EN_MELODY 0) put content words 2.1-2.4 st over
+        # function words (the reference readers: 0.3-1.1), a word-class
+        # seesaw. The default, the learned melody, must not have it. The older
+        # remedy (EN_FUNC_LIFT_ST + MEL_RANGE compression) is off by default;
+        # with the hand rules it must close the male gap without inverting
+        # the already-balanced female voice.
         import math
         import re
         import statistics
@@ -199,13 +199,12 @@ class CliTests(unittest.TestCase):
         words = re.findall(r"[A-Za-z']+", text)
         with tempfile.TemporaryDirectory() as tmp:
             wpath, apath = str(Path(tmp) / "w"), str(Path(tmp) / "a")
-            for voice in ([], ["-female"]):
-                with self.subTest(voice=voice):
+            remedy = {"EN_MELODY": "0", "EN_FUNC_LIFT_ST": "0.7", "MEL_RANGE_M": "0.88", "MEL_RANGE_F": "0.82"}
+            for voice, knobs in (([], remedy), (["-female"], remedy), ([], {}), (["-female"], {})):
+                with self.subTest(voice=voice, knobs=knobs):
                     subprocess.run([BIN, "-en", "-r", *voice, "-words", wpath, "-a", apath, text],
                                    stdout=subprocess.DEVNULL, check=True,
-                                   env=dict(os.environ, PUHUJA_PARAMS=os.devnull,
-                                            EN_FUNC_LIFT_ST="0.7", MEL_RANGE_M="0.88",
-                                            MEL_RANGE_F="0.82"))
+                                   env=dict(os.environ, PUHUJA_PARAMS=os.devnull, **knobs))
                     spans = []
                     for line in Path(wpath).read_text().splitlines():
                         a, b, num = line.split("\t")
@@ -231,7 +230,9 @@ class CliTests(unittest.TestCase):
                     base = statistics.median(content + func)
                     gap = (statistics.median([12 * math.log2(f / base) for f in content])
                            - statistics.median([12 * math.log2(f / base) for f in func]))
-                    if voice:
+                    if not knobs:
+                        self.assertLess(abs(gap), 1.1)
+                    elif voice:
                         self.assertLess(abs(gap), 0.9)
                     else:
                         self.assertGreater(gap, 0.3)

@@ -612,6 +612,9 @@ constexpr float kVoicedHLength = 0.65f;  // h between voiced sounds
 // 60-90; Jyrki 2026-11-03: "f can be longer in 'forget'").
 const float kFLength = param("kFLength", 1.4f);
 
+#include "timing_model.inc"  // namespace timing: the learned word lengths (EN_TIMING)
+static bool gTraceTiming = false;  // only the durations that are spoken, not the breath plan's
+
 std::vector<std::vector<float>> EnglishReader::durations() const {
   std::vector<std::vector<float>> out(phrase_.size());
   // Tempo by structure: long phrases run a little faster, short ones and
@@ -1675,7 +1678,56 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
   // from its place in the phrase, its last sound and its planned length; ridge fit to reference Kennedy readings, both sides
   // aligned alike. Function words keep their length, and so does the phrase: the content words share the same total time.
   static const float kCtx = param("EN_WORD_CONTEXT_LEN", 1.0f);
-  if (kCtx != 0.0f && phrase_.size() > 2) {
+  // EN_TIMING (0: off, 1: full; per voice): in its place, how long each word but the last lasts re the others comes from a small
+  // learned model (timing_model.inc, tools/melody_train.py --kind timing). The time of those words together stays, so the phrase is
+  // no faster; the last word (the ending) stays; a factor is kept within EN_TIMING_MIN .. EN_TIMING_MAX.
+  static const VoiceKnob kTimingV("EN_TIMING", 0.0f);
+  static const float kTimingMin = param("EN_TIMING_MIN", 0.65f), kTimingMax = param("EN_TIMING_MAX", 1.6f);
+  static FILE* timingTrace = std::getenv("PUHUJA_TIMING_TRACE") ? std::fopen(std::getenv("PUHUJA_TIMING_TRACE"), "w") : nullptr;
+  const float timing = kTimingV(synth_.female());
+  const size_t words = phrase_.size();
+  std::vector<std::array<float, timing::kFeatures>> tx;
+  std::vector<float> whole(words, 0.0f);
+  if ((timing > 0 || (timingTrace && gTraceTiming)) && words >= 3) {
+    int accents = 0, before = 0;
+    float all = 0;
+    for (size_t w = 0; w < words; ++w) {
+      accents += phrase_[w].accent;
+      for (float d : out[w]) whole[w] += d;
+      all += whole[w] / static_cast<float>(words);
+    }
+    auto cap = [](size_t v, size_t m) { return static_cast<float>(std::min(v, m)) / static_cast<float>(m); };
+    for (size_t w = 0; w < words; ++w) {
+      const Word& d = phrase_[w];
+      size_t vowels = 0, coda = 0;
+      for (uint8_t t : d.tokens) {
+        vowels += isVowelToken(t);
+        coda = isVowelToken(t) ? 0 : coda + 1;
+      }
+      const float own = std::max(whole[w], 20.0f), tokens = static_cast<float>(std::max<size_t>(d.tokens.size(), 1));
+      tx.push_back({d.accent ? 1.0f : 0.0f, cap(vowels, 5), cap(d.tokens.size(), 12), cap(w, 7), cap(words - 1 - w, 7),
+                    static_cast<float>(w) / static_cast<float>(words - 1), cap(words, 20), cap(phraseInSentence_, 3), cap(sentenceInParagraph_, 4),
+                    d.repeat == 2 ? 1.0f : 0.0f, d.contrast ? 1.0f : 0.0f, isFunctionWord(d.text) ? 1.0f : 0.0f,
+                    !d.tokens.empty() && isVowelToken(d.tokens.back()) ? 1.0f : 0.0f, !d.tokens.empty() && isVowelToken(d.tokens[0]) ? 1.0f : 0.0f,
+                    cap(coda, 3), cap(before, 5), cap(accents - before - d.accent, 5), std::log(own / 250.0f), std::log(own / tokens / 80.0f),
+                    std::log(std::max(all, 20.0f) / 250.0f)});
+      before += d.accent;
+    }
+  }
+  if (timing > 0 && words >= 3) {
+    std::vector<int> id(words);
+    for (size_t w = 0; w < words; ++w) id[w] = timing::wordId(phrase_[w].text);
+    float was = 0, is = 0;
+    std::vector<float> f(words, 1.0f);
+    for (size_t w = 0; w + 1 < words; ++w) {
+      f[w] = std::clamp(std::exp(timing * timing::valueOf(tx, id, w)), kTimingMin, kTimingMax);
+      was += whole[w];
+      is += whole[w] * f[w];
+    }
+    if (is > 0)
+      for (size_t w = 0; w + 1 < words; ++w)
+        for (float& d : out[w]) d *= f[w] * was / is;
+  } else if (kCtx != 0.0f && phrase_.size() > 2) {
     std::vector<float> f(phrase_.size(), 1.0f), sum(phrase_.size(), 0.0f);
     float before = 0, after = 0;
     for (size_t w = 0; w < phrase_.size(); ++w) {
@@ -1694,6 +1746,16 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
       for (size_t w = 0; w < phrase_.size(); ++w)
         if (sum[w] > 0)
           for (float& d : out[w]) d *= f[w] * before / after;
+  }
+  if (timingTrace && gTraceTiming && words >= 3) {  // source word, text, features, log of the factor in use
+    for (size_t w = 0; w < words; ++w) {
+      float now = 0;
+      for (float d : out[w]) now += d;
+      std::fprintf(timingTrace, "%d\t%s", phrase_[w].source, phrase_[w].text.c_str());
+      for (float v : tx[w]) std::fprintf(timingTrace, "\t%.4f", v);
+      std::fprintf(timingTrace, "\t%.4f\n", std::log(std::max(now, 1.0f) / std::max(whole[w], 1.0f)));
+    }
+    std::fprintf(timingTrace, "\n"), std::fflush(timingTrace);
   }
   return out;
 }
@@ -3454,12 +3516,12 @@ void EnglishReader::sayPhrase(char end) {
       }
     }
   }
-  // EN_MELODY (0: off, 1: full; per voice): which words of the phrase stand high comes from a small learned model
+  // EN_MELODY (1 by ear, both voices, 2026-12-23; 0: off; per voice): which words of the phrase stand high comes from a small learned model
   // (melody_model.inc, tools/melody_train.py: words and their places in, pitch re the phrase out) in place of the rules'
   // choice. The rules keep the phrase's mean, its range, the shape inside a word and the last syllable (the ending).
   // The hand rules' syllable pitch agrees with the reference readings at r 0.48, the readings with each other at 0.66.
   {
-    static const VoiceKnob kMelodyV("EN_MELODY", 0.0f);
+    static const VoiceKnob kMelodyV("EN_MELODY", 1.0f);
     static const float kStep = param("EN_MELODY_STEP_ST", 7.0f);  // largest step between neighbouring syllables it may make
     static FILE* trace = std::getenv("PUHUJA_MELODY_TRACE") ? std::fopen(std::getenv("PUHUJA_MELODY_TRACE"), "w") : nullptr;
     const float mix = kMelodyV(synth_.female());
@@ -3532,9 +3594,9 @@ void EnglishReader::sayPhrase(char end) {
       }
     }
   }
-  // EN_ND_ELIDE 1 (0: off): the d of "and" before a word that begins with a consonant is not made ("and the" as "an' the");
+  // EN_ND_ELIDE (2 by ear, 2026-12-23; 0: off) 1: the d of "and" before a word that begins with a consonant is not made ("and the" as "an' the");
   // 2: that of any word-final nd ("find them", "around the"). The reference readings: no dip at all there (median 1-2 dB).
-  static const int kNdElide = static_cast<int>(param("EN_ND_ELIDE", 0.0f));
+  static const int kNdElide = static_cast<int>(param("EN_ND_ELIDE", 2.0f));
   if (kNdElide > 0) {
     static const uint8_t kD = tokenOf("D"), kN = tokenOf("N"), kHH = tokenOf("HH");
     for (size_t w = 0; w + 1 < phrase_.size(); ++w) {
@@ -3545,7 +3607,9 @@ void EnglishReader::sayPhrase(char end) {
       t.pop_back();
     }
   }
+  gTraceTiming = true;
   const std::vector<std::vector<float>> dur = durations();
+  gTraceTiming = false;
   // American flap: t or d after a vowel (or r) and before an unstressed
   // vowel in the same word ("city", "better", "water"): a quick voiced tap
   // instead of a full, aspirated t.

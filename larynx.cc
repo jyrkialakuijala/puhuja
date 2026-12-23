@@ -70,7 +70,7 @@ const float kSrcShelfDb = param("LARYNX_SRC_SHELF_DB", 7.4614304f), kSrcShelfHz 
 // ... a second shelf after it (a negative one above the first makes a broad mid lift), and the female voice's own
 // values (_F_; < -900 dB or <= 0 Hz: the male's). Cycle jitter for the female voice: LARYNX_CYCLE_JITTER_F (< 0: the male's).
 const float kSrcShelf2Db = param("LARYNX_SRC_SHELF2_DB", 6.0f), kSrcShelf2Hz = param("LARYNX_SRC_SHELF2_HZ", 4000.0f);
-const float kSrcShelfFDb = param("LARYNX_SRC_SHELF_F_DB", 0.0f), kSrcShelfFHz = param("LARYNX_SRC_SHELF_F_HZ", 0.0f);
+const float kSrcShelfFDb = param("LARYNX_SRC_SHELF_F_DB", 7.46f), kSrcShelfFHz = param("LARYNX_SRC_SHELF_F_HZ", 1875.0f);
 const float kSrcShelf2FDb = param("LARYNX_SRC_SHELF2_F_DB", 0.0f), kSrcShelf2FHz = param("LARYNX_SRC_SHELF2_F_HZ", 0.0f);
 const float kCycleJitterF = param("LARYNX_CYCLE_JITTER_F", 0.0f), kCycleShimmerF = param("LARYNX_CYCLE_SHIMMER_F", 0.0f);
 // Round AA (VQ2 agent29): a peaking filter (RBJ, LARYNX_SRC_DIP_DB at LARYNX_SRC_DIP_HZ, Q LARYNX_SRC_DIP_Q) after the

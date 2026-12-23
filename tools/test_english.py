@@ -42,11 +42,11 @@ GOLDEN = [
     ("Workers this year.", "kɜz ðɪs"),  # plural kept after -er
     ("Our neighbors have a big dog.", "hæv"),  # main verb have: full form
     ("They have been here.", "həv bɪn"),  # auxiliary: weak
-    ("The wind blew.", "wɪnd"),
+    ("The wind blew.", "wɪn bluː"),
     ("A new world.", "njuː"),  # Jyrki 2026-11-07: a short j in "new", not "noo"
     ("The city is better.", "sɪdi jɪz bɛdɜ"),  # no American flap since 2026-11-02 (kFlapping 0): the readers make a full t
-    ("$3.50 in the 1990s.", "θɹiː dɑlɜz ənd fɪfti sɛnts ɪn ðə naɪntiːnːaɪntiz"),
-    ("At -5 and 3/4.", "maɪnəs faɪv ənd θɹiː kwɔːɹdɜz"),
+    ("$3.50 in the 1990s.", "θɹiː dɑlɜz ən fɪfti sɛnts ɪn ðə naɪntiːnːaɪntiz"),
+    ("At -5 and 3/4.", "maɪnəs faɪv ən θɹiː kwɔːɹdɜz"),
     ("To assure the survival.", "tuː wəʃʊɹ"),  # w linking (heard as "to show" without it)
     # foreign phrases
     ('"Ich bin ein Berliner."', "ɪʃ bɪn aɪn bɛɹliːnɜ"),
@@ -57,11 +57,11 @@ GOLDEN = [
     # numbers
     ("In 1963.", "ɪnːaɪntiːn sɪksti θɹiː"),  # n + n across the words: one long n
     ("The 26th.", "ðə twɛnti sɪkθ"),  # s merges into θ
-    ("$5 and 10%.", "faɪv dɑlɜz ənd tɛn pɜsɛnt"),
+    ("$5 and 10%.", "faɪv dɑlɜz ən tɛn pɜsɛnt"),
     ("At 10:30 today.", "ætːɛn θɜːdi"),  # t + t: one long t  # times
     ("At 9:00 am.", "naɪn eɪ jɛm"),
     ("At 9:05 pm.", "naɪn oʊ faɪv piː jɛm"),
-    ("It costs £3.50.", "θɹiː paʊndz ənd fɪfti pɛns"),
+    ("It costs £3.50.", "θɹiː paʊndz ən fɪfti pɛns"),
     ("It costs €20.", "twɛnti juːɹoʊz"),
     ("Mail info@example.com today.", "ɪnfoʊ wəd ɪgzæmpl dɑːt kɑːm"),
     ("It is 5 km away.", "faɪv kəlɑmʌdɜz"),
