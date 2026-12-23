@@ -1678,10 +1678,10 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
   // from its place in the phrase, its last sound and its planned length; ridge fit to reference Kennedy readings, both sides
   // aligned alike. Function words keep their length, and so does the phrase: the content words share the same total time.
   static const float kCtx = param("EN_WORD_CONTEXT_LEN", 1.0f);
-  // EN_TIMING (0: off, 1: full; per voice): in its place, how long each word but the last lasts re the others comes from a small
+  // EN_TIMING (1 by ear, both voices, 2026-12-23; 0: off; per voice): in its place, how long each word but the last lasts re the others comes from a small
   // learned model (timing_model.inc, tools/melody_train.py --kind timing). The time of those words together stays, so the phrase is
   // no faster; the last word (the ending) stays; a factor is kept within EN_TIMING_MIN .. EN_TIMING_MAX.
-  static const VoiceKnob kTimingV("EN_TIMING", 0.0f);
+  static const VoiceKnob kTimingV("EN_TIMING", 1.0f);
   static const float kTimingMin = param("EN_TIMING_MIN", 0.65f), kTimingMax = param("EN_TIMING_MAX", 1.6f);
   static FILE* timingTrace = std::getenv("PUHUJA_TIMING_TRACE") ? std::fopen(std::getenv("PUHUJA_TIMING_TRACE"), "w") : nullptr;
   const float timing = kTimingV(synth_.female());
