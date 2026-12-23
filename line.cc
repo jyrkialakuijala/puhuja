@@ -1828,7 +1828,11 @@ float VocalTractLine::substep(float u0) {
           const float dGap = static_cast<float>(teethObsK_ - noiseKc_) * oral_.dx();
           wObs = sstep(0.25f, 0.70f, dGap) * (1.0f - sstep(2.6f, 4.2f, dGap)) * teethObsOn_;
         }
-        const float mainDrive = drive * dipGain * (1.0f - 0.10f * wObs);
+        float mainDrive = drive * dipGain * (1.0f - 0.10f * wObs);
+        if (hissFill_ > 1.0f) {
+          const float env = fricEnv * dipGain;
+          if (env > 0) mainDrive *= std::max(1.0f, hissFill_ / (1.0f + env * (hissFill_ - 1.0f) / hissFillMax_));
+        }
         oral_.addDipoleDrive(noiseK_, mainDrive * (1.0f - wOld));
         if (wOld > 0.001f) oral_.addDipoleDrive(moveFromK_, mainDrive * wOld);
         if (wObs > 0.01f) {

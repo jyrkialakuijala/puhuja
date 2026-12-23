@@ -3845,6 +3845,7 @@ static uint64_t eventFields(const Event& e) {
   bit(e.lineSublingual >= 0);
   bit(e.shFall >= 0);
   bit(e.hissDip >= 0);
+  bit(e.hissFill >= 0);
   return m;
 }
 
@@ -5654,8 +5655,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (xi == 0 && kFJetD >= 0) e.lineJetD = kFJetD;
         if (xi == 0 && kFLpr >= 0) e.lineFricLpr = kFLpr;
       }
-      const float fill = tract_ == Tract::Line ? weakFricGain(tok.ph) : 1.0f;
-      if (fill != 1.0f && e.lineFricMul != 0) e.lineFricMul = (e.lineFricMul < 0 ? 1.0f : e.lineFricMul) * fill;
+      if (tract_ == Tract::Line) e.hissFill = weakFricGain(tok.ph);
     }
     // A pause leaves the groove as it is: snapping ʃ's 2.5 cm groove to a
     // 1 cm one while the hiss still ran put a +14 dB blip at the end of
@@ -10191,11 +10191,17 @@ void Synth::planHissDip(float dip, double from, double end) {
   addEventAt(r);
 }
 
-// The hiss gain of f, v and connected th on top of their own (1: off), per voice. The dipole noise source (LINE_NOISE_DIPOLE,
+// The hiss gain of f, v and connected th and z on top of their own (1: off), per voice. The dipole noise source (LINE_NOISE_DIPOLE,
 // 2026-12-17) left them 20-40 dB weaker than the gains were tuned for.
+// A gain on the weak hiss only (TransmissionLine::setHissFill): the jets of these sounds vary by 30 dB with their neighbours,
+// and a plain gain that made a weak v audible blew up the first 5 ms of the s after it ("of science", +20 dB over the vowels).
+float Synth::hissFillMax() const {
+  static const VoiceKnob kMax("LINE_HISS_FILL_MAX", 1.0f);
+  return kMax(female_);
+}
 float Synth::weakFricGain(Ph ph) const {
-  static const VoiceKnob kF("LINE_F_FILL", 1.0f), kV("LINE_V_FILL", 1.0f), kTh("LINE_TH_FILL", 1.0f);
-  return ph == Ph::F ? kF(female_) : ph == Ph::VV ? kV(female_) : ph == Ph::TH && csSpeech_ ? kTh(female_) : 1.0f;
+  static const VoiceKnob kF("LINE_F_FILL", 1.0f), kV("LINE_V_FILL", 1.0f), kTh("LINE_TH_FILL", 1.0f), kZ("LINE_Z_FILL", 1.0f);
+  return ph == Ph::F ? kF(female_) : ph == Ph::VV ? kV(female_) : ph == Ph::TH && csSpeech_ ? kTh(female_) : ph == Ph::Z && csSpeech_ ? kZ(female_) : 1.0f;
 }
 
 void Synth::emitAffricateAt(const Token& tok, const Ph* next) {
@@ -11771,8 +11777,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       if (kLineThFricR != 1.0f) rel.lineFricMul = kLineThFricR;
     }
     if (tract_ == Tract::Line) {
-      const float fill = weakFricGain(*next);
-      if (fill != 1.0f && rel.lineFricMul > 0) rel.lineFricMul *= fill;
+      rel.hissFill = weakFricGain(*next);
     }
     {
       static const float kSNoiseLpR = param("LINE_S_NOISE_LP", 8000.0f), kShNoiseLpR = param("LINE_SH_NOISE_LP", 7000.0f);
@@ -13549,6 +13554,7 @@ float Synth::tick() {
     if (e.lineLevel > 0) lineLevelTarget_ = e.lineLevel;
     if (e.lineAspMul >= 0) lineAspMul_ = e.lineAspMul;
     if (e.lineFricMul >= 0) lineFricMul_ = e.lineFricMul;
+    if (e.hissFill >= 0) line_.setHissFill(e.hissFill, hissFillMax());
     if (e.hissDip >= 0) {
       hissDipTo_ = e.hissDip;
       hissDipStep_ = std::fabs(hissDipTo_ - hissDip_) / std::max(1.0f, msToSamples(e.hissDipMs, fs_));

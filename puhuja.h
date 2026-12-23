@@ -162,6 +162,7 @@ struct Event {
   float lineFricMul = -1;  // the slit noise gain factor on the line (v; < 0: unchanged)
   float hissDip = -1;    // the hiss while the tongue moves between two slits: to this share over hissDipMs (< 0: unchanged)
   float hissDipMs = 10;
+  float hissFill = -1;   // the gain on a weak hiss (< 0: unchanged; 1: none), up to LINE_HISS_FILL_MAX
   float lineLevel = -1;  // the prosodic level as a lung-pressure factor on the line (< 0: unchanged)
   float lineRaise = -1;  // the larynx raised by this many cm from this token on (< 0: unchanged)
   float lineSoft = -1, lineExtra = -1;  // a voiced closure's softness and extra length on the line (< 0: unchanged)
@@ -762,6 +763,7 @@ class Synth {
   void pushShaped(Ph ph, const Shape& s);  // push ph with s as its shape (the IPA reader's new sounds)
   void planHissDip(float dip, double from, double end);
   float weakFricGain(Ph ph) const;
+  float hissFillMax() const;
   void emitAffricateAt(const Token& tok, const Ph* next);  // a plosive released into its Shape::affricate fricative
   void emit(const Token& tok, const Ph* next);
   void emitPlosive(const Token& tok, const Ph* next);

@@ -8,6 +8,8 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <array>
+#include <initializer_list>
 #include <mutex>
 #include <unordered_map>
 
@@ -1736,6 +1738,8 @@ const char* const kPastCues[] = {"have", "has", "had", "was", "were", "been", "b
 
 std::vector<uint8_t> arpaTokens(const char* arpa);
 
+#include "melody_model.inc"  // namespace melody: the learned word melody (EN_MELODY)
+
 // Names of the letters, for spelling.
 const char* const kLetterNames[26] = {
     "EY1", "B IY1", "S IY1", "D IY1", "IY1", "EH1 F", "JH IY1", "EY1 CH", "AY1", "JH EY1",
@@ -2834,6 +2838,40 @@ void EnglishReader::sayPhrase(char end) {
     for (const char* o : {"the", "your", "my", "his", "her", "our", "their", "it", "this", "that"})
       if (phrase_[w + 1].text == o) phrase_[w].tokens.back() = kZ;
   }
+  // Readings that the next word or the phrase decides: "lead singer", "bass player", "minute amounts", "am content",
+  // "I read it yesterday".
+  {
+    auto in = [](const std::string& x, std::initializer_list<const char*> l) {
+      for (const char* c : l)
+        if (x == c) return true;
+      return false;
+    };
+    for (size_t w = 0; w < phrase_.size(); ++w) {
+      const std::string& x = phrase_[w].text;
+      if (phrase_[w].userGiven) continue;
+      const std::string next = w + 1 < phrase_.size() ? phrase_[w + 1].text : "", prev = w > 0 ? phrase_[w - 1].text : "";
+      if (x == "lead") {
+        const bool metal = in(next, {"pipe", "pipes", "paint", "poisoning", "bullet", "bullets", "weight", "weights", "acid", "shield", "ore", "glass"});
+        if (!metal && (in(next, {"singer", "role", "roles", "actor", "actress", "guitar", "guitarist", "vocals", "vocalist", "story", "author", "engineer", "time", "times", "designer", "developer"}) ||
+                       in(prev, {"the", "a", "his", "her", "their", "our", "its", "my", "your"})))
+          phrase_[w].tokens = arpaTokens("L IY1 D");
+      } else if (x == "bass") {
+        if (in(next, {"player", "players", "guitar", "guitars", "guitarist", "line", "lines", "drum", "drums", "clef", "voice", "note", "notes", "solo", "part", "singer"}))
+          phrase_[w].tokens = arpaTokens("B EY1 S");
+      } else if (x == "minute") {
+        if (in(next, {"amount", "amounts", "quantity", "quantities", "detail", "details", "difference", "differences", "particle", "particles", "trace", "traces", "change", "changes", "fraction", "fractions", "crack", "cracks"}))
+          phrase_[w].tokens = arpaTokens("M AY0 N UW1 T");
+      } else if (x == "content") {
+        if (in(prev, {"am", "i'm", "are", "you're", "we're", "they're", "is", "he's", "she's", "was", "were", "be", "been", "being", "feel", "feels", "felt", "seem", "seems", "seemed", "quite", "perfectly"}))
+          phrase_[w].tokens = arpaTokens("K AH0 N T EH1 N T");
+      } else if (x == "read" && in(prev, {"i", "you", "we", "they", "who", "people"})) {
+        for (size_t j = w + 1; j < phrase_.size(); ++j)
+          if (in(phrase_[j].text, {"yesterday", "ago"}) || (phrase_[j].text == "last" && j + 1 < phrase_.size() &&
+              in(phrase_[j + 1].text, {"night", "week", "month", "year", "summer", "winter", "time"})))
+            phrase_[w].tokens = arpaTokens("R EH1 D");
+      }
+    }
+  }
   for (size_t w = 0; w < phrase_.size(); ++w) {
     auto& t = phrase_[w].tokens;
     for (size_t i = 0; i < t.size(); ++i) {
@@ -3414,6 +3452,97 @@ void EnglishReader::sayPhrase(char end) {
           wordTempo_[w] *= std::max(0.80f, 1.0f - 0.05f * kStoryRubato);  // gentle cadence ritardando
         }
       }
+    }
+  }
+  // EN_MELODY (0: off, 1: full; per voice): which words of the phrase stand high comes from a small learned model
+  // (melody_model.inc, tools/melody_train.py: words and their places in, pitch re the phrase out) in place of the rules'
+  // choice. The rules keep the phrase's mean, its range, the shape inside a word and the last syllable (the ending).
+  // The hand rules' syllable pitch agrees with the reference readings at r 0.48, the readings with each other at 0.66.
+  {
+    static const VoiceKnob kMelodyV("EN_MELODY", 0.0f);
+    static const float kStep = param("EN_MELODY_STEP_ST", 7.0f);  // largest step between neighbouring syllables it may make
+    static FILE* trace = std::getenv("PUHUJA_MELODY_TRACE") ? std::fopen(std::getenv("PUHUJA_MELODY_TRACE"), "w") : nullptr;
+    const float mix = kMelodyV(synth_.female());
+    const size_t n = phrase_.size();
+    if ((mix > 0 || trace) && n >= 3 && syl.size() >= 4) {
+      std::vector<float> own(n, 0.0f);  // the rules' pitch of each word: its stressed syllable (none: the mean)
+      std::vector<int> nSyl(n, 0), at(n, -1);
+      for (const Syl& y : syl) {
+        own[y.word] += y.pitch;
+        if (y.stress == 1 && at[y.word] < 0) at[y.word] = nSyl[y.word];
+        ++nSyl[y.word];
+      }
+      for (size_t w = 0; w < n; ++w) own[w] /= static_cast<float>(std::max(nSyl[w], 1));
+      {
+        std::vector<char> seen(n, 0);
+        for (const Syl& y : syl)
+          if (y.stress == 1 && !seen[y.word]) own[y.word] = y.pitch, seen[y.word] = 1;
+      }
+      float mean = 0;
+      for (float v : own) mean += v / static_cast<float>(n);
+      int accents = 0, before = 0;
+      for (const Word& w : phrase_) accents += w.accent;
+      auto cap = [](size_t v, size_t m) { return static_cast<float>(std::min(v, m)) / static_cast<float>(m); };
+      std::vector<std::array<float, melody::kFeatures>> x(n);
+      for (size_t w = 0; w < n; ++w) {
+        const Word& d = phrase_[w];
+        const std::string& t = d.text;
+        x[w] = {d.accent ? 1.0f : 0.0f, cap(nSyl[w], 5), cap(std::max(at[w], 0), 3), cap(t.size(), 12), cap(w, 7), cap(n - 1 - w, 7),
+                static_cast<float>(w) / static_cast<float>(n - 1), cap(n, 20), end == ',' || end == ' ' ? 1.0f : 0.0f,
+                end == '.' || end == '!' ? 1.0f : 0.0f, end == '?' ? 1.0f : 0.0f, cap(phraseInSentence_, 3), cap(sentenceInParagraph_, 4),
+                d.repeat == 2 ? 1.0f : 0.0f, d.contrast ? 1.0f : 0.0f, isFunctionWord(t) ? 1.0f : 0.0f,
+                t.size() > 3 && t.compare(t.size() - 2, 2, "ly") == 0 ? 1.0f : 0.0f, cap(before, 5), cap(accents - before - d.accent, 5),
+                (own[w] - mean) / 6.0f};
+        before += d.accent;
+        if (trace) {
+          std::fprintf(trace, "%d\t%s", d.source, t.c_str());
+          for (float v : x[w]) std::fprintf(trace, "\t%.4f", v);
+          std::fprintf(trace, "\n");
+        }
+      }
+      if (trace) std::fprintf(trace, "\n"), std::fflush(trace);
+      if (mix > 0) {
+        std::vector<int> id(n);
+        for (size_t w = 0; w < n; ++w) id[w] = melody::wordId(phrase_[w].text);
+        std::vector<float> to(n);
+        for (size_t w = 0; w < n; ++w) to[w] = melody::pitchOf(x, id, w);
+        // At the rules' own mean and spread over the phrase (the spread's ratio held to 3: a flat prediction stays flat).
+        float a = 0, b = 0, aa = 0, bb = 0;
+        for (size_t w = 0; w + 1 < n; ++w) a += own[w], b += to[w];
+        const float m = static_cast<float>(n - 1);
+        a /= m, b /= m;
+        for (size_t w = 0; w + 1 < n; ++w) aa += (own[w] - a) * (own[w] - a), bb += (to[w] - b) * (to[w] - b);
+        const float k = std::min(std::sqrt(aa / std::max(bb, 1e-6f)), 3.0f);
+        const std::vector<Syl> rule = syl;
+        for (size_t j = 0; j + 1 < syl.size(); ++j) {
+          const size_t w = syl[j].word;
+          float d = mix * (a + k * (to[w] - b) - own[w]);
+          if (w + 1 == n) d *= 0.5f;  // the last word: half, its last syllable is the rules'
+          syl[j].pitch += d;
+          if (syl[j].end != Synth::kNoPitch) syl[j].end += d;
+        }
+        for (size_t j = 1; j + 1 < syl.size(); ++j) {
+          const float lim = std::max(kStep, std::fabs(rule[j].pitch - rule[j - 1].pitch));
+          const float over = std::fabs(syl[j].pitch - syl[j - 1].pitch) - lim;
+          if (over <= 0) continue;
+          const float back = syl[j].pitch > syl[j - 1].pitch ? -over : over;
+          syl[j].pitch += back;
+          if (syl[j].end != Synth::kNoPitch) syl[j].end += back;
+        }
+      }
+    }
+  }
+  // EN_ND_ELIDE 1 (0: off): the d of "and" before a word that begins with a consonant is not made ("and the" as "an' the");
+  // 2: that of any word-final nd ("find them", "around the"). The reference readings: no dip at all there (median 1-2 dB).
+  static const int kNdElide = static_cast<int>(param("EN_ND_ELIDE", 0.0f));
+  if (kNdElide > 0) {
+    static const uint8_t kD = tokenOf("D"), kN = tokenOf("N"), kHH = tokenOf("HH");
+    for (size_t w = 0; w + 1 < phrase_.size(); ++w) {
+      auto& t = phrase_[w].tokens;
+      const auto& n = phrase_[w + 1].tokens;
+      if (t.size() < 3 || t.back() != kD || t[t.size() - 2] != kN || n.empty() || isVowelToken(n[0]) || n[0] == kHH) continue;
+      if (phrase_[w].userGiven || (kNdElide < 2 && phrase_[w].text != "and")) continue;
+      t.pop_back();
     }
   }
   const std::vector<std::vector<float>> dur = durations();

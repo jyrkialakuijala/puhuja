@@ -74,6 +74,11 @@ chirpbase: puhuja
 poptest: puhuja
 	tools/venv/bin/python -I tools/closure_pops.py --check
 
+# Alternate glottal cycles that differ (a rough voice) and the click at an m's lip closure (tools/fold_guard.py; both went
+# through every other test in December 2026).
+foldtest: puhuja
+	tools/venv/bin/python -I tools/fold_guard.py --check
+
 # Are the samples those of a reference binary (default: the newest ref/opt/blend/puhuja-deployedNN)? For changes meant
 # to keep the sound (refactoring): "same" = no gate needed; "different" = a new sound, gate it (TUNING.md section 4).
 # Kennedy and a Finnish line, both voices, default parameters. make bitcheck BITREF=path/to/other/puhuja
@@ -103,4 +108,4 @@ asan: puhuja-asan
 quick: puhuja
 	@tools/check.sh test bitcheck
 check: puhuja
-	@tools/check.sh test bitcheck snaptest chirptest poptest asan
+	@tools/check.sh test bitcheck snaptest chirptest poptest foldtest asan
