@@ -160,6 +160,8 @@ struct Event {
   float lineFricReSmooth = -1;  // the frication jet's Re pulled this share toward its pitch-period mean (LINE_V_RE_SMOOTH; < 0: unchanged)
   float lineFricReMul = -1;  // the frication jet's Reynolds number x this (LINE_Z_RE_SCALE; < 0: unchanged)
   float lineFricMul = -1;  // the slit noise gain factor on the line (v; < 0: unchanged)
+  float hissDip = -1;    // the hiss while the tongue moves between two slits: to this share over hissDipMs (< 0: unchanged)
+  float hissDipMs = 10;
   float lineLevel = -1;  // the prosodic level as a lung-pressure factor on the line (< 0: unchanged)
   float lineRaise = -1;  // the larynx raised by this many cm from this token on (< 0: unchanged)
   float lineSoft = -1, lineExtra = -1;  // a voiced closure's softness and extra length on the line (< 0: unchanged)
@@ -758,6 +760,8 @@ class Synth {
 
   void pushCodepoint(uint32_t cp);
   void pushShaped(Ph ph, const Shape& s);  // push ph with s as its shape (the IPA reader's new sounds)
+  void planHissDip(float dip, double from, double end);
+  float weakFricGain(Ph ph) const;
   void emitAffricateAt(const Token& tok, const Ph* next);  // a plosive released into its Shape::affricate fricative
   void emit(const Token& tok, const Ph* next);
   void emitPlosive(const Token& tok, const Ph* next);
@@ -1011,6 +1015,7 @@ class Synth {
   bool hasPendingAspEnd_ = false;
   float lineAspMul_ = 1.0f;  // the glottal noise gain factor (a stop's puff)
   float lineFricFade_ = 1.0f;
+  float hissDip_ = 1.0f, hissDipTo_ = 1.0f, hissDipStep_ = 0.0f;  // Event::hissDip
   float lineFricMul_ = 1.0f;  // the slit noise gain factor (LINE_V_FRIC during a v)
   float thPauseCarry_ = -1.0f;  // the θ's hiss gain carried through the pause after it (LINE_TH_PAUSE_CARRY; < 0: none)
   bool thPauseLpr_ = false;  // the pause after a θ is low-passed (LINE_TH_PAUSE_LPR)

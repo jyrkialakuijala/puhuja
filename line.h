@@ -331,6 +331,7 @@ class VocalTractLine {
   // GAP agent29: the frication source's fade-out areas (LINE_FRIC_A0 / A1) x this for now (1: as set)
   void setSlitWiden(float w) { slitLogW_ = w > 0 && w != 1.0f ? std::log(w) : 0.0f; }
   // SH agent30: the frication source's fade-out window (LINE_FRIC_A0 .. A1 in log area) this many times as wide (1: as set)
+  void setHissDip(float g) { hissDip_ = g; }  // the hiss's share, after its envelope (a tongue moving between two slits)
   void setSlitSpan(float s) { slitSpan_ = s > 0 ? 1.0f / s : 1.0f; }
   // GAP agent29: the frication jet's critical Reynolds number x this for now (1: LINE_RE_CRIT)
   void setFricCritMul(float m) { critMulF_ = m > 0 ? m : 1.0f; }
@@ -439,6 +440,7 @@ class VocalTractLine {
   int lastNoiseK_ = -1, moveFromK_ = -1; float moveW_ = 0;
   float reLp_ = 0;  // LINE_NOISE_RE_MS: the jet's Reynolds number, low-passed
   float reMsNow_ = 0, reKNow_ = -1;  // GAP agent29 (setReMs)
+  float hissDip_ = 1.0f;
   float slitLogW_ = 0;  // GAP agent29 (setSlitWiden)
   float slitSpan_ = 1;  // SH agent30 (setSlitSpan; stored inverted)
   float critMulF_ = 1.0f;  // GAP agent29 (setFricCritMul)

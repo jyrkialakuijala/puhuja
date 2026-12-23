@@ -425,8 +425,11 @@ const float kLineTPuffFemale = param("LINE_T_PUFF_FEMALE", -1.0f);  // the femal
 const float kLineTPuffMedial = param("LINE_T_PUFF_MEDIAL", -1.0f);  // a word-medial t's puff (< 0: LINE_PUFF_MEDIAL)
 const float kLineTLiqVot = param("LINE_T_LIQ_VOT", 1.0798067f);           // a t before l r w j: the puff's hold x this
 const float kLineTLiqAsp = param("LINE_T_LIQ_ASP", 0.9229077f);           // ... and its noise x this
-const float kLineFinalTAsp = param("LINE_FINAL_T_ASP", -1.0f);      // a final t's release hiss (< 0: LINE_FINAL_ASP)
-const float kLineFinalTAspMs = param("LINE_FINAL_T_ASP_MS", -1.0f); // ... its length (< 0: LINE_FINAL_ASP_MS)
+const float kLineFinalTAsp = param("LINE_FINAL_T_ASP", 2.0f);      // a final t's release hiss (< 0: LINE_FINAL_ASP)
+const float kLineFinalTAspMs = param("LINE_FINAL_T_ASP_MS", 110.0f); // ... its length (< 0: LINE_FINAL_ASP_MS)
+// (final t defaults set, 2026-12-22: at the shared 1.04 x 60 ms the word test heard final t as d or deleted
+// it (Cart -> card, Hat -> had, Act -> at); at 2.0 x 110 ms the final-t list went 105/149 -> 121/149 male and
+// 126/149 -> 129/149 female, final k and the top-100 control unchanged or better; 150 ms measured no better.)
 const float kLineTRelShape = param("LINE_T_REL_SHAPE", 0.0f);       // an alveolar pinch after the release (the k g one's, at t's place; 0: off)
 const float kLineTRelMs = param("LINE_T_REL_MS", 25.0f);            // ... its length (ms)
 const float kLineTRelAc = param("LINE_T_REL_AC", 0.6f);             // ... its hump's area (cm^2)
@@ -3841,6 +3844,7 @@ static uint64_t eventFields(const Event& e) {
   bit(e.lineLateral >= 0);
   bit(e.lineSublingual >= 0);
   bit(e.shFall >= 0);
+  bit(e.hissDip >= 0);
   return m;
 }
 
@@ -5650,6 +5654,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (xi == 0 && kFJetD >= 0) e.lineJetD = kFJetD;
         if (xi == 0 && kFLpr >= 0) e.lineFricLpr = kFLpr;
       }
+      const float fill = tract_ == Tract::Line ? weakFricGain(tok.ph) : 1.0f;
+      if (fill != 1.0f && e.lineFricMul != 0) e.lineFricMul = (e.lineFricMul < 0 ? 1.0f : e.lineFricMul) * fill;
     }
     // A pause leaves the groove as it is: snapping ʃ's 2.5 cm groove to a
     // 1 cm one while the hiss still ran put a +14 dB blip at the end of
@@ -10112,6 +10118,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
     static const float kSmVEnd = param("TRANS_SM_VEND", 0.5f);
     if ((kSmConsMaskF & 64) && in.cls == Cls::Vowel && !chainV) transCons_.push_back({t0 + kSmVEnd * dur, t0 + dur});
   }
+  if (tract_ == Tract::Line && (tok.ph == Ph::SH || tok.ph == Ph::ZH) && next && (*next == Ph::DH || *next == Ph::TH)) {
+    static const float kShThDip = param("LINE_SH_TH_DIP", 1.0f);
+    planHissDip(kShThDip, t0, t0 + dur);
+  }
   phonemeStart_ = t0;
   timeline_ += dur;
   prevWasVowel_ = in.cls == Cls::Vowel;
@@ -10159,6 +10169,35 @@ void Synth::emit(const Token& tok, const Ph* next) {
 // same place: ʧ = closure + postalveolar burst + short ʃ, ʤ likewise with ʒ.
 // t͡s d͡z p͡f (Shape::affricate): the closure, then its release opens only to a fricative's narrow slit at the
 // same place, so the burst runs straight into the frication; the frication is shorter than a fricative's own.
+// Into a th the tongue slides from the slit of a ch, j or sh to the teeth with the hiss at full strength: a burst of
+// 10 ms, 5-19 dB over the sound before and up an octave (4 -> 7 kHz; "which this", 2026-12-23). The hiss goes to `dip`
+// (1: off) over the LINE_AFFR_TH_DIP_LEAD_MS before the th's move, waits while the tongue moves
+// (LINE_AFFR_TH_DIP_HOLD_MS) and is back over LINE_AFFR_TH_DIP_BACK_MS. from: the hiss's start, end: the th's.
+void Synth::planHissDip(float dip, double from, double end) {
+  if (dip >= 1.0f) return;
+  static const float kLeadMs = param("LINE_AFFR_TH_DIP_LEAD_MS", 20.0f), kHoldMs = param("LINE_AFFR_TH_DIP_HOLD_MS", 15.0f),
+                     kBackMs = param("LINE_AFFR_TH_DIP_BACK_MS", 20.0f);
+  const float ms = 0.001f * fs_;
+  const double move = end - 10.0 * ms;  // the th's events come this early
+  Event d{std::max(move - kLeadMs * ms, from + 10.0 * ms)};
+  d.ac = d.ag = d.an = -1;
+  d.hissDip = dip;
+  d.hissDipMs = static_cast<float>((move - d.t) / ms);
+  addEventAt(d);
+  Event r{move + kHoldMs * ms};
+  r.ac = r.ag = r.an = -1;
+  r.hissDip = 1.0f;
+  r.hissDipMs = kBackMs;
+  addEventAt(r);
+}
+
+// The hiss gain of f, v and connected th on top of their own (1: off), per voice. The dipole noise source (LINE_NOISE_DIPOLE,
+// 2026-12-17) left them 20-40 dB weaker than the gains were tuned for.
+float Synth::weakFricGain(Ph ph) const {
+  static const VoiceKnob kF("LINE_F_FILL", 1.0f), kV("LINE_V_FILL", 1.0f), kTh("LINE_TH_FILL", 1.0f);
+  return ph == Ph::F ? kF(female_) : ph == Ph::VV ? kV(female_) : ph == Ph::TH && csSpeech_ ? kTh(female_) : 1.0f;
+}
+
 void Synth::emitAffricateAt(const Token& tok, const Ph* next) {
   const Ph fric = static_cast<Ph>(tok.shape.affricate - 1);
   Token closure = tok;
@@ -10338,6 +10377,11 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
         r.lineFricMul = g0 * (1.0f + (kAffrOffFric - 1.0f) * k / 4.0f);
         addEventAt(r);
       }
+  }
+  // ... and into a th the hiss dips while the tongue moves (planHissDip).
+  if (tract_ == Tract::Line && next && (*next == Ph::DH || *next == Ph::TH)) {
+    static const float kThDip = param("LINE_AFFR_TH_DIP", 0.15f);
+    planHissDip(kThDip, tf0, timeline_);
   }
   afterChi_ = chInit_;
   lastChiFric_ = chRelFric_;
@@ -11726,6 +11770,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kLineThFricR = param("LINE_TH_FRIC", 0.304829854f);
       if (kLineThFricR != 1.0f) rel.lineFricMul = kLineThFricR;
     }
+    if (tract_ == Tract::Line) {
+      const float fill = weakFricGain(*next);
+      if (fill != 1.0f && rel.lineFricMul > 0) rel.lineFricMul *= fill;
+    }
     {
       static const float kSNoiseLpR = param("LINE_S_NOISE_LP", 8000.0f), kShNoiseLpR = param("LINE_SH_NOISE_LP", 7000.0f);
       static const float kSNoiseLpFR = param("LINE_S_NOISE_LP_FEMALE", 0.0f);
@@ -12667,8 +12715,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // as LINE_G_LIQ_SLIT_X: the release carries the liquid's) and into a pause (LINE_K_FINAL_SLIT_MS): the dictionary
   // heard initial kw kɹ kɝ as t / p / g 20-35 % ("Queens" -> twins, "Cross" -> gross), final k 17 % (after ɹ 57 %,
   // "Park" -> part); their releases had no velar 1.3-3 kHz burst (cross: 0.5-1 kHz, -20 dB; the reference 1.2 kHz -15).
-  static const float kKSlitLiqMs = param("LINE_K_SLIT_LIQ_MS", 0.0f), kKFinalSlitMs = param("LINE_K_FINAL_SLIT_MS", 30.0f),
+  static const float kKSlitLiqMs = param("LINE_K_SLIT_LIQ_MS", 0.0f), kKFinalSlitMs = param("LINE_K_FINAL_SLIT_MS", 5.0f),
                      kKFinalSlitA = param("LINE_K_FINAL_SLIT_A", 0.1f);
+  // (LINE_K_FINAL_SLIT_MS 30 -> 5, 2026-12-22: at 30 ms the slit smeared the final k's release and the word
+  // test heard it as t (Back -> add, Book -> boot, Cork -> court): the final-k list went 22/39 -> 29/39 male
+  // and 15/39 -> 25/39 female, final t and the top-100 control unchanged or better; 0 and 10 measured worse.)
   // (VELAR-L agent15 round N, lab; 0: off) the same slit for a word-initial kl kɹ only: LINE_VL_K_SLIT_MS.
   static const float kVlKSlitMs = param("LINE_VL_K_SLIT_MS", 0.0f);
   static const float kKwSlitMs = param("LINE_KW_SLIT_MS", 0.0f);  // (CL-INIT agent20 round R: see LINE_TR_SLIT_X; 0: off)
@@ -13498,6 +13549,10 @@ float Synth::tick() {
     if (e.lineLevel > 0) lineLevelTarget_ = e.lineLevel;
     if (e.lineAspMul >= 0) lineAspMul_ = e.lineAspMul;
     if (e.lineFricMul >= 0) lineFricMul_ = e.lineFricMul;
+    if (e.hissDip >= 0) {
+      hissDipTo_ = e.hissDip;
+      hissDipStep_ = std::fabs(hissDipTo_ - hissDip_) / std::max(1.0f, msToSamples(e.hissDipMs, fs_));
+    }
     if (e.lineFricMul >= 0 && std::getenv("PUHUJA_LINE_TRACE")) std::fprintf(stderr, "fricmul t %.3f mul %.3f\n", t_ / fs_, e.lineFricMul);
     if (e.lineFricFade >= 0) { lineFricFade_ = e.lineFricFade; line_.setFricFade(lineFricFade_); }
     if (e.lineFricReMul >= 0) line_.setFricReMul(e.lineFricReMul);
@@ -14243,6 +14298,10 @@ float Synth::tick() {
         if (kFallDb > 0) line_.setFallLimit(shFallT_ >= 0 ? kFallDb * (shFallCls_ > 1.1f ? kFallSh : 1.0f) : 0.0f, kFallFloor);
         if (kSpan != 1.0f) line_.setSlitSpan(shFallT_ >= 0 ? (shFallCls_ > 1.1f ? 1.0f + (kSpan - 1.0f) * kSpanSh : kSpan) : 1.0f);
       } }
+    if (hissDip_ != hissDipTo_) {
+      hissDip_ = hissDip_ < hissDipTo_ ? std::min(hissDipTo_, hissDip_ + hissDipStep_) : std::max(hissDipTo_, hissDip_ - hissDipStep_);
+    }
+    line_.setHissDip(hissDip_);
     if (gapT0_ >= 0 || gapFric != 1.0f || gapAsp != 1.0f)
       line_.setNoise(kLineFric * (kLineFricGlideMs > 0 ? lineFricMulS_ : lineFricMul_) * gapFric, kLineAsp * aspGate * lineAspMul_ * gapAsp, std::max(ag, 0.005f));
     else

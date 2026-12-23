@@ -1796,6 +1796,7 @@ float VocalTractLine::substep(float u0) {
         riseEnv_ = riseEnv_ < 0 || target <= riseEnv_ ? (riseEnv_ < 0 ? target * riseFloor_ : target) : std::min(target, std::max(riseEnv_ * riseMul_, target * riseFloor_));
         if (target > 0) fricEnv *= riseEnv_ / target;
       }
+      if (hissDip_ != 1.0f) fricEnv *= hissDip_;
       const float drive = fricEnv * noiseF;
       // When the source moves (a new constriction takes over, "forebears fought"), the old place keeps a share that
       // fades over LINE_NOISE_MOVE_MS (0: the source jumps), so the hiss's colour does not switch in one substep.
