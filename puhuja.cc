@@ -1483,6 +1483,20 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
   if (colour) { s->dHypoA += v[5]; s->dHypoL += v[6]; s->dFrontA += v[7]; s->dFrontL += v[8]; return; }
   s->xc = std::clamp(s->xc + v[0], 0.05f, 0.98f);
   s->ac *= std::exp(v[1]); s->aLip *= std::exp(v[2]); s->aOral *= std::exp(v[3]); s->aPharynx *= std::exp(v[4]);
+  // Three more of her offsets, for iː uː æ ɛ: the tract's length (cm, before her scale), the lip tube's length and the constriction's
+  // half-width (log multipliers); 0: off.
+  if (!fOn) return;
+  struct Extra { Ph p; float v[3]; };
+  static const Extra kExtra[] = {
+      {Ph::I, {param("LINE_VQF_2_LEN", 0.0f), param("LINE_VQF_2_LLIP", 0.0f), param("LINE_VQF_2_WC", 0.0f)}},
+      {Ph::U, {param("LINE_VQF_4_LEN", 0.0f), param("LINE_VQF_4_LLIP", 0.0f), param("LINE_VQF_4_WC", 0.0f)}},
+      {Ph::AE, {param("LINE_VQF_6_LEN", 0.0f), param("LINE_VQF_6_LLIP", 0.0f), param("LINE_VQF_6_WC", 0.0f)}},
+      {Ph::EH, {param("LINE_VQF_10_LEN", 0.0f), param("LINE_VQF_10_LLIP", 0.0f), param("LINE_VQF_10_WC", 0.0f)}}};
+  const float k = vqCsScale * vqfScale;
+  for (const Extra& e : kExtra) {
+    if (e.p != ph) continue;
+    s->length += k * e.v[0]; s->lLip *= std::exp(k * e.v[1]); s->wc *= std::exp(k * e.v[2]);
+  }
 }
 bool lineShapeOf(Ph ph, TractShape* out) {
   // w: u's shape; j: i's; l: the dark English l has the tongue back raised
