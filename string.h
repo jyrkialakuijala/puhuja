@@ -65,6 +65,16 @@ class StringFolds {
   float area_ = 0;  // the membranous part's open area (cm^2)
   bool wasOpen_ = false, closedNow_ = false;
   float closeFrac_ = 0;
+  // What follows from the slow inputs alone (tension, mass, voice, coupling, step): rebuilt when one of them changes, not in
+  // every substep.
+  struct Tables {
+    float q = -1, massX = -1, shear = -1, h = -1;
+    bool female = false, valid = false;
+    alignas(64) float mass[kLayers][kLanes], invMass[kLayers][kLanes], kWall[kLayers][kLanes], damp[kLayers][kLanes], kTotal[kLayers][kLanes];
+    float kString[kLayers], kShear[kLayers], cKv[kLayers], shearSym, B;
+  } tab_;
+  float restIn_ = 0, gapIn_ = 0;  // the inputs restW_ was built from
+  bool restValid_ = false;
   alignas(64) float prevBl_[kLanes] = {};     // previous-step Bl = L_g / h for conservative d(L_g u)/dt
   alignas(64) float prevBlOut_[kLanes] = {};  // previous-step Bl2 for heard-flow channel
 };

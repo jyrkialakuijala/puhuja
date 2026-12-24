@@ -235,10 +235,13 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   const float q = std::max(in.q, 0.2f);
   // Rest slit width per lane (both folds together), plus the posterior chink
   // on the last moving lane.
-  const float restMean = kRestScale * in.rest / kLength;  // area -> width
-  for (int l = 0; l < N; ++l)
-    restW_[l] = restMean * (kRestFront + (kRestBack - kRestFront) * (l - kFirst + 0.5f) * kMovingInv);
-  restW_[kLast] += in.gap / kSeg;
+  if (!restValid_ || in.rest != restIn_ || in.gap != gapIn_) {
+    restIn_ = in.rest, gapIn_ = in.gap, restValid_ = true;
+    const float restMean = kRestScale * in.rest / kLength;  // area -> width
+    for (int l = 0; l < N; ++l)
+      restW_[l] = restMean * (kRestFront + (kRestBack - kRestFront) * (l - kFirst + 0.5f) * kMovingInv);
+    restW_[kLast] += in.gap / kSeg;
+  }
   // Masses and stiffnesses. Stiffness ~ tension^2 (frequencies ~ tension).
   // Per layer: the lowest mode at w0 = 2 pi f0 q from the wall spring (share
   // kWallShare of m w0^2 per lane) and the string tension (the rest: a string
@@ -266,30 +269,39 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   // (pajupilli, singing: CHANGES.md 2026-11-26) lighter folds for a higher voice: every mass x in.mass (the
   // stiffnesses below follow, so the pitch stays the tension's to set). 1: the table itself, bit for bit.
   const float massX = in.mass > 0 ? in.mass : 1.0f;
-  Masses scaled;
-  if (massX != 1.0f)
-    for (int j = 0; j < L; ++j)
+  Tables& tab = tab_;
+  if (!tab.valid || q != tab.q || massX != tab.massX || in.shear != tab.shear || h != tab.h || in.female != tab.female) {
+    tab.valid = true, tab.q = q, tab.massX = massX, tab.shear = in.shear, tab.h = h, tab.female = in.female;
+    tab.B = kInertance * kMoving / h;
+    for (int j = 0; j < L; ++j) {
       for (int l = 0; l < N; ++l) {
-        scaled.mass[j][l] = masses.mass[j][l] * massX;
-        scaled.invMass[j][l] = masses.invMass[j][l] / massX;
+        tab.mass[j][l] = massX != 1.0f ? masses.mass[j][l] * massX : masses.mass[j][l];
+        tab.invMass[j][l] = massX != 1.0f ? masses.invMass[j][l] / massX : masses.invMass[j][l];
       }
-  const auto& mass = massX != 1.0f ? scaled.mass : masses.mass;
-  const auto& invMass = massX != 1.0f ? scaled.invMass : masses.invMass;
-  alignas(64) float kWall[L][N], damp[L][N];
-  float kString[L], kShear[L];
-  for (int j = 0; j < L; ++j) {
-    const float layerMass = massX * kMass * (j == 0 ? 1.0f - kTopMass : kTopMass);
-    const float stiff = j == 0 ? 1.0f : kTopStiff;
-    const float sqrt_stiff = j == 0 ? 1.0f : std::sqrt(kTopStiff);
-    const float meanMass = layerMass * kMovingInv;
-    kString[j] = (1.0f - kWallShare) * meanMass * w0 * w0 * stiff / (4.0f * s1 * s1);
-    kShear[j] = kShearRel(in.female) * kWallShare * meanMass * w0 * w0 * stiff;
-    if (in.shear != 1.0f) kShear[j] *= in.shear;  // (Input::shear: the layers moving as one edge)
-    for (int l = 0; l < N; ++l) {
-      kWall[j][l] = kWallShare * mass[j][l] * w0 * w0 * stiff;
-      damp[j][l] = 2 * mass[j][l] * w0 * sqrt_stiff;  // x zeta: critical for the lane's total stiffness
+      const float layerMass = massX * kMass * (j == 0 ? 1.0f - kTopMass : kTopMass);
+      const float stiff = j == 0 ? 1.0f : kTopStiff;
+      const float sqrt_stiff = j == 0 ? 1.0f : std::sqrt(kTopStiff);
+      const float meanMass = layerMass * kMovingInv;
+      const float kS = (1.0f - kWallShare) * meanMass * w0 * w0 * stiff / (4.0f * s1 * s1);
+      tab.kString[j] = kS;
+      tab.kShear[j] = kShearRel(in.female) * kWallShare * meanMass * w0 * w0 * stiff;
+      if (in.shear != 1.0f) tab.kShear[j] *= in.shear;  // (Input::shear: the layers moving as one edge)
+      for (int l = 0; l < N; ++l) {
+        tab.kWall[j][l] = kWallShare * tab.mass[j][l] * w0 * w0 * stiff;
+        tab.damp[j][l] = 2 * tab.mass[j][l] * w0 * sqrt_stiff;  // x zeta: critical for the lane's total stiffness
+        tab.kTotal[j][l] = tab.kWall[j][l] + 4.0f * kS * s1 * s1;  // the lane's share of the lowest mode's stiffness
+      }
+      // Kelvin-Voigt shear damping along the cord (STRING_KV_SHEAR), under the explicit step's limit for the lightest lane.
+      float minMassJ = tab.mass[j][kFirst];
+      for (int l = kFirst + 1; l <= kLast; ++l) minMassJ = std::min(minMassJ, tab.mass[j][l]);
+      tab.cKv[j] = std::min(kKvShear * kS / w0, 0.12f * minMassJ / h);
     }
+    // Symmetric inter-layer shear stiffness (Newton's 3rd law: F_{0->1} = -F_{1->0}) under STRING_PHYS_FSI.
+    tab.shearSym = kPhysFsi ? std::sqrt(tab.kShear[0] * tab.kShear[1]) : 0.0f;
   }
+  const auto& invMass = tab.invMass;
+  const auto& kWall = tab.kWall;
+  const auto& damp = tab.damp;
   closedNow_ = false;
   // The slit at each layer and lane: the rest width plus this fold's
   // displacement and its mirror image's.
@@ -324,7 +336,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   // Flow per lane channel: implicit step of Lg du/dt = drive - rho/2 u^2 / a^2
   // (u >= 0), each channel with kMoving times the glottal inertance (in
   // parallel they add up to it). The heard flow goes through the rounded area.
-  const float B = kInertance * kMoving / h;
+  const float B = tab.B;
   // All lanes at once, branch-free (2026-11-13: the lane-by-lane loop with its sqrt, divisions and branches was
   // ~10 % of a render): no libm calls, the sums in a second loop (no -ffast-math, so a sum in the loop would keep it
   // scalar). The two directions of the implicit step share one form: for C >= 0, 2 C / (B + sqrt(B^2 + 4 A C));
@@ -485,13 +497,11 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   alignas(64) float force[L][N];
   {
     const V16 x0 = loadRow(x_[0]), x1 = loadRow(x_[1]);
-    // Symmetric inter-layer shear stiffness (Newton's 3rd law: F_{0->1} = -F_{1->0}) under STRING_PHYS_FSI.
-    const float kShearSym = kPhysFsi ? std::sqrt(kShear[0] * kShear[1]) : 0.0f;
     for (int j = 0; j < L; ++j) {
       const V16 x = j == 0 ? x0 : x1, xo = j == 0 ? x1 : x0, gap = loadRow(g[j]), kW = loadRow(kWall[j]);
-      const float kS = kString[j], kSh = kPhysFsi ? kShearSym : kShear[j];
+      const float kS = tab.kString[j], kSh = kPhysFsi ? tab.shearSym : tab.kShear[j];
       const I16 touching = gap < 0;
-      const V16 kTotal = kW + 4.0f * kS * s1 * s1;  // the lane's share of the lowest mode's stiffness
+      const V16 kTotal = loadRow(tab.kTotal[j]);
       const float kColl = in.collision != 1.0f ? kCollision * in.collision : kCollision;  // (Input::collision: the contact softer or stiffer)
       V16 coll, zeta;
       if (kPhysFsi) {
@@ -536,10 +546,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
       if (kPhysFsi && kKvShear > 0.0f) {
         // Passive Kelvin-Voigt longitudinal viscoelastic shear damping along the cord,
         // replacing the ad-hoc post-step smoothers with a strictly dissipative force.
-        float minMassJ = mass[j][kFirst];
-        for (int l = kFirst + 1; l <= kLast; ++l) minMassJ = std::min(minMassJ, mass[j][l]);
-        const float cKv = std::min(kKvShear * kS / w0, 0.12f * minMassJ / h);
-        f += cKv * (fromLeft(vj) - 2.0f * vj + fromRight(vj));
+        f += tab.cKv[j] * (fromLeft(vj) - 2.0f * vj + fromRight(vj));
       }
       storeRow(force[j], f);
     }

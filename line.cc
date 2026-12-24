@@ -125,27 +125,27 @@ void TransmissionLine::hfLoss(int nb) {
   // Exact implicit backward-Euler convex update: unconditionally passive and stable for any gSqrt_.
   if (kSqrtLoss) {
     constexpr float kW1 = 0.78f, kW2 = 1.85f, kWSum = kW1 + kW2;
-    for (int k = 1; k < n_; ++k) {
-      const float g = gSqrt_[k];
-      if (g > 0.0f) {
-        const float uNew = (u_[k] + g * (kW1 * uSqrt1_[k] + kW2 * uSqrt2_[k])) / (1.0f + g * kWSum);
-        u_[k] = uNew;
-        uSqrt1_[k] += sqrtA1_ * (uNew - uSqrt1_[k]);
-        uSqrt2_[k] += sqrtA2_ * (uNew - uSqrt2_[k]);
-      }
+    // Whole blocks without a branch (a store under an if kept this loop scalar, 17 % of a render): where there is no loss
+    // (interface 0 and from n on gSqrt is 0) the old values are written back.
+    const float a1 = sqrtA1_, a2 = sqrtA2_;
+    for (int k = 0; k < nb; ++k) {
+      const float g = gSqrt_[k], u = u_[k], s1 = uSqrt1_[k], s2 = uSqrt2_[k];
+      const float uNew = (u + g * (kW1 * s1 + kW2 * s2)) / (1.0f + g * kWSum);
+      const bool loss = g > 0.0f;
+      u_[k] = loss ? uNew : u;
+      uSqrt1_[k] = loss ? s1 + a1 * (uNew - s1) : s1;
+      uSqrt2_[k] = loss ? s2 + a2 * (uNew - s2) : s2;
     }
   }
   // (setHfF2: a loss whose bandwidth grows as f^2, the flow diffusing along the line: u_k += D (u_{k-1} - 2 u_k + u_{k+1});
   // a mode of wavenumber 2 pi f / c decays at D (2 pi f dx / c)^2 per substep; no effect on a steady flow)
   if (hfF2Bw_ > 0) {
     const float w = 2.0f * kPiL * 8000.0f * dx_ / kC, d = std::min(0.4f, 2.0f * kPiL * hfF2Bw_ * dt_ / (w * w));
-    float prev = u_[0];
-    // Stop strictly before n_ so diffusion never corrupts u_[n_] (lips/glottis) or leaks into padded ghost cells.
-    for (int k = 1; k < n_; ++k) {
-      const float cur = u_[k];
-      u_[k] = cur + d * (prev - 2.0f * cur + u_[k + 1]);
-      prev = cur;
-    }
+    // Stop strictly before n_ so diffusion never corrupts u_[n_] (lips/glottis) or leaks into padded ghost cells. (All
+    // three flows are those before the step: from a copy, whole vectors at a time.)
+    alignas(64) float old[kMaxSections + kBlock];
+    for (int k = 0; k <= n_; ++k) old[k] = u_[k];
+    for (int k = 1; k < n_; ++k) u_[k] = old[k] + d * (old[k - 1] - 2.0f * old[k] + old[k + 1]);
   }
   if (hfK_ <= 0) return;
   for (int k = 1; k <= nb; ++k) {
@@ -160,15 +160,15 @@ void TransmissionLine::thermalLoss() {
   // Exact implicit backward-Euler convex update matching the 2-pole viscous sqrt(s) branch: unconditionally passive.
   if (!kThermalLoss) return;
   constexpr float kW1 = 0.78f, kW2 = 1.85f, kWSum = kW1 + kW2;
-  const int n = n_;
-  for (int k = 0; k < n; ++k) {
-    const float gt = gTh_[k];
-    if (gt > 0.0f) {
-      const float pNew = (p_[k] + gt * (kW1 * pTh1_[k] + kW2 * pTh2_[k])) / (1.0f + gt * kWSum);
-      p_[k] = pNew;
-      pTh1_[k] += sqrtA1_ * (pNew - pTh1_[k]);
-      pTh2_[k] += sqrtA2_ * (pNew - pTh2_[k]);
-    }
+  const int nb = blocks_ * kBlock;  // (whole blocks without a branch, as in hfLoss: gTh is 0 from n on)
+  const float a1 = sqrtA1_, a2 = sqrtA2_;
+  for (int k = 0; k < nb; ++k) {
+    const float gt = gTh_[k], p = p_[k], s1 = pTh1_[k], s2 = pTh2_[k];
+    const float pNew = (p + gt * (kW1 * s1 + kW2 * s2)) / (1.0f + gt * kWSum);
+    const bool loss = gt > 0.0f;
+    p_[k] = loss ? pNew : p;
+    pTh1_[k] = loss ? s1 + a1 * (pNew - s1) : s1;
+    pTh2_[k] = loss ? s2 + a2 * (pNew - s2) : s2;
   }
 }
 
@@ -180,6 +180,9 @@ void TransmissionLine::setHfLoss(float bandwidthHz, float cornerHz) {
 void TransmissionLine::init(float length, float fs, int sections) {
   fs_ = fs;
   dt_ = 1.0f / (kSubsteps * fs);
+  invDt_ = 1.0f / dt_;
+  lungShare_ = dt_ / 0.003f;
+  wallDirty_ = true;
   n_ = std::min(kMaxSections, std::max(2, static_cast<int>(std::floor(length * kCourant / (kC * dt_)))));
   // A fixed count (Jyrki: 64, four AVX-512 blocks) as long as it keeps the
   // Courant number under 0.98: at 48 kHz x 4 and 17.5 cm, 64 sections of
@@ -373,9 +376,8 @@ void TransmissionLine::setAreas(const std::vector<float>& a, bool glide) {
 }
 
 void TransmissionLine::coefficients() {
-  const float viscK = std::sqrt(kPiL * kViscousHz * kRho * kMu);  // sqrt(omega rho mu / 2)
+  static const float viscK = std::sqrt(kPiL * kViscousHz * kRho * kMu);  // sqrt(omega rho mu / 2)
   const float comp = kRho * kC * kC;
-  const float wDen = 1.0f / (1.0f + dt_ * kWallDamp * wallLoss_ * kWallMassInv);
   const float dtOverRhoDx = dt_ * invDx_ * (1.0f / kRho);
   const float halfDtOverDx = 0.5f * dt_ * invDx_;
   const float dtComp = dt_ * comp * invDx_;
@@ -468,10 +470,19 @@ void TransmissionLine::coefficients() {
   }
   // (gamma - 1) / sqrt(Pr) for warm humid exhaled air (~0.398 / sqrt(0.747) = 0.4605).
   constexpr float kThermalRatio = 0.4605f;
+  if (wallDirty_) {
+    wallDirty_ = false;
+    const float wDen = 1.0f / (1.0f + dt_ * kWallDamp * wallLoss_ * kWallMassInv);
+    for (int k = 0; k < n; ++k) {
+      const float lm = lossMul_[k] > 0.0f ? lossMul_[k] : 1.0f;
+      wA_[k] = lm == 1.0f ? wDen : 1.0f / (1.0f + dt_ * kWallDamp * wallLoss_ * lm * kWallMassInv);
+      wB_[k] = dt_ * kWallMassInv * wA_[k];
+    }
+    for (int k = n; k < nb; ++k) wA_[k] = wB_[k] = 0;
+  }
   if (oralWallProfile_) {
     for (int k = 0; k < n; ++k) {
       const float lm = lossMul_[k] > 0.0f ? lossMul_[k] : 1.0f;
-      const float wDenK = lm == 1.0f ? wDen : 1.0f / (1.0f + dt_ * kWallDamp * wallLoss_ * lm * kWallMassInv);
       cP_[k] = dtComp * invA_[k];
       const float perim = 2.0f * sqrtPi * sqrtA_[k];
       // Hard-palate roof is fixed-width rigid bone (~3.6 cm, capped at 55% of perimeter on narrow constrictions);
@@ -479,24 +490,19 @@ void TransmissionLine::coefficients() {
       const float pBone = std::min(0.55f * perim, 3.6f);
       sWall_[k] = (wallBase_[k] * perim - wallPal_[k] * pBone) * dx_;
       sWallRad_[k] = (radBase_[k] * perim - radPal_[k] * pBone) * dx_;
-      wA_[k] = wDenK;
-      wB_[k] = dt_ * kWallMassInv * wDenK;
       gTh_[k] = kThermalLoss ? (kThermalRatio * gK * lm * sqrtA_[k] * invA_[k]) : 0.0f;
     }
   } else {
     for (int k = 0; k < n; ++k) {
       const float lm = lossMul_[k] > 0.0f ? lossMul_[k] : 1.0f;
-      const float wDenK = lm == 1.0f ? wDen : 1.0f / (1.0f + dt_ * kWallDamp * wallLoss_ * lm * kWallMassInv);
       cP_[k] = dtComp * invA_[k];
       const float sw = 2.0f * sqrtPi * sqrtA_[k] * dx_ * wallSurfScale_;
       sWall_[k] = sw;
       sWallRad_[k] = sw;
-      wA_[k] = wDenK;
-      wB_[k] = dt_ * kWallMassInv * wDenK;
       gTh_[k] = kThermalLoss ? (kThermalRatio * gK * lm * sqrtA_[k] * invA_[k]) : 0.0f;
     }
   }
-  for (int k = n; k < nb; ++k) cP_[k] = sWall_[k] = sWallRad_[k] = wA_[k] = wB_[k] = gTh_[k] = 0;
+  for (int k = n; k < nb; ++k) cP_[k] = sWall_[k] = sWallRad_[k] = gTh_[k] = 0;
   // Lips: Flanagan's piston in a baffle, R_r = 128 rho c / (9 pi^2 A) and
   // L_r = 8 rho / (3 pi^2 a) in parallel. (Keep pure L_r so parallel R_r || L_r
   // radiation resistance Re{Z_rad} is not inflated by a series half-cell inertance.)
@@ -563,7 +569,7 @@ float TransmissionLine::substepSubglottal(float lungPressure, float uGlottis) {
     subRef_ = newRef;
   }
   const float dp = (lungPressure - subRef_) - p_[0];
-  lungDc_ += (dp - lungDc_) * (dt_ / 0.003f);  // the slow (DC) part of the pressure difference
+  lungDc_ += (dp - lungDc_) * lungShare_;  // the slow (DC) part of the pressure difference
   u_[0] = lungDc_ * kLungRInv + (dp - lungDc_) * a_[0] * (1.0f / (kRho * kC));
   if (kOriQuad) {
     for (int k = 1; k <= nb; ++k) {
@@ -701,7 +707,7 @@ float TransmissionLine::substep(float u0) {
       }
     }
     thermalLoss();
-    radiated_ = (uN_ - prevUN_) * (1.0f / dt_);
+    radiated_ = (uN_ - prevUN_) * invDt_;
     prevUN_ = uN_;
     u_[n] = uN_;
     return p_[0];
@@ -711,7 +717,7 @@ float TransmissionLine::substep(float u0) {
   // the inertance's stored flow drains.
   uL_ = lipOpen_ * (uL_ + lrInvDt_ * p_[n - 1]);
   uN_ = lipOpen_ * (p_[n - 1] * rrInv_ + uL_);
-  radiated_ = (uN_ - prevUN_) * (1.0f / dt_);
+  radiated_ = (uN_ - prevUN_) * invDt_;
   prevUN_ = uN_;
   u_[n] = uN_;
   // Walls, then continuity, over whole blocks (zero coefficients past n).

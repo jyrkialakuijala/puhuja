@@ -97,16 +97,17 @@ class TransmissionLine {
   // lung pressure (waves reaching it are absorbed), and the far end is the
   // glottis, whose flow uGlottis leaves the line; no lips. Returns the
   // pressure at the glottal end.
-  void setWallLoss(float mul) { wallLoss_ = mul; }
+  void setWallLoss(float mul) { wallDirty_ = wallDirty_ || mul != wallLoss_; wallLoss_ = mul; }
   void setWallSurfaceScale(float scale) { wallSurfScale_ = std::clamp(scale, 0.05f, 2.0f); coefficients(); }  // rigid bony wall scaling (e.g. nasal fossae)
   void setOralWallProfile(bool on);  // spatial hard-palate bone mask & external wall-radiation profile
   void setTeethInertance(int k0, float l0, float l1, bool glide = true);  // fractional-split Karal dental inertance (cm^-1)
   // Extra loss over sections [k0, k1): a soft closure (the lips' or tongue's
   // tissue damping the tube where it is shut). Takes effect at the next setAreas.
-  void setSectionLoss(int k0, int k1, float mul) { for (int k = 0; k < kMaxSections; ++k) lossMul_[k] = (k >= k0 && k < k1) ? mul : 1.0f; }
+  void setSectionLoss(int k0, int k1, float mul) { for (int k = 0; k < kMaxSections; ++k) lossMul_[k] = (k >= k0 && k < k1) ? mul : 1.0f; wallDirty_ = true; }
   void addSectionLoss(int k0, int k1, float mul) {
     const int lo = std::max(0, k0), hi = std::min(kMaxSections, k1);
     for (int k = lo; k < hi; ++k) lossMul_[k] = std::max(lossMul_[k], mul);
+    wallDirty_ = true;
   }
   void setViscLoss(float mul) { viscLoss_ = mul; }
   void setHfLoss(float bandwidthHz, float cornerHz);  // the losses that grow with frequency (after init)
@@ -197,6 +198,8 @@ class TransmissionLine {
   // (under ~0.03 cm^2) is sealed; a labial fricative's 0.1 cm^2 radiates.
   float lipOpen_ = 1, lipDecay_ = 1;
   bool subglottal_ = false;
+  bool wallDirty_ = true;  // wA_ and wB_ follow wallLoss_ and lossMul_ alone: rebuilt by coefficients() when one was set
+  float invDt_ = 0, lungShare_ = 0;  // 1 / dt, dt / 3 ms
   float wallLoss_ = 1.0f;  // multiplies the wall damping (set before the areas)
   alignas(64) float lossMul_[kMaxSections] = {};  // per-section multiplier of the viscous and wall losses (1 = none; 0 is treated as 1)
   float viscLoss_ = 1.0f;  // multiplies the viscous series loss
