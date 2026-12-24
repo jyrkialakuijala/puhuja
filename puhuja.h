@@ -99,6 +99,7 @@ struct Keyframe {
   double t;  // time in samples
   bool vowel = false;  // a vowel's target
   bool edge = false;   // a held target's edge: not a formant point (see splineAt)
+  bool sung = false;   // part of a sung note (its f0 spline kept monotone, SUNG_F0_MONOTONE: no overshoot at a long note's onset)
   float f0Mod = 1;     // micro-intonation on top of the pitch line
   Ph ph = Ph::Stop;    // the phoneme it belongs to (the sentence planner's demands)
 };
@@ -285,6 +286,21 @@ class Synth {
   void setSungNasalLead(float ms) { sungNasalLeadMs_ = ms; }
   // The corner of Expr::tilt's shelf on the folds' flow (Hz; pajupilli, 2026-12-07: the colour by the level).
   void setTiltHz(float hz) { tiltHz_ = hz; }
+  // (from pajupilli's copy, singing, 2026-12-14) The folds' layers' coupling x shearX for this voice
+  // (LarynxControl::shearX): a singer's, stiffer than speech's. 1: as built.
+  void setFoldShear(float shearX) { foldShear_ = shearX; }
+  // (from pajupilli's copy, singing, 2026-12-19) The glottal slit's viscous drag x this for this voice
+  // (LarynxControl::viscousX; 1: as speech has it).
+  void setGlottalViscosity(float x) { glottalViscous_ = x; }
+  // (from pajupilli's copy, singing, 2026-12-18) The per-cycle jitter and shimmer (the voice's cycleJitter and
+  // cycleShimmer) x these for this voice: a trained singer's cycles vary far less than speech's. 1, 1: speech's.
+  void setCycleVariation(float jitterX, float shimmerX) { cycleJitterX_ = jitterX, cycleShimmerX_ = shimmerX; }
+  // (from pajupilli's copy, singing, 2026-12-14) A vowel asks for its own shape over a share of its length (0.3 to
+  // 0.7 of it) and leans toward the next consonant over its last third (TRANS_ANT_FROM): speech's, where a vowel is
+  // 60 to 200 ms. A sung vowel longer than `refMs` keeps the edges of one that long, in ms: its shape asked for from
+  // 0.3 x refMs after its beginning to 0.3 x refMs before its end, the lean toward the consonant over the last
+  // (1 - TRANS_ANT_FROM) x refMs. 0: speech's shares whatever the length.
+  void setSungVowelEdges(float refMs) { sungVowelRefMs_ = refMs; }
   // (pajupilli, singing: CHANGES.md 2026-11-25) What the singer knows of the folds' tension by pitch, so a note
   // starts near its pitch and the controller (the ear) only trims: x[i] multiplies the tension at loHz x 2^(i/12),
   // between the entries by the pitch's logarithm, the end ones beyond. Empty: nothing known (1).
@@ -1116,6 +1132,7 @@ class Synth {
   double kLookAheadSamples_ = 0;  // how far ahead the targets are read
   float pitchFlowMin_ = -1;  // (setPitchFlowMin)
   float sungNasalLeadMs_ = 0;  // (setSungNasalLead)
+  float sungVowelRefMs_ = 0;  // (setSungVowelEdges)
   float firstBreathMs_ = -1;  // (setFirstBreath)
   float firstBreathHoldMs_ = 0;  // (setFirstBreath)
   float pitchControl_ = -1, pitchLearnVib_ = -1;  // (setPitchControl; < 0: the speaker's)
@@ -1138,6 +1155,9 @@ class Synth {
   float exprThin_ = 0, exprSqueeze_ = 0;  // (Expr::thin, Expr::squeeze)
   float planPitchVmax_ = -1;  // (setPitchSpeed)
   float exprTilt_ = 0, tiltHz_ = 1200;  // (Expr::tilt, setTiltHz)
+  float foldShear_ = 1;  // (setFoldShear)
+  float glottalViscous_ = 1;  // (setGlottalViscosity)
+  float cycleJitterX_ = 1, cycleShimmerX_ = 1;  // (setCycleVariation)
   float exprOpen_ = 0, exprAdduct_ = 1, exprNeutral_ = 0, exprFront_ = 0, exprTall_ = 0;
   float creakTarget_ = 0, creakNow_ = 0, kCreakFollow_ = 0;  // creaky irregularity
   float liqShelfNow_ = 0, liqShelfTarget_ = 0;  // LIQ agent31: extra source shelf share in an ɹ / l (LIQ_R_SHELF ...)

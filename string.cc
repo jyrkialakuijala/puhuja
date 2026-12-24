@@ -380,7 +380,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
     // laminar Poiseuille viscous drag over narrow slit throat kLayer (with mucosal floor 0.001 cm^2),
     // and implicit Schur tract wave impedance (on both LHS and RHS so DC is unbiased).
     constexpr float kPoisCoeff = 12.0f * kMuAir * kLayer * kSeg * kSeg;
-    const float poisScale = kPhysFsi ? kPoiseuille * kPoisCoeff : 0.0f;
+    const float poisScale = kPhysFsi ? kPoiseuille * kPoisCoeff * in.viscous : 0.0f;  // (Input::viscous: a singer's)
     for (int l = 0; l < N; ++l) {
       const bool moving = l >= kFirst && l <= kLast;
       const float a = aMin[l];

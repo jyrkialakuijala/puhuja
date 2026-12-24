@@ -613,7 +613,7 @@ constexpr float kVoicedHLength = 0.65f;  // h between voiced sounds
 const float kFLength = param("kFLength", 1.4f);
 
 #include "timing_model.inc"  // namespace timing: the learned word lengths (EN_TIMING)
-static bool gTraceTiming = false;  // only the durations that are spoken, not the breath plan's
+static thread_local bool gTraceTiming = false;  // (per thread: several voices read at once) only the durations that are spoken, not the breath plan's
 
 std::vector<std::vector<float>> EnglishReader::durations() const {
   std::vector<std::vector<float>> out(phrase_.size());
