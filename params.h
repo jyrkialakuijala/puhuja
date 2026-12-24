@@ -97,7 +97,15 @@ inline const ParamFiles& paramFiles() {
             while ((ch = std::fgetc(fp)) != EOF && ch != '\n') {}
           }
           if (line[0] == '#') continue;  // "# cost 0.0391... stops-c32-mf": the optimizer's header
-          if (std::sscanf(line, "%63s %lf", name, &v) == 2) {
+          char value[64];
+          const int fields = std::sscanf(line, "%63s %63s", name, value);
+          if (fields < 1) continue;  // an empty line
+          char* end = value;
+          v = fields == 2 ? std::strtod(value, &end) : 0;
+          if (fields < 2 || end == value || *end) {  // ("NAME = 1", "NAME 0.5x": the default would play as if it were the trial)
+            line[std::strcspn(line, "\r\n")] = 0;
+            std::fprintf(stderr, "puhuja: warning: %s: not a \"NAME value\" line (ignored): %s\n", files[i].c_str(), line);
+          } else {
             std::string s(name);
             const size_t at = s.size() > 2 ? s.size() - 2 : 0;
             if (at > 0 && s[at] == '@' && (s[at + 1] == 'f' || s[at + 1] == 'm'))
@@ -190,7 +198,15 @@ inline float param(const char* name, float def, bool female) {
   if (it != pf.voice[female].end()) return it->second;
   it = pf.plain.find(name);
   if (it != pf.plain.end()) return it->second;
-  if (const char* v = std::getenv(name)) return std::strtof(v, nullptr);
+  if (const char* v = std::getenv(name)) {
+    char* end = nullptr;
+    const float x = std::strtof(v, &end);
+    if (end != v && !*end) return x;
+    static std::mutex mu;
+    static std::set<std::string> told;
+    std::lock_guard<std::mutex> lock(mu);
+    if (told.insert(name).second) std::fprintf(stderr, "puhuja: warning: %s=%s in the environment is not a number (ignored)\n", name, v);
+  }
   return tunedDefault(name, def, female);
 }
 

@@ -5515,11 +5515,15 @@ void Synth::emit(const Token& tok, const Ph* next) {
                           : tok.ph == Ph::L ? kLineLHw : 1.0f;
     e.lineLip = postCustom ? 0.0f : (zhOwn && kLineZhLip >= 0 ? kLineZhLip : post ? kLinePostLip : 0.0f);
     static const float kLineZJetD = param("LINE_Z_JET_D", 0.0f), kLineZLpr = param("LINE_Z_LPR", 0.0f);  // z's jet and band (0: the shared ones; lab 2026-11-11)
+    // LINE_S_JET_D (cm, 0: off, from the slit's area as before): a jet of fixed thickness for s, as ʃ has: its hiss then keeps its colour
+    // while the slit opens and closes (it peaks at 9 kHz and more and sweeps; the reference readings 4.2-8.8 kHz).
+    static const float kLineSJetD = param("LINE_S_JET_D", 0.0f);
     e.lineJetD = tok.ph == Ph::Z && kLineZJetD > 0 ? kLineZJetD
                  : bilabialFric ? 0.24f
                  : tok.ph == Ph::F ? (curStress_ ? kLineFJetD : kLineFJetDUnstr)
                  : tok.ph == Ph::VV ? kLineVJetD
                  : zhOwn && kLineZhJetD >= 0 ? kLineZhJetD
+                 : tok.ph == Ph::S && kLineSJetD > 0 ? kLineSJetD
                  : post ? kLinePostJetD : 0.0f;
     if (post) e.lineJetMix = kLinePostJetMix, e.lineSlitScale = kLinePostSlitScale, e.lineJetSmoothMs = kLinePostStSmoothMs, e.lineJetFcMin = kLinePostFcMin, e.lineJetFcMax = kLinePostFcMax;
     if (zhOwn && kLineZhSlit >= 0) e.lineSlitScale = kLineZhSlit;
@@ -11410,6 +11414,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       close.lineFricFade = 0.2f;  // no hiss through the touch (its 0.05 cm^2 is a fricative's slit)
     }
   }
+  // LINE_T_GLOT_AC (cm^2, 0: off): the t's of LINE_T_GLOT_CS touch without sealing, as a tap does, so the voice goes on faintly
+  // through them ("that we": sealed, the level fell 44-51 dB; the reference readings 18).
+  static const float kTGlotAc = param("LINE_T_GLOT_AC", 0.0f);
+  if (tGlotCs && kTGlotAc > 0) {
+    close.ac = kTGlotAc;
+    close.lineFricFade = 0.2f;
+  }
   if (ldSeal) close.lineFricFade = kLdSealFade;  // (LINE_LD_SEAL_FADE, above)
   // D agent9 round J lab knobs (0 / < 0: off), by the d's context (english.cc Shape::dctx): a d between a vowel and an
   // unstressed vowel (1: "reader", "lady") held with a slit of LINE_D_VV_AC cm^2 (the voice runs through: the reference's
@@ -14596,6 +14607,11 @@ float Synth::tick() {
       lc.ag *= std::max(0.0f, 1.0f + kCrEndAg * endE_ + kCrOnAg * onO_);
       lc.diplo = kCrEndDiplo * endE_;
     }
+    // The creak's irregular cycles on the string folds: LINE_CREAK_JITTER only scales the slow micro variation, which these folds
+    // have none of (kBlockMicroScale 0), so their creak was regular. Tension and pressure deviations per cycle at full creak, as
+    // LINE_FRY_JIT and _SHIM have them for a singer's fry. 0: as before.
+    static const float kCreakCycleJit = param("LINE_CREAK_CYCLE_JIT", 0.0f), kCreakCycleShim = param("LINE_CREAK_CYCLE_SHIM", 0.0f);
+    lc.creakJ += kCreakCycleJit * creakNow_, lc.creakS += kCreakCycleShim * creakNow_;
     if (diploX_ + exprGrit_ > 0) lc.diplo = std::max(lc.diplo, diploX_ + exprGrit_);  // (setDiplo: a singer's faint subharmonic; Expr::grit: a growl on a vowel)
     if (tract_ == Tract::Line) line_.setFalseFoldConstr(exprGrit_);
     if (!expr_.empty() && exprFry_ > 0.001f) {  // (Expr::fry: the creaky mechanism, M0; CHANGES.md 2026-12-10)

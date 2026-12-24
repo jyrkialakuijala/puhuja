@@ -1,8 +1,9 @@
 # puhuja
 
-A streaming formant speech synthesizer with a physical vocal-fold source,
-written in C++17. It reads Finnish (or IPA) and English text and writes
-mono float32 audio at 48 kHz.
+A streaming speech synthesizer that computes the vocal folds and the vocal
+tract as physics, written in C++17. It reads Finnish (or IPA), English and
+some twenty other languages and varieties (`-lang`) and writes mono float32
+audio at 48 kHz.
 
 - Voice source: physical vocal-fold models (two-mass, grid, block and
   string folds, plus a drawn pulse on the two-mass folds), or simpler
@@ -14,6 +15,9 @@ mono float32 audio at 48 kHz.
 - English: on-the-fly grapheme-to-phoneme conversion (a compressed table
   built from CMUdict plus letter rules), text normalisation (numbers,
   currency, dates, abbreviations) and rule-based prosody.
+- Your own pronunciations: `-dict FILE`, or `[[HH AH0 L OW1]]` in the text.
+- Two voices at once (`-duet`), a reference reading's rhythm, pitch and
+  level (`-prosody`), and a small room around the voice (`-dry`: none).
 - Streaming: text can be fed in pieces; audio comes out as it is ready.
 
 ## Build
@@ -29,6 +33,12 @@ mono float32 audio at 48 kHz.
 
 `./puhuja -h` lists the options (female voice, pitch, rate, voice source,
 phoneme timings).
+
+## Test
+
+    make test       # command line, English, streaming in pieces
+    make linetest   # the vocal tract against tube theory
+    make asan       # memory and undefined behaviour
 
 ## License
 

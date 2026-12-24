@@ -86,6 +86,16 @@ BITREF ?= $(shell ls ref/opt/blend/puhuja-deployed[0-9]* 2>/dev/null | sort -V |
 bitcheck: puhuja
 	@tools/bitcheck.sh "$(BITREF)"
 
+# CPU time against a reference binary, in alternating pairs (tools/bench.py): make bench BITREF=path/to/other/puhuja
+bench: puhuja
+	python3 -I tools/bench.py "$(BITREF)"
+
+# The transmission line's resonances against tube theory (tests/linetest.cc).
+tests/linetest: tests/linetest.cc line.cc line.h tract.cc tract.h fastmath.h rng.h params.h Makefile
+	$(CXX) $(CXXFLAGS) -o $@ tests/linetest.cc line.cc tract.cc
+linetest: tests/linetest
+	@PUHUJA_PARAMS=/dev/null tests/linetest
+
 # Memory and undefined-behaviour check: an AddressSanitizer + UBSan build reads Kennedy's first paragraph (whole and 7 bytes at a time),
 # a Finnish text and a word list through -g2p, both voices and the grid source, in parallel (~50x slower than
 # ./puhuja: a few minutes). Any report fails the target.
@@ -105,7 +115,9 @@ asan: puhuja-asan
 
 # Every check in one table (tools/check.sh; ideas 277, 283), keeping going after a failure; logs in ref/check/.
 # quick: under a minute, for every edit. check: minutes, before a deploy or a push of sound changes.
+# bitcheck only when BITREF names the binary to compare with: after an accepted sound change an old one always differs.
+GIVEN_BITCHECK = $(if $(filter command environment,$(firstword $(origin BITREF))),bitcheck)
 quick: puhuja
-	@tools/check.sh test bitcheck
+	@tools/check.sh test linetest $(GIVEN_BITCHECK)
 check: puhuja
-	@tools/check.sh test bitcheck snaptest chirptest poptest foldtest asan
+	@tools/check.sh test linetest $(GIVEN_BITCHECK) snaptest chirptest poptest foldtest asan

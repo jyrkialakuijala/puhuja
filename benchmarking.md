@@ -12,8 +12,8 @@ or by fitting to reference readings, and the comments explain them in those term
 
 A speech recognizer listens to puhuja's renders: faster-whisper `medium.en` on the GPU (stt/venv, `--device`,
 about 0.06 s per clip; runs share the GPU through `GPU_SLOTS=4 tools/gpu_slot.sh`). The recognizer gets no prompt
-and no context. A word counts as right when the transcript is that word or a homophone (the same
-`puhuja -g2p` pronunciation).
+and no context. A word counts as right when the transcript is that word, by
+spelling; `tools/gate_paired.py --homophones` also counts a homophone (the same `puhuja -g2p` pronunciation).
 
 - **Dictionary test** (`tools/dict_rank.py`): ref/survey/words15k.txt, 14646 words in frequency order. Each word
   is rendered as its own line, `Word.`, in both voices. The list is shuffled with a seed (randomized order), and the
@@ -29,8 +29,8 @@ and no context. A word counts as right when the transcript is that word or a hom
   the last 40 runs). Words that are always right, never right, or flip at random add only noise. The knob searches
   score the 2490 responsive dictionary words and 724 responsive pairs.
 - **Noise**: a single full run (dictionary + pairs) is noisy by about +-90 words; the average of two runs in
-  different word orders by about +-65. About a quarter of the dictionary test's "errors" are homophones or spelling
-  variants. A paired comparison of two binaries (`tools/gate_paired.py`, won / lost words) has sd = sqrt(won + lost).
+  different word orders by about +-65. About 13 % of the dictionary test's "errors" are homophones (2026-12-24: 41702
+  of 58584 right by spelling is 43884 by sound, 42089 is 44321); more are spelling variants. A paired comparison of two binaries (`tools/gate_paired.py`, won / lost words) has sd = sqrt(won + lost).
 - **Context errors** (`tools/context_errors.py`, tables in ref/whisper/ctx/): dictionary errors per 17-bit phoneme
   context. Excess errors (errors minus n x the reference voices' error rate on the same words) rank which phoneme
   and context to work on next.

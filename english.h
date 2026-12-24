@@ -55,6 +55,7 @@ class EnglishReader {
  private:
   bool endWord();
   void closeQuote();
+  bool scaleFollows() const;
   void addWord(const std::string& word);
   bool expandAbbreviation(bool bare, bool singleLetter, const std::string& rawWord, size_t beforePhrase);
   int phraseSyllables() const;
@@ -105,6 +106,7 @@ class EnglishReader {
   int wordCaps_ = 0;       // capital letters in the word being read
   bool capsWord_ = false;  // the word being added was written in capitals
   bool sentenceEnded_ = false;  // the last mark was . ! ? (a line end then ends a paragraph)
+  char lastMark_ = 0;           // ... and which of them
   bool breathBeforeNext_ = false;
   std::vector<std::string> prevPhraseWords_;  // accented words of the sentence's previous phrase
   bool prevPhraseHadNot_ = false;             // ... and whether it had "not"/"never"  // a sentence ended: breathe when the next starts
@@ -120,6 +122,10 @@ class EnglishReader {
   size_t lastWordStart_ = 0;  // phrase_ index where the last addWord() started
   bool inQuote_ = false;      // inside a quotation (dialogue)
   bool speechTag_ = false;    // the next phrase follows a closed quotation ("said Mum")
+  bool inParen_ = false;      // inside a parenthesis
+  bool parenEnds_ = false;    // it closed just before the mark that ends its phrase: "(in Oslo)."
+  int heldCurrency_ = 0;      // "$5 million": the currency to say after "million" (as dollarNext_)
+  bool perNext_ = false;      // "km/h": the next unit is "per" one
   bool flushing_ = false;     // flush(): the held-back last word is read now
   std::string word_;    // letters of the word being read
   std::string digits_;  // digits of the number being read

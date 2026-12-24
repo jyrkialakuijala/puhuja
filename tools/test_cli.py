@@ -167,6 +167,76 @@ class CliTests(unittest.TestCase):
             self.assertIn(b"TOTALLY_MISSPELLED_KNOB", result.stderr)
             self.assertNotIn(b"LINE_ROOM_TONE", result.stderr)
 
+    def run_cli(self, *args, text="", **env):
+        return subprocess.run([BIN, *args], input=text.encode(), capture_output=True,
+                              env=dict(os.environ, **{"PUHUJA_PARAMS": os.devnull, **env}))
+
+    def test_unusable_params_are_reported(self):
+        # An unreadable file or a line that is no "NAME value" used to render the defaults without a word.
+        result = self.run_cli("-en", "-r", "Hello.", PUHUJA_PARAMS="/nonexistent/p.params")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b"/nonexistent/p.params", result.stderr)
+        self.assertEqual(result.stdout, b"")
+        plain = self.run_cli("-en", "-r", "Hello.")
+        self.assertEqual((plain.returncode, plain.stderr), (0, b""))
+        with tempfile.TemporaryDirectory() as tmp:
+            params = Path(tmp) / "p.params"
+            for line in ("kMasterGain = 1", "kMasterGain 0.5x", "kMasterGain"):
+                with self.subTest(line=line):
+                    params.write_text(f"# a comment\n\n{line}\n")
+                    result = self.run_cli("-en", "-r", "Hello.", PUHUJA_PARAMS=str(params))
+                    self.assertIn(line.encode(), result.stderr)
+                    self.assertEqual(result.stdout, plain.stdout)
+        result = self.run_cli("-en", "-r", "Hello.", kMasterGain="loud")
+        self.assertIn(b"kMasterGain=loud", result.stderr)
+        self.assertEqual(result.stderr.count(b"kMasterGain"), 1)
+        self.assertEqual(result.stdout, plain.stdout)
+
+    def test_invalid_numbers(self):
+        for args, env in ((["-chunk", "x"], {}), (["-chunk", "-3"], {}), (["-chunk-seed", "1x"], {}), ([], {"PUHUJA_SEED": "one"}),
+                          ([], {"PUHUJA_NOSE": "big"}), ([], {"PUHUJA_STOP_AFTER": "soon"})):
+            with self.subTest(args=args, env=env):
+                self.assertEqual(self.run_cli("-en", "-r", *args, text="Hello.", **env).returncode, 2)
+
+    def test_side_file_failure_keeps_the_audio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = Path(tmp) / "a.wav"
+            for flag in ("-a", "-l", "-words"):
+                with self.subTest(flag=flag):
+                    result = self.run_cli("-en", "-o", wav, flag, "/nonexistent/side", "Hello.")
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn(b"/nonexistent/side", result.stderr)
+                    data = wav.read_bytes()
+                    self.assertEqual(int.from_bytes(data[54:58], "little"), len(data) - 58)
+
+    def test_duet_is_the_two_voices_summed(self):
+        first, second = "Good morning.", "How are you?"
+        for voice, other in (([], ["-female"]), (["-female"], [])):
+            with self.subTest(voice=voice):
+                a, b, both = (array.array("f", self.run_cli("-en", "-r", *args).stdout) for args in
+                              ([*voice, first], [*other, second], [*voice, "-duet", second, first]))
+                self.assertEqual(len(both), max(len(a), len(b)))
+                a.extend([0.0] * (len(both) - len(a)))
+                b.extend([0.0] * (len(both) - len(b)))
+                self.assertLess(max(abs(x + y - z) for x, y, z in zip(a, b, both)), 1e-6)
+
+    @unittest.skipUnless(Path("/dev/full").is_char_device(), "requires /dev/full")
+    def test_pronunciation_write_failure(self):
+        for args in (["-g2p"], ["-lang", "it", "-ipa"]):
+            with self.subTest(args=args), open("/dev/full", "wb") as full:
+                result = subprocess.run([BIN, *args], input=b"hello\n", stdout=full, stderr=subprocess.PIPE)
+                self.assertEqual(result.returncode, 1)
+
+    def test_finnish_numbers(self):
+        # Digits are read as the words are, also when the text comes in pieces.
+        for digits, words in (("Vuonna 2024 satoi.", "Vuonna kaksituhatta kaksikymmentäneljä satoi."), ("Hinta oli 10 000.", "Hinta oli kymmenentuhatta."),
+                              ("Se on 3,14 nyt.", "Se on kolme pilkku yksi neljä nyt."), ("Tuli 1, 2 ja 115", "Tuli yksi, kaksi ja sataviisitoista"),
+                              ("0 007 1 000 000", "nolla nolla nolla seitsemän miljoona")):
+            with self.subTest(digits=digits):
+                want = self.run_cli("-r", text=words).stdout
+                self.assertEqual(self.run_cli("-r", text=digits).stdout, want)
+                self.assertEqual(self.run_cli("-r", "-chunk", "1", text=digits).stdout, want)
+
     def test_final_voicing_vowel_duration(self):
         # The vowel before a final voiced stop is longer than before the
         # voiceless one (human ratio about 1.3-1.5); puhuja gave 1.10 and

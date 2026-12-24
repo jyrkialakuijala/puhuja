@@ -79,7 +79,7 @@ const float kCycleJitterF = param("LARYNX_CYCLE_JITTER_F", 0.0f), kCycleShimmerF
 const float kSrcDipDb = param("LARYNX_SRC_DIP_DB", 0.0f), kSrcDipHz = param("LARYNX_SRC_DIP_HZ", 3600.0f);
 const float kSrcDipQ = param("LARYNX_SRC_DIP_Q", 1.0f), kSrcDipFDb = param("LARYNX_SRC_DIP_F_DB", -999.0f);
 constexpr float kMicroHz = 8;
-constexpr int kFoldOversample = 4;
+constexpr int kFoldOversample = TransmissionLine::kSubsteps;  // the folds and the tract step together
 constexpr float kFoldAntiAliasHz = 18000;
 
 // The grid's share of the micro-variation (Jyrki: less micro-fluctuation
@@ -712,7 +712,7 @@ void WaveLarynx::step(const LarynxControl& c, LarynxOutput& out) {
     // abducted folds. Without this drive the line was never stepped and
     // these carriers were silent with the line tract.
     static const float kWaveLineFlow = param("WAVE_LINE_FLOW", 420.0f);  // peak flow at full vibration
-    constexpr int kSub = 4;
+    constexpr int kSub = TransmissionLine::kSubsteps;
     const float vib = std::clamp(c.vibDrive, 0.0f, 1.0f);
     const float peak = kWaveLineFlow * vib;
     line_->setLungPressure(kLungPressure * vib);

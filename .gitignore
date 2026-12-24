@@ -19,6 +19,7 @@
 !/tests/
 /tests/*
 !/tests/finnish.txt
+!/tests/linetest.cc
 !/tests/g2p.tsv
 !/tests/dict_test.tsv
 !/tests/kennedy-berlin.txt

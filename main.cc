@@ -20,6 +20,7 @@
 //               damped target-following, or a spline through the targets
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -38,6 +39,7 @@
 #include "prosody.h"
 
 #include "english.h"
+#include "finnish_numbers.h"
 #include "langreader.h"
 #include "params.h"
 #include "puhuja.h"
@@ -134,7 +136,7 @@ class Room {
 
 void usage(FILE* f) {
   fputs(
-      "puhuja: a streaming formant and vocal-fold speech synthesizer.\n"
+      "puhuja: a streaming speech synthesizer with physical vocal folds and a vocal tract.\n"
       "Reads text from the command line or stdin and writes mono float32 audio\n"
       "at 48 kHz.\n"
       "\n"
@@ -232,6 +234,25 @@ void writeWavHeader(FILE* f, uint32_t rate, uint32_t dataBytes) {
   put32(f, dataBytes);
 }
 
+// A whole number from 0 up, or exit 2: a mistyped seed or size must not turn into "off".
+uint64_t wholeNumber(const char* what, const char* s, int base) {
+  char* end = nullptr;
+  errno = 0;
+  const uint64_t v = std::strtoull(s, &end, base);
+  if (!(*s >= '0' && *s <= '9') || *end || errno) {
+    fprintf(stderr, "puhuja: invalid %s %s (a whole number)\n", what, s);
+    std::exit(2);
+  }
+  return v;
+}
+
+// The pronunciations printed so far are out (a full disk or a closed pipe is a failure).
+bool stdoutOk() {
+  if (fflush(stdout) == 0 && !ferror(stdout)) return true;
+  perror("stdout");
+  return false;
+}
+
 // Replaces NaNs and infinities by 0 so that they never reach the room or the file.
 inline float denan(float x, uint64_t* dropped = nullptr) {
   if (std::isfinite(x)) return x;
@@ -246,6 +267,18 @@ int main(int argc, char** argv) {
   // Flush denormals to zero: decaying filter states in long silences.
   _mm_setcsr(_mm_getcsr() | 0x8040);
 #endif
+  // A params file that is asked for but cannot be read: the defaults would play as if they were the trial.
+  for (const char* env : {"GRID_PARAMS", "PUHUJA_PARAMS"}) {
+    const char* path = std::getenv(env);
+    if (!path || !*path) continue;
+    FILE* f = fopen(path, "r");
+    if (!f) {
+      fprintf(stderr, "puhuja: %s: ", env);
+      perror(path);
+      return 2;
+    }
+    fclose(f);
+  }
   const char* outPath = "out.wav";
   bool raw = false;
   float f0 = 0;  // -f0 Hz: overrides the voice's base pitch
@@ -404,11 +437,11 @@ int main(int argc, char** argv) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         printf("%s", lr.ipaOf(line).c_str());
       }
-      return std::cin.bad() ? 1 : 0;
+      return stdoutOk() && !std::cin.bad() ? 0 : 1;
     } else if (needArg("-chunk-seed")) {
-      chunkSeed = strtoull(argv[++i], nullptr, 10);  // testing: random piece sizes
+      chunkSeed = wholeNumber("-chunk-seed", argv[++i], 10);  // testing: random piece sizes
     } else if (needArg("-chunk")) {
-      chunk = static_cast<size_t>(std::max(0, atoi(argv[++i])));  // testing: feed the text in pieces
+      chunk = static_cast<size_t>(wholeNumber("-chunk", argv[++i], 10));  // testing: feed the text in pieces
     } else if (needArg("-dict")) {
       std::string error;
       if (!puhuja::loadEnglishDictionary(argv[++i], &error)) {
@@ -452,7 +485,7 @@ int main(int argc, char** argv) {
         for (size_t k = 0; k < all.size(); ++k) printf(k ? " %s" : "%s", all[k].c_str());
         printf("\n");
       }
-      return std::cin.bad() ? 1 : 0;
+      return stdoutOk() && !std::cin.bad() ? 0 : 1;
     } else if (!strcmp(argv[i], "-female")) {
       female = true;
     } else if (needArg("-duet")) {
@@ -535,8 +568,19 @@ int main(int argc, char** argv) {
   }
   // PUHUJA_SEED / PUHUJA_SEED_LINES / PUHUJA_NOSE: see below.
   const char* seedEnv = std::getenv("PUHUJA_SEED");
-  const uint64_t seed = seedEnv ? std::strtoull(seedEnv, nullptr, 0) : 0;
+  const uint64_t seed = seedEnv && *seedEnv ? wholeNumber("PUHUJA_SEED", seedEnv, 0) : 0;
   const char* noseEnv = std::getenv("PUHUJA_NOSE");
+  const uint64_t nose = noseEnv && *noseEnv ? wholeNumber("PUHUJA_NOSE", noseEnv, 0) : 0;
+  const char* stopEnv = duetText ? nullptr : std::getenv("PUHUJA_STOP_AFTER");
+  double stopAfter = 0;
+  if (stopEnv) {
+    char* end = nullptr;
+    stopAfter = std::strtod(stopEnv, &end);
+    if (end == stopEnv || *end || !std::isfinite(stopAfter)) {
+      fprintf(stderr, "puhuja: invalid PUHUJA_STOP_AFTER %s\n", stopEnv);
+      return 2;
+    }
+  }
   // The settings every voice of this run shares (the -duet voice too).
   auto configure = [&](puhuja::Synth& s) {
     s.setCarrier(carrier);
@@ -545,7 +589,7 @@ int main(int argc, char** argv) {
     s.setPractice(practice);
     if (story) s.setStoryMode(true);
     if (seed) s.seedNoise(seed);
-    if (noseEnv) s.seedNose(std::strtoull(noseEnv, nullptr, 0));
+    if (noseEnv) s.seedNose(nose);
   };
   configure(synth);
   // PUHUJA_SEED=n (n != 0): the render's noise and fold jitter start from n, and (PUHUJA_SEED_LINES, default 1)
@@ -605,7 +649,10 @@ int main(int argc, char** argv) {
       s2.pushText(" ");
       if (r2) r2->push(duetText), r2->flush();
       else if (l2) l2->push(duetText), l2->flush();
-      else s2.pushText(duetText);
+      else {
+        puhuja::FinnishNumbers numbers;
+        s2.pushText(numbers.push(duetText)), s2.pushText(numbers.flush());
+      }
       s2.pushText(" ");
       s2.finish();
       float b[1024];
@@ -630,10 +677,12 @@ int main(int argc, char** argv) {
   } else if (lang) {
     langReader = std::make_unique<puhuja::LangReader>(synth, *lang);
   }
+  puhuja::FinnishNumbers finnishNumbers;  // (here, not in Synth::pushText, which also reads phonemes)
   auto feed = [&](const char* s) {
-    if (reader) reader->push(s); else if (langReader) langReader->push(s); else synth.pushText(s);
+    if (reader) reader->push(s); else if (langReader) langReader->push(s); else synth.pushText(finnishNumbers.push(s));
   };
   synth.pushText(" ");  // short lead-in silence
+  bool inputOk = true;
   if (!text.empty()) {
     feed(text.c_str());
     if (reader) reader->flush();
@@ -677,20 +726,24 @@ int main(int argc, char** argv) {
         drain();
       }
     }
+    if (ferror(stdin)) {  // (what was read is still spoken)
+      perror("stdin");
+      inputOk = false;
+    }
     if (reader) reader->flush();
     if (langReader) langReader->flush();
   }
+  if (!reader && !langReader) synth.pushText(finnishNumbers.flush());
   synth.pushText(" ");  // let the last vowel fade out
   synth.finish();
   // PUHUJA_STOP_AFTER=s: end the output s seconds after the last sound's label (the fade-out after it is not
   // rendered). The samples before are the same as without it; for the knob search, which cuts each word at its end
   // + 0.10 s and never uses the rest (tools/knob_fast.py, 2026-12-12).
-  const char* stopEnv = duetText ? nullptr : std::getenv("PUHUJA_STOP_AFTER");
   if (stopEnv) {
     double last = 0;
     for (const auto& l : synth.labels())
       if (l.symbol != "_" && l.end > last) last = l.end;
-    const uint64_t limit = static_cast<uint64_t>(std::max(0.0, (last + std::atof(stopEnv)) * 48000.0));
+    const uint64_t limit = static_cast<uint64_t>(std::max(0.0, (last + stopAfter) * 48000.0));
     size_t n;
     while (total < limit && (n = synth.pull(buf, static_cast<size_t>(std::min<uint64_t>(1024, limit - total)))) > 0)
       emit(buf, n);
@@ -724,73 +777,76 @@ int main(int argc, char** argv) {
   bool auxiliaryOk = true;
   if (artPath) {
     FILE* af = fopen(artPath, "w");
-    if (!af) {
+    if (!af) {  // (the audio's header is still to be written)
       perror(artPath);
-      return 1;
+      auxiliaryOk = false;
+    } else {
+      // One frame per line: t f0 glottis velum place constriction length n area_0 .. area_n-1 (glottis to lips).
+      fprintf(af, "# t\tf0\tglottis\tvelum\tplace\tconstriction\tlength\tn\tareas (cm^2, glottis to lips)\n");
+      for (const auto& f : synth.articulation()) {
+        fprintf(af, "%.4f\t%.1f\t%.4f\t%.4f\t%.3f\t%.4f\t%.2f\t%zu", f.t, f.f0, f.glottis, f.velum, f.place, f.constriction,
+                f.length, f.areas.size());
+        for (float a : f.areas) fprintf(af, "\t%.3f", a);
+        fputc('\n', af);
+      }
+      if (!closeOutput(af, artPath)) auxiliaryOk = false;
     }
-    // One frame per line: t f0 glottis velum place constriction length n area_0 .. area_n-1 (glottis to lips).
-    fprintf(af, "# t\tf0\tglottis\tvelum\tplace\tconstriction\tlength\tn\tareas (cm^2, glottis to lips)\n");
-    for (const auto& f : synth.articulation()) {
-      fprintf(af, "%.4f\t%.1f\t%.4f\t%.4f\t%.3f\t%.4f\t%.2f\t%zu", f.t, f.f0, f.glottis, f.velum, f.place, f.constriction,
-              f.length, f.areas.size());
-      for (float a : f.areas) fprintf(af, "\t%.3f", a);
-      fputc('\n', af);
-    }
-    if (!closeOutput(af, artPath)) auxiliaryOk = false;
   }
   if (labelPath) {
     FILE* lf = fopen(labelPath, "w");
-    if (!lf) {
+    if (!lf) {  // (the audio's header is still to be written)
       perror(labelPath);
-      return 1;
+      auxiliaryOk = false;
+    } else {
+      for (const auto& l : synth.labels())
+        fprintf(lf, "%.4f\t%.4f\t%s\n", l.start, l.end, l.symbol.c_str());
+      if (!closeOutput(lf, labelPath)) auxiliaryOk = false;
     }
-    for (const auto& l : synth.labels())
-      fprintf(lf, "%.4f\t%.4f\t%s\n", l.start, l.end, l.symbol.c_str());
-    if (!closeOutput(lf, labelPath)) auxiliaryOk = false;
   }
   if (wordsPath) {
     FILE* wf = fopen(wordsPath, "w");
-    if (!wf) {
+    if (!wf) {  // (the audio's header is still to be written)
       perror(wordsPath);
-      return 1;
-    }
-    // A word runs from its first phoneme to the next word's first phoneme or
-    // the next pause, whichever comes first; a consonant shared across the
-    // boundary ("this century") is split in the middle.
-    const auto labels = synth.labels();
-    auto startOf = [&](size_t i) { return labels[i].wordJoin ? 0.5 * (labels[i].start + labels[i].end) : labels[i].start; };
-    bool tagged = false;
-    for (const auto& l : labels) tagged = tagged || l.word >= 0;
-    if (tagged) {
-      // English: the labels carry the input word's number; a word's span runs
-      // from its first label to its last (a word puhuja splits, like a
-      // spelled abbreviation, stays one span), pauses left out.
-      int cur = -1;
-      double a = 0, b = 0;
-      auto flush = [&] { if (cur >= 0) fprintf(wf, "%.4f\t%.4f\t%d\n", a, b, cur); };
-      for (size_t i = 0; i < labels.size(); ++i) {
-        if (labels[i].word < 0) continue;
-        if (labels[i].word != cur) {
-          flush();
-          cur = labels[i].word;
-          a = startOf(i);
-          b = labels[i].end;
-        } else {
-          b = labels[i].end;
-        }
-        if (i + 1 < labels.size() && labels[i + 1].wordJoin && labels[i + 1].word != cur) b = startOf(i + 1);
-      }
-      flush();
+      auxiliaryOk = false;
     } else {
-      int n = 0;
-      for (size_t i = 0; i < labels.size(); ++i) {
-        if (!labels[i].wordStart) continue;
-        size_t j = i + 1;
-        while (j < labels.size() && !labels[j].wordStart && labels[j].symbol != "_") ++j;
-        fprintf(wf, "%.4f\t%.4f\t%d\n", startOf(i), j < labels.size() ? startOf(j) : labels[j - 1].end, ++n);
+      // A word runs from its first phoneme to the next word's first phoneme or
+      // the next pause, whichever comes first; a consonant shared across the
+      // boundary ("this century") is split in the middle.
+      const auto labels = synth.labels();
+      auto startOf = [&](size_t i) { return labels[i].wordJoin ? 0.5 * (labels[i].start + labels[i].end) : labels[i].start; };
+      bool tagged = false;
+      for (const auto& l : labels) tagged = tagged || l.word >= 0;
+      if (tagged) {
+        // English: the labels carry the input word's number; a word's span runs
+        // from its first label to its last (a word puhuja splits, like a
+        // spelled abbreviation, stays one span), pauses left out.
+        int cur = -1;
+        double a = 0, b = 0;
+        auto flush = [&] { if (cur >= 0) fprintf(wf, "%.4f\t%.4f\t%d\n", a, b, cur); };
+        for (size_t i = 0; i < labels.size(); ++i) {
+          if (labels[i].word < 0) continue;
+          if (labels[i].word != cur) {
+            flush();
+            cur = labels[i].word;
+            a = startOf(i);
+            b = labels[i].end;
+          } else {
+            b = labels[i].end;
+          }
+          if (i + 1 < labels.size() && labels[i + 1].wordJoin && labels[i + 1].word != cur) b = startOf(i + 1);
+        }
+        flush();
+      } else {
+        int n = 0;
+        for (size_t i = 0; i < labels.size(); ++i) {
+          if (!labels[i].wordStart) continue;
+          size_t j = i + 1;
+          while (j < labels.size() && !labels[j].wordStart && labels[j].symbol != "_") ++j;
+          fprintf(wf, "%.4f\t%.4f\t%d\n", startOf(i), j < labels.size() ? startOf(j) : labels[j - 1].end, ++n);
+        }
       }
+      if (!closeOutput(wf, wordsPath)) auxiliaryOk = false;
     }
-    if (!closeOutput(wf, wordsPath)) auxiliaryOk = false;
   }
 
   if (!raw && fseek(out, 0, SEEK_SET) == 0)
@@ -804,5 +860,5 @@ int main(int argc, char** argv) {
     return 1;
   }
   reportUnusedParams();  // a params-file knob nothing read was a silent no-op
-  return auxiliaryOk ? 0 : 1;
+  return auxiliaryOk && inputOk ? 0 : 1;
 }
