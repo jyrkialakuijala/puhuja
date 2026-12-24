@@ -1670,8 +1670,9 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
       // active -- I don't know what I need".
       if (!vowel && baseName(tok[i]) == "R" && i + 1 < tok.size() && isVowelToken(tok[i + 1])) {
         static const float kOnsetRMinMs = param("EN_ONSET_R_MIN_MS", 90.0f);
-        // (EN_ONSET_R_MIN_MS_CS, >= 0: in a phrase of two words or more; the reference readings' median is 59-68 there. < 0: the same)
-        static const float kOnsetRMinCs = param("EN_ONSET_R_MIN_MS_CS", -1.0f);
+        // (EN_ONSET_R_MIN_MS_CS, >= 0: in a phrase of two words or more; the reference readings' median is 59-68 there. < 0: the same.
+        // 70 since 2026-12-24, by ear)
+        static const float kOnsetRMinCs = param("EN_ONSET_R_MIN_MS_CS", 70.0f);
         const float rMin = kOnsetRMinCs >= 0 && phrase_.size() > 1 ? kOnsetRMinCs : kOnsetRMinMs;
         if (rMin > 0) out[w][i] = std::max(out[w][i], rMin);
       }
@@ -3127,8 +3128,8 @@ void EnglishReader::sayPhrase(char end) {
   // Quoted speech (dialogue) sits a little higher than the narration.
   // A speech tag after a quotation ("Hello," said Mum) is an aside: lower,
   // with small accents.
-  // So is a parenthesis: EN_PAREN_DROP_ST (st, 0: none) and accents x EN_PAREN_ACCENT.
-  static const float kParenDrop = param("EN_PAREN_DROP_ST", 0.0f), kParenAccent = param("EN_PAREN_ACCENT", 1.0f);
+  // So is a parenthesis: EN_PAREN_DROP_ST (st, 0: none) and accents x EN_PAREN_ACCENT (-2 and 0.5 since 2026-12-24, by ear; 0 and 1: as before).
+  static const float kParenDrop = param("EN_PAREN_DROP_ST", -2.0f), kParenAccent = param("EN_PAREN_ACCENT", 0.5f);
   const float startShift = topic + (phraseInSentence_ > 0 && !butAfterNot ? kAfterCommaStart : 0.0f) +
                            (inQuote_ ? kQuoteLift : 0.0f) + (speechTag_ ? kSpeechTagDrop : 0.0f) + (inParen_ ? kParenDrop : 0.0f);
   // A phrase parallel to the one before it (two or more of the same content
@@ -4906,8 +4907,8 @@ void EnglishReader::closeQuote() {
   if (phrase_.empty() && word_.empty() && digits_.empty()) {
     pause(kQuotePauseStops);
     // EN_TAG_AFTER_PERIOD 0: a quotation that ended with a full stop has no tag after it, a new sentence follows ("Hello." The
-    // dog ran away.); a tag comes after a comma, ? or !. 1: a tag after any.
-    static const bool kTagAfterPeriod = param("EN_TAG_AFTER_PERIOD", 1.0f) > 0;
+    // dog ran away.); a tag comes after a comma, ? or !. 1: a tag after any. (0 since 2026-12-24, by ear)
+    static const bool kTagAfterPeriod = param("EN_TAG_AFTER_PERIOD", 0.0f) > 0;
     speechTag_ = kTagAfterPeriod || !(sentenceEnded_ && lastMark_ == '.');
   }
 }
@@ -5307,8 +5308,9 @@ void EnglishReader::pushRead(std::string_view input) {
     char paren = 0;
     if (c == '(' || c == ')') {
       // EN_PAREN_END 1: a ")" right before . ! ? , ; : leaves its phrase to that mark. With 0 the ")" says the phrase as a comma
-      // phrase and the mark after it finds nothing to end: "He lives here (in Oslo). Then ..." had no sentence end.
-      static const bool kParenEnd = param("EN_PAREN_END", 0.0f) > 0;
+      // phrase and the mark after it finds nothing to end: "He lives here (in Oslo). Then ..." had no sentence end. (1 since
+      // 2026-12-24, by ear)
+      static const bool kParenEnd = param("EN_PAREN_END", 1.0f) > 0;
       paren = static_cast<char>(c);
       const char next = i + 1 < text.size() ? text[i + 1] : 0;
       if (kParenEnd && c == ')' && next && std::strchr(".!?,;:", next)) {

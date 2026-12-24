@@ -10833,12 +10833,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // in English: a short closure with creaky (pressed, weak) voicing instead
   // of an open glottis, so no pressure builds behind the tongue and the
   // release into the dental fricative is soft.
-  // (STOP agent31 round AC, lab; 0: off) LINE_T_GLOT_CS: in connected speech (word 2+ of a phrase) a word-final t after
+  // (0: off; 2 since 2026-12-24, by ear, with LINE_T_GLOT_AC) LINE_T_GLOT_CS: in connected speech (word 2+ of a phrase) a word-final t after
   // a vowel or sonorant is glottalised the same way ([ʔt]: a shorter creaky closure, a weak release) before the next
   // word's 1: sonorant consonant (m n ŋ l ɹ w j) or h, 2: ... or fricative, 3: ... or vowel. The reference readings leave 20-30 % of
   // their t's without a burst and their final t's closures carry voice (-29 dB re the vowels; puhuja -37, all released).
   // LINE_T_GLOT_CS_CLO / _REL: those t's closure / release factors (< 0: as before ð θ, 0.7 / 0.15).
-  static const int kTGlotCs = static_cast<int>(param("LINE_T_GLOT_CS", 0.0f));
+  static const int kTGlotCs = static_cast<int>(param("LINE_T_GLOT_CS", 2.0f));
   static const float kTGlotCsClo = param("LINE_T_GLOT_CS_CLO", -1.0f), kTGlotCsRel = param("LINE_T_GLOT_CS_REL", -1.0f);
   bool tGlotCs = false;
   // LINE_T_GLOT_CS_PK 1: the same for a word-final p and k (the reference readings' final k closures carry voice too: -28 dB re the
@@ -11414,9 +11414,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       close.lineFricFade = 0.2f;  // no hiss through the touch (its 0.05 cm^2 is a fricative's slit)
     }
   }
-  // LINE_T_GLOT_AC (cm^2, 0: off): the t's of LINE_T_GLOT_CS touch without sealing, as a tap does, so the voice goes on faintly
+  // LINE_T_GLOT_AC (cm^2, 0: off; 0.05 since 2026-12-24, by ear): the t's of LINE_T_GLOT_CS touch without sealing, as a tap does, so the voice goes on faintly
   // through them ("that we": sealed, the level fell 44-51 dB; the reference readings 18).
-  static const float kTGlotAc = param("LINE_T_GLOT_AC", 0.0f);
+  static const float kTGlotAc = param("LINE_T_GLOT_AC", 0.05f);
   if (tGlotCs && kTGlotAc > 0) {
     close.ac = kTGlotAc;
     close.lineFricFade = 0.2f;
