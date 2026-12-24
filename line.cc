@@ -1147,11 +1147,12 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
   // update, 2026-11-01.)
   // Allow shapes up to 20.0 cm (male /u/ is 19.86 cm) without silently clipping after sampling.
   const float shapeLength = std::clamp(length + closureExtra_, 12.5f, 20.0f);
-  // LINE_LEN_GLIDE (0: off; 2026-12-09): the section length glides over the 16 substeps to the next call instead of
+  // LINE_LEN_GLIDE (1 since 2026-12-24; 0: off, as before): the section length glides over the 16 substeps to the next call instead of
   // stepping every 4th sample. Every coefficient of the line, and the walls' radiating surface, stepped with it: bursts
   // of a pure 12 kHz tone, 15-65 ms long, inside voiceless stops and f while the length moves (ref/ping/tools/tonal.py
-  // on the Kennedy text: female 21 lone tones per minute at 12 kHz, 0.7 with the glide; male 3.0 -> 1.3).
-  static const bool kLenGlide = param("LINE_LEN_GLIDE", 0.0f) > 0;
+  // on the Kennedy text: female 21 lone tones per minute at 12 kHz, 0.7 with the glide; male 3.0 -> 1.3; after LINE_VELUM_GLIDE only
+  // faint ones were left, 9 dB over their surroundings: female 22 in 3 minutes, male 10-13, none with the glide).
+  static const bool kLenGlide = param("LINE_LEN_GLIDE", 1.0f) > 0;
   oral_.setLength(shapeLength, kLenGlide);
   if (piriformOn_ && piriformAtCm_ > 0.0f) {
     oral_.moveSinus(kPiriformSlot, std::max(1, std::min(oral_.sections() - 2, static_cast<int>(piriformAtCm_ / oral_.dx()))));
