@@ -426,6 +426,8 @@ class VocalTractLine {
   float expV_ = 0, expU_ = 0, expC_ = 1.0e-3f, expOn_ = 0, expPs_ = 0;  // LINE_EXPAND_PHYS: the yielding element's volume (cm^3), flow (cm^3/s) and compliance
   float expOff_ = 0;  // the yielding element's conductance share after its closure (LINE_EXPAND_PHYS_OFF_MS)
   float expTail_ = 0;  // the last closure's return flow dying away beside the next one's uptake (LINE_EXPAND_PHYS_ON_TAIL_MS)
+  float expPos_ = -1.0f;  // where the element stands, in sections (LINE_EXPAND_MOVE_MS; < 0: nowhere yet)
+  float hissFillNow_ = 1.0f, fricReMulNow_ = 1.0f;  // the settings as they glide (LINE_HISS_FILL_GLIDE_MS, LINE_FRIC_REMUL_GLIDE_MS)
   bool expWasOn_ = false;  // ... and whether the element was taking air a substep ago
   bool expandOffAllowed_ = true;  // expandLast_: the flow the sink had (LINE_EXPAND_OFF_MS)
   bool expandOffHandover_ = false;
