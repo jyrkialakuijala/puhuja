@@ -1457,13 +1457,13 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
       const Row kRows[] = {
         {0, {param("LINE_VQF_0_XC", 0.004052941f), param("LINE_VQF_0_AC", 0.3680523f), param("LINE_VQF_0_ALIP", 0.34860236f), param("LINE_VQF_0_AOR", -0.054145597f), param("LINE_VQF_0_APH", -0.3435283f), param("LINE_VQF_0_HA", -0.37541336f), param("LINE_VQF_0_HL", -0.2691381f), param("LINE_VQF_0_FA", 0.113848415f), param("LINE_VQF_0_FL", 0.06649245f)}},  // a
         {1, {param("LINE_VQF_1_XC", 0.008474702f), param("LINE_VQF_1_AC", 0.164017117f), param("LINE_VQF_1_ALIP", -0.099567204f), param("LINE_VQF_1_AOR", -0.2691939f), param("LINE_VQF_1_APH", 0.424f), param("LINE_VQF_1_HA", 0.04545954f), param("LINE_VQF_1_HL", 0.0461701025f), param("LINE_VQF_1_FA", -0.056694596f), param("LINE_VQF_1_FL", -0.06364419f)}},  // e
-        {2, {param("LINE_VQF_2_XC", 0.008508969f), param("LINE_VQF_2_AC", 0.17388422f), param("LINE_VQF_2_ALIP", -0.02613132f), param("LINE_VQF_2_AOR", -0.07351834f), param("LINE_VQF_2_APH", -0.2500835f), param("LINE_VQF_2_HA", 0.0011576931f), param("LINE_VQF_2_HL", -0.011853953f), param("LINE_VQF_2_FA", 0.14139561f), param("LINE_VQF_2_FL", -0.136673246f)}},  // i
+        {2, {param("LINE_VQF_2_XC", 0.008508969f), param("LINE_VQF_2_AC", 0.17388422f), param("LINE_VQF_2_ALIP", -0.02613132f), param("LINE_VQF_2_AOR", -0.773518f), param("LINE_VQF_2_APH", 0.449916f), param("LINE_VQF_2_HA", 0.0011576931f), param("LINE_VQF_2_HL", -0.011853953f), param("LINE_VQF_2_FA", 0.14139561f), param("LINE_VQF_2_FL", -0.136673246f)}},  // i
         {3, {param("LINE_VQF_3_XC", 0.0028867925f), param("LINE_VQF_3_AC", 0.13849448f), param("LINE_VQF_3_ALIP", -0.02291711f), param("LINE_VQF_3_AOR", -0.1958803f), param("LINE_VQF_3_APH", 0.13880082f), param("LINE_VQF_3_HA", 0.02415283f), param("LINE_VQF_3_HL", -0.009257652f), param("LINE_VQF_3_FA", -0.008671537f), param("LINE_VQF_3_FL", -0.013544088f)}},  // o
-        {4, {param("LINE_VQF_4_XC", 0.000387051f), param("LINE_VQF_4_AC", 0.084874203f), param("LINE_VQF_4_ALIP", 0.04138653f), param("LINE_VQF_4_AOR", -0.09643242f), param("LINE_VQF_4_APH", 0.03502157f), param("LINE_VQF_4_HA", 0.009273821f), param("LINE_VQF_4_HL", 0.019953681f), param("LINE_VQF_4_FA", 0.029113574f), param("LINE_VQF_4_FL", 0.030306274f)}},  // u
-        {6, {param("LINE_VQF_6_XC", -0.0003854717f), param("LINE_VQF_6_AC", 0.015152997f), param("LINE_VQF_6_ALIP", -0.4240518f), param("LINE_VQF_6_AOR", 0.4329444f), param("LINE_VQF_6_APH", 0.2392194f), param("LINE_VQF_6_HA", 0.18121765f), param("LINE_VQF_6_HL", 0.005332016f), param("LINE_VQF_6_FA", 0.076076018f), param("LINE_VQF_6_FL", 0.06954897f)}},  // æ
+        {4, {param("LINE_VQF_4_XC", 0.000387051f), param("LINE_VQF_4_AC", 0.584874f), param("LINE_VQF_4_ALIP", 0.04138653f), param("LINE_VQF_4_AOR", -0.596432f), param("LINE_VQF_4_APH", 0.03502157f), param("LINE_VQF_4_HA", 0.009273821f), param("LINE_VQF_4_HL", 0.019953681f), param("LINE_VQF_4_FA", 0.029113574f), param("LINE_VQF_4_FL", 0.030306274f)}},  // u
+        {6, {param("LINE_VQF_6_XC", -0.0003854717f), param("LINE_VQF_6_AC", 0.015152997f), param("LINE_VQF_6_ALIP", -0.4240518f), param("LINE_VQF_6_AOR", 0.4329444f), param("LINE_VQF_6_APH", -0.560781f), param("LINE_VQF_6_HA", 0.18121765f), param("LINE_VQF_6_HL", 0.005332016f), param("LINE_VQF_6_FA", 0.076076018f), param("LINE_VQF_6_FL", 0.06954897f)}},  // æ
         {8, {param("LINE_VQF_8_XC", 0.0006735849f), param("LINE_VQF_8_AC", -0.0556818f), param("LINE_VQF_8_ALIP", 0.013664151f), param("LINE_VQF_8_AOR", 0.058388559f), param("LINE_VQF_8_APH", 0.03335783f), param("LINE_VQF_8_HA", 0.015090144f), param("LINE_VQF_8_HL", -0.00028568965f), param("LINE_VQF_8_FA", -0.016584598f), param("LINE_VQF_8_FL", -0.018475145f)}},  // ə
         {9, {param("LINE_VQF_9_XC", -0.0033597736f), param("LINE_VQF_9_AC", -0.107102889f), param("LINE_VQF_9_ALIP", -0.36948256f), param("LINE_VQF_9_AOR", 0.06557529f), param("LINE_VQF_9_APH", 0.1901511f), param("LINE_VQF_9_HA", 0.105168626f), param("LINE_VQF_9_HL", 0.068484765f), param("LINE_VQF_9_FA", 0.27334367f), param("LINE_VQF_9_FL", 0.19150943f)}},  // ɪ
-        {10, {param("LINE_VQF_10_XC", 0.0043301885f), param("LINE_VQF_10_AC", -0.02785484f), param("LINE_VQF_10_ALIP", -0.06337675f), param("LINE_VQF_10_AOR", 0.0874f), param("LINE_VQF_10_APH", 0.034841047f), param("LINE_VQF_10_HA", 0.00089229029f), param("LINE_VQF_10_HL", -0.012198467f), param("LINE_VQF_10_FA", 0.028927424f), param("LINE_VQF_10_FL", 0.0232094925f)}},  // ɛ
+        {10, {param("LINE_VQF_10_XC", 0.0043301885f), param("LINE_VQF_10_AC", 0.772145f), param("LINE_VQF_10_ALIP", -0.06337675f), param("LINE_VQF_10_AOR", -0.112600f), param("LINE_VQF_10_APH", 0.034841047f), param("LINE_VQF_10_HA", 0.00089229029f), param("LINE_VQF_10_HL", -0.012198467f), param("LINE_VQF_10_FA", 0.028927424f), param("LINE_VQF_10_FL", 0.0232094925f)}},  // ɛ
         {11, {param("LINE_VQF_11_XC", 0.009897993f), param("LINE_VQF_11_AC", 0.22758317f), param("LINE_VQF_11_ALIP", 0.02886804f), param("LINE_VQF_11_AOR", 0.36507647f), param("LINE_VQF_11_APH", 0.36995931f), param("LINE_VQF_11_HA", -0.22049574f), param("LINE_VQF_11_HL", 0.16180905f), param("LINE_VQF_11_FA", 0.32721058f), param("LINE_VQF_11_FL", 0.38391801f)}},  // ʊ
         {12, {param("LINE_VQF_12_XC", 0.01219016f), param("LINE_VQF_12_AC", 0.006286958f), param("LINE_VQF_12_ALIP", -0.43248f), param("LINE_VQF_12_AOR", 0.21268943f), param("LINE_VQF_12_APH", 0.09728738f), param("LINE_VQF_12_HA", 0.10065283f), param("LINE_VQF_12_HL", 0.0132815582f), param("LINE_VQF_12_FA", 0.041352975f), param("LINE_VQF_12_FL", 0.05012407f)}},  // ɔ
         {13, {param("LINE_VQF_13_XC", -0.0073515109f), param("LINE_VQF_13_AC", 0.03935568f), param("LINE_VQF_13_ALIP", 0.0607941169f), param("LINE_VQF_13_AOR", 0.058784817f), param("LINE_VQF_13_APH", 0.008756604f), param("LINE_VQF_13_HA", 0.11851284f), param("LINE_VQF_13_HL", 0.048985521f), param("LINE_VQF_13_FA", -0.07204957f), param("LINE_VQF_13_FL", -0.11695379f)}},  // ʌ
@@ -1496,6 +1496,9 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
   // part of the length it stayed in an s after the vowel and made it 3-4 dB louder at 10-13 kHz ("asked").
   // His iː and æ (with LINE_VQ_2_AOR, _APH and LINE_VQ_6_APH; owner 2026-12-24: "not worse", default): iː F1 +2.7 -> +0.7 semitones from
   // the reference readings, æ outside nasals F1 -5.0 -> -0.7, F2 -2.5 -> +1.2; ten unseen texts 81.7 -> 83.0 % of words right.
+  // Hers (with LINE_VQF_{2,4,6,10}_AC, _AOR, _APH; owner 2026-12-24: "after is better", default): F1 / F2 semitones from the reference
+  // readings iː +4.4 / -2.4 -> +0.2 / -0.7, æ -4.1 / -4.3 -> -2.7 / -1.8, uː +0.9 / -3.6 -> 0.0 / -1.6, ɛ -1.6 / -2.2 -> -1.8 / -0.7;
+  // ten unseen texts 81.8 -> 83.2 % of words right.
   struct Extra { Ph p; float v[3]; };
   static const Extra kExtraMale[] = {
       {Ph::I, {param("LINE_VQ_2_LEN", 0.0f), param("LINE_VQ_2_LLIP", 0.0f), param("LINE_VQ_2_WC", -0.200000f)}},
@@ -1508,10 +1511,10 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
   }
   if (!fOn) return;
   static const Extra kExtra[] = {
-      {Ph::I, {param("LINE_VQF_2_LEN", 0.0f), param("LINE_VQF_2_LLIP", 0.0f), param("LINE_VQF_2_WC", 0.0f)}},
+      {Ph::I, {param("LINE_VQF_2_LEN", -1.000000f), param("LINE_VQF_2_LLIP", 0.0f), param("LINE_VQF_2_WC", 0.0f)}},
       {Ph::U, {param("LINE_VQF_4_LEN", 0.0f), param("LINE_VQF_4_LLIP", 0.0f), param("LINE_VQF_4_WC", 0.0f)}},
-      {Ph::AE, {param("LINE_VQF_6_LEN", 0.0f), param("LINE_VQF_6_LLIP", 0.0f), param("LINE_VQF_6_WC", 0.0f)}},
-      {Ph::EH, {param("LINE_VQF_10_LEN", 0.0f), param("LINE_VQF_10_LLIP", 0.0f), param("LINE_VQF_10_WC", 0.0f)}}};
+      {Ph::AE, {param("LINE_VQF_6_LEN", -2.000000f), param("LINE_VQF_6_LLIP", 0.0f), param("LINE_VQF_6_WC", 0.400000f)}},
+      {Ph::EH, {param("LINE_VQF_10_LEN", -0.400000f), param("LINE_VQF_10_LLIP", 0.0f), param("LINE_VQF_10_WC", 0.0f)}}};
   const float k = vqCsScale * vqfScale;
   for (const Extra& e : kExtra) {
     if (e.p != ph) continue;
