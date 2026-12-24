@@ -1072,7 +1072,8 @@ void VocalTractLine::init(float fs, float nasalScale) {
   uAcc_ = prevMean_ = 0;
   subCount_ = 0;
   // Clear transient filter, expansion, coupling, and noise-gate states so re-init() starts clean.
-  expV_ = expU_ = expOn_ = expOff_ = expPs_ = 0;
+  expV_ = expU_ = expOn_ = expOff_ = expPs_ = expTail_ = 0;
+  expWasOn_ = false;
   expandShare_ = expandPc_ = expandLast_ = 0;
   lpNoise_ = lpNoise2_ = noiseHp1_ = noiseHp2_ = aspHpState_ = 0;
   for (float& s : aspHpMore_) s = 0;
@@ -1934,7 +1935,7 @@ float VocalTractLine::substep(float u0) {
     const bool on = expandFlow_ > 0 && expandClosure_;
     physOn = on;
     if (on) expandShare_ = 0.0f;
-    if (on || expV_ > 0) {
+    if (on || expV_ > 0 || expU_ < 0) {  // (expU_ < 0 at V = 0: LINE_EXPAND_STOP_MS still fading)
       // at the old sink section, or behind the closure (a g closes at the servo's own section, where the area is ~0)
       int k = std::max(velumK_ - 4, 1);
       while (k > 1 && oral_.areaAt(k) < kExpAmin) --k;  // (to the nearest open section behind it)
@@ -1943,6 +1944,16 @@ float VocalTractLine::substep(float u0) {
       // the element comes in over LINE_EXPAND_PHYS_ON_MS (its conductance eased from zero): switched on at once into a
       // cavity already at 5000 dyn/cm^2 it took 360 cm^3/s in a step, a click at the seal ("Judge.": 0.25 re the vowel's 0.15)
       static const float kExpOnMs = param("LINE_EXPAND_PHYS_ON_MS", 8.0f);
+      // LINE_EXPAND_PHYS_ON_TAIL_MS (0: off): an element still giving back the last closure's air (about -15 cm^3/s
+      // mid-tract) had its conductance set to zero when the next closure switched it on, so that flow stopped within one
+      // substep: a tick about 9 ms before the n|d boundary. The return flow now dies away over this beside the element,
+      // which eases in from zero as before. An element at rest (under LINE_EXPAND_STOP_MIN, cm^3/s) changes nothing.
+      static const float kExpTailMs = param("LINE_EXPAND_PHYS_ON_TAIL_MS", 2.0f), kExpStopMin = param("LINE_EXPAND_STOP_MIN", 1.0f);
+      static const float kExpTailK = kExpTailMs > 0 ? std::exp(-dt_ / (0.001f * kExpTailMs)) : 0.0f;
+      if (kExpTailMs > 0 && on && !expWasOn_ && expU_ < -kExpStopMin) {
+        expTail_ = expU_;
+        expU_ = 0.0f;
+      }
       if (on) expOn_ += (1.0f - expOn_) * std::min(1.0f, dt_ / (0.001f * std::max(kExpOnMs, 0.01f))); else expOn_ = 0.0f;
       const float r = on ? kExpR / std::max(expOn_, 1e-3f) : kExpR * kExpRet;
       // implicit in U, in the volume and in the section's own pressure drop (cP U)
@@ -1980,10 +1991,25 @@ float VocalTractLine::substep(float u0) {
       }
       if (!on && u > 0 && !(kExpOffMs > 0 && expOff_ > 0)) u = 0;
       expV_ += dt_ * u;
-      if (expV_ <= 0) { expV_ = 0; if (u < 0) u = 0; }
+      // LINE_EXPAND_STOP_MS (0: off, at once): the element running empty. Behind a nasal's oral closure, with the velum
+      // still open, each glottal closure pulls the cavity below zero, the element gives its few mm^3 back at 20 cm^3/s,
+      // reaches V = 0, and its flow stopped within one substep: the clicks in "end", "hands", "remember". A return flow
+      // over LINE_EXPAND_STOP_MIN now dies away over this; a gentler one stops at once as before.
+      static const float kExpStopMs = param("LINE_EXPAND_STOP_MS", 0.4f);
+      static const float kExpStopK = kExpStopMs > 0 ? std::exp(-dt_ / (0.001f * kExpStopMs)) : 0.0f;
+      if (expV_ <= 0) {
+        expV_ = 0;
+        if (u < 0) u = kExpStopMs > 0 && expU_ < -kExpStopMin ? std::max(u, expU_ * kExpStopK) : 0.0f;
+      }
       expU_ = u;
       oral_.sink(k, u);
+      if (expTail_ != 0) {  // (LINE_EXPAND_PHYS_ON_TAIL_MS)
+        expTail_ = expV_ > 0 && expTail_ < -1e-3f ? expTail_ * kExpTailK : 0.0f;
+        expV_ = std::max(0.0f, expV_ + dt_ * expTail_);
+        oral_.sink(k, expTail_);
+      }
     }
+    expWasOn_ = on;
   }
   if (!physOn && expandFlow_ > 0) {
     // The expanding cavity behind a voiced closure (cheeks, larynx lowering):
