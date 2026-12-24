@@ -3751,6 +3751,7 @@ void Synth::addKeyframe(const Params& p, double t, bool vowel) {
       kf.t = pendingKnotT_;
       kf.vowel = false;
       kf.edge = true;
+      kf.sung = true;
       kf.f0Mod = 1;
       k_.push_back(kf);
     }
@@ -3784,6 +3785,7 @@ void Synth::insertKnot(double t) {
   kf.t = t;
   kf.vowel = false;
   kf.edge = true;
+  kf.sung = true;
   kf.f0Mod = 1;
   k_.insert(k_.begin() + static_cast<std::ptrdiff_t>(i), kf);
 }
@@ -7633,6 +7635,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
               if (mp > 0 && lineShapeOf(lp, &o)) shD = lineShapeMix(shD, o, std::min(mp, 1.0f));
               if (mn > 0 && lineShapeOf(ln, &o)) shD = lineShapeMix(shD, o, std::min(mn / (1.0f + mp), 1.0f));
             }
+            // (from pajupilli's copy, singing, setSungVowelEdges: a sung vowel longer than sungVowelRefMs_ keeps the
+            // edges of one that long, in ms, instead of the same shares of its own length: the way from the consonant
+            // before it, the hold of its own shape and, below, the lean toward the consonant after it)
+            const double sungEdge = sungVowelRefMs_ > 0 && isVowel(tok.ph) && dur > sungVowelRefMs_ * ms ? sungVowelRefMs_ * ms / dur : 1.0;
+            if (sungEdge < 1) {
+              dFrom *= sungEdge;
+              if (!wRamp && dTo < 1) dTo = std::max(dFrom, 1 - (1 - dTo) * sungEdge);
+            }
             addShapeDemand(preMs > 0 ? t0 - preMs * ms : t0 + dFrom * dur, t0 + dTo * dur, shD, tok.ph, vonPre ? dW * kVonPreW : dW, er ? std::max(preR, kErPlaceW) : iy || uhD || uwD || ahD || aoD || swD ? std::max(preR, vPlaceW) : preR);
             if (wRamp) {
               const int n = static_cast<int>(kWRamp);
@@ -7681,7 +7691,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
                   const float clsX = info(n).cls == Cls::Nasal ? kAntNasX : info(n).cls == Cls::Plosive ? kAntStopX : 1.0f;
                   const float mix = std::min(1.0f, kAntMix * clsX * (fric ? kAntFricX : kAntOtherX));
                   if (mix > 0)
-                  addShapeDemand(t0 + kAntFrom * dur, t0 + dur, lineShapeMix(shD, o, mix), tok.ph, dW * kAntW);
+                  addShapeDemand(t0 + (1 - (1 - kAntFrom) * sungEdge) * dur, t0 + dur, lineShapeMix(shD, o, mix), tok.ph, dW * kAntW);
                 }
               }
             }
@@ -8645,7 +8655,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // (a sung note: its pitch reached at sungAt, a knot there; see insertKnot. Not where a flip or a melisma's step
       // placed the vowel's first keyframe itself, Shape::heldFrom.)
       static const bool kSungKnots = param("SUNG_PITCH_KNOTS", 1.0f) > 0;
-      if (kSungKnots && pitched && tok.pitchEnd != kNoPitch && tok.shape.sungAt >= 0 && tok.shape.heldFrom < 0) insertKnot(t0 + tok.shape.sungAt * dur);
+      const bool isSungVowel = pitched && tok.pitchEnd != kNoPitch && tok.shape.sungAt >= 0;
+      if (kSungKnots && isSungVowel && tok.shape.heldFrom < 0) insertKnot(t0 + tok.shape.sungAt * dur);
+      if (isSungVowel)
+        for (Keyframe& kf : k_)
+          if (kf.t >= t0) kf.sung = true;
       f1Prev_ = p[kF1];
       f1PrevT_ = t0 + 0.75 * dur;
       for (int k = 0; k < 3; ++k) rangePrevF_[k] = p[kF1 + k];
@@ -8694,9 +8708,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
             pitchAnchor_ = dv;
           }
         }
+        static const bool kSungOnsetFix = param("SUNG_ONSET_FIX", 1.0f) > 0;
         for (Keyframe& kf : k_) {
           if (pitchAnchorT_ < 0 || kf.t <= pitchAnchorT_) {
-            if (kf.t > tc) kf.p[kF0Mul] = target * kf.f0Mod;  // after the centre
+            // (SUNG_ONSET_FIX 1, from pajupilli's copy, 2026-12-16: on a sung note a keyframe at the centre itself
+            // takes the target too, so the pitch knot put at sungAt after a rest is on pitch at once and does not
+            // sit at the rest's stale pitch until a quarter of the note; 0: strictly after the centre, as before.
+            // Speech has no sung vowel: unchanged.)
+            if (kf.t > tc || (kSungOnsetFix && isSungVowel && kf.t >= tc)) kf.p[kF0Mul] = target * kf.f0Mod;  // at or after the centre
             continue;
           }
           float f = kf.t >= tc ? 1.0f : static_cast<float>((kf.t - pitchAnchorT_) / (tc - pitchAnchorT_));
@@ -13325,11 +13344,15 @@ bool Synth::startSegment() {
     // Tangents scaled to the [0,1] parameter of this segment.
     float m1 = static_cast<float>((k2.p[i] - k0.p[i]) / d02 * h);
     float m2 = static_cast<float>((k3.p[i] - k1.p[i]) / d13 * h);
-    if (i == kAV) {
+    static const bool kSungF0Mono = param("SUNG_F0_MONOTONE", 1.0f) > 0;
+    if (i == kAV || (kSungF0Mono && i == kF0Mul && (k1.sung || k2.sung))) {
       // The voicing level is kept monotone between keyframes (flat at a
       // keyframe that is a local extreme, slopes limited to 3x the secant):
       // a quiet sound after a loud one (n after ɹ, "dare not") dipped below
       // its own level, and the vowel after it rose from there.
+      // A sung note's pitch likewise (SUNG_F0_MONOTONE 1, from pajupilli's copy, 2026-12-16): the cubic overshot
+      // between the onset knot and the held vowel's keyframe a quarter of a long note later (a 4 s note drifted
+      // -77 c / +113 c over its first 0.8 s). No keyframe of speech is `sung`: speech is bit-identical.
       const float d = p2 - p1;
       if ((p1 - k0.p[i]) * d <= 0) m1 = 0;
       if ((k3.p[i] - p2) * d <= 0) m2 = 0;
@@ -14486,6 +14509,8 @@ float Synth::tick() {
       exprRing_ = a.ring + x * (b.ring - a.ring), exprNasal_ = a.nasal + x * (b.nasal - a.nasal), exprGrit_ = a.grit + x * (b.grit - a.grit);
     }
     lc.tiltDb = expr_.empty() ? 0.0f : exprTilt_, lc.tiltHz = tiltHz_;  // (Expr::tilt)
+    lc.shearX = foldShear_;  // (setFoldShear)
+    lc.viscousX = glottalViscous_;  // (setGlottalViscosity)
     lc.restX = adduction_ * (expr_.empty() ? 1.0f : exprAdduct_);  // (setAdduction, Expr::adduct)
     lc.shield = !expr_.empty() && exprShield_ >= 0 ? std::max(shield_, exprShield_) : shield_, lc.shieldHz = shieldHz_;  // (setTractShield; Expr::shield over it)
     lc.bulge = bulge_, lc.bulgeHz = bulgeHz_, lc.bulgeZeta = bulgeZeta_;  // (setFoldBulge)
@@ -14609,7 +14634,7 @@ float Synth::tick() {
       }
     }
     lc.microGain = voice_.microGain;
-    lc.cycleJitter = voice_.cycleJitter;
+    lc.cycleJitter = voice_.cycleJitter * cycleJitterX_;  // (setCycleVariation)
     lc.female = female_;
     lc.womanBlend = womanBlend_;
     // Round AA (VQ2 agent29): the source shelf only where the tract is open (ac >= LARYNX_SRC_SHELF_OPEN cm^2, fading
@@ -14665,7 +14690,7 @@ float Synth::tick() {
         }
       }
     }
-    lc.cycleShimmer = voice_.cycleShimmer;
+    lc.cycleShimmer = voice_.cycleShimmer * cycleShimmerX_;  // (setCycleVariation)
     for (int k = 0; k < 3; ++k) lc.formant[k] = p[kF1 + k] * voice_.formant[k];
     lc.bw[0] = p[kB1];
     lc.bw[1] = p[kB2];

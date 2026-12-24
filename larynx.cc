@@ -198,13 +198,24 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
     // (a head voice that closes; under zero a falsetto that lets more air through).
     static const float m2Mass = param("LARYNX_M2_MASS", 0.7f), m2Apart = param("LARYNX_M2_APART", 0.007f), m2Close = param("LARYNX_M2_CLOSE", 0.8f);
     static const float m2Depth = param("LARYNX_M2_DEPTH", 0.7f), m2Shear = param("LARYNX_M2_SHEAR", 1.0f), m2Coll = param("LARYNX_M2_COLL", 2.0f);
-    static const float sqShear = param("LARYNX_SQ_SHEAR", 0.35f), sqColl = param("LARYNX_SQ_COLL", 0.5f), sqApart = param("LARYNX_SQ_APART", 0.001f);
+    // (LARYNX_SQ_SHEAR 0.35 -> 0.45, from pajupilli's copy, 2026-12-18: the squeeze is singing's alone, speech
+    // unchanged; a forte baritone D4 fell out of its colliding oscillation for 350 ms with 0.35 since STRING_SHEAR 2)
+    static const float sqShear = param("LARYNX_SQ_SHEAR", 0.45f), sqColl = param("LARYNX_SQ_COLL", 0.5f), sqApart = param("LARYNX_SQ_APART", 0.001f);
     const float th = std::clamp(c.thin, 0.0f, 1.0f), sq = std::clamp(c.squeeze, -1.5f, 1.2f), sqW = sq * (1.0f - 0.5f * th);
     in.mass *= std::pow(m2Mass, th);
     in.shear = std::pow(m2Shear, th) * std::pow(sqShear, sqW);
     in.collision = std::pow(m2Coll, th) * std::pow(sqColl, sqW);
     in.depth = 1.0f + (m2Depth - 1.0f) * th;
     in.restLow = in.restTop = m2Apart * th * std::clamp(1.0f - m2Close * sq, 0.1f, 1.6f) + (sq < 0 ? -sqApart * sq * (1.0f - th) : 0.0f);
+  }
+  in.viscous = c.viscousX;  // (LarynxControl::viscousX: from pajupilli's copy, the singers')
+  if (c.shearX != 1.0f) in.shear *= c.shearX;  // (LarynxControl::shearX: a singer's stiffer coupling)
+  // (from pajupilli's copy, singing, 2026-12-17: at a forte squeeze LARYNX_SQ_SHEAR pulled the coupling under the
+  // string folds' stall, and a baritone's A3..F4 fell silent at f. The coupling of a voice with a register or a
+  // squeeze asked is floored at LARYNX_SHEAR_MIN; speech asks neither, so it is unchanged.)
+  if (c.thin != 0.0f || c.squeeze != 0.0f) {
+    static const float kShearMin = param("LARYNX_SHEAR_MIN", 0.62f);
+    if (kShearMin > 0.0f && in.shear < kShearMin) in.shear = kShearMin;
   }
   // A half-open glottis (breathy h between vowels) lets the folds sag in
   // pitch (-2.4 st in "few who"), faster than the pitch control learns:
@@ -402,7 +413,11 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
   bool cycleMark = false;
   const float uPrev = prevU_;
   prevU_ = u;
-  if (u < 0.5f * flowMean_) belowHalf_ = true;
+  // (from pajupilli's copy, 2026-12-22: the dip that arms a mark: under half the mean, or, where the flow barely
+  // swings (a soft note's near-sinusoidal flow, which may never halve), under the mean by 0.4 of its own swing
+  // (physVib_): with the half alone a soft held note got no marks at all and the controller held whatever
+  // correction the scoop into it had left, ~+100 c sharp for good)
+  if (u < std::max(0.5f * flowMean_, flowMean_ - 0.4f * physVib_)) belowHalf_ = true;
   else if (belowHalf_ && u > flowMean_ && flowMean_ > (c.pitchFlowMin >= 0 ? c.pitchFlowMin : 5.0f)) {
     belowHalf_ = false;
     cycleMark = true;
