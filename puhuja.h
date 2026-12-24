@@ -293,6 +293,9 @@ class Synth {
   // (from pajupilli's copy, singing, 2026-12-14) The folds' layers' coupling x shearX for this voice
   // (LarynxControl::shearX): a singer's, stiffer than speech's. 1: as built.
   void setFoldShear(float shearX) { foldShear_ = shearX; }
+  // The same as an absolute coupling (STRING_SHEAR's unit), whatever speech's is; after the voice is set (setVoice,
+  // setVoiceBlend). So a new STRING_SHEAR fitted to speech leaves the singers as they were (pajupilli, 2026-12-24).
+  void setFoldShearTo(float shear);
   // (from pajupilli's copy, singing, 2026-12-19) the glottal slit's viscous drag x this for this voice
   // (LarynxControl::viscousX; 1: as speech has it).
   void setGlottalViscosity(float x) { glottalViscous_ = x; }

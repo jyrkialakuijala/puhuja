@@ -79,4 +79,7 @@ class StringFolds {
   alignas(64) float prevBlOut_[kLanes] = {};  // previous-step Bl2 for heard-flow channel
 };
 
+// The layers' coupling these folds are built with (STRING_SHEAR, per voice), for a singer whose own is an absolute one.
+float stringFoldShear(bool female);
+
 }  // namespace puhuja

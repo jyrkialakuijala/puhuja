@@ -625,4 +625,6 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   return uOutSum_ + kSurface * surface_;
 }
 
+float stringFoldShear(bool female) { return kShearRel(female); }
+
 }  // namespace puhuja

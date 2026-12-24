@@ -1,6 +1,7 @@
 #include "puhuja.h"
 #include "prosody.h"
 #include "params.h"
+#include "string.h"
 
 #include <mutex>
 #include <cstdio>
@@ -2851,6 +2852,8 @@ void Synth::setVoice(VoicePreset preset) {
   physTiltGain_ = std::pow(10.0f, voice_.sourceTiltDb / 20.0f) - 1.0f;
   setFixedResonances();
 }
+
+void Synth::setFoldShearTo(float shear) { foldShear_ = shear / std::max(stringFoldShear(female_), 1e-3f); }
 
 void Synth::setVoiceBlend(float woman) {
   woman = std::clamp(woman, 0.0f, 1.0f);

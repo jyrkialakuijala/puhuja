@@ -209,14 +209,15 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
     in.restLow = in.restTop = m2Apart * th * std::clamp(1.0f - m2Close * sq, 0.1f, 1.6f) + (sq < 0 ? -sqApart * sq * (1.0f - th) : 0.0f);
   }
   in.viscous = c.viscousX;  // (LarynxControl::viscousX: from pajupilli's copy, the singers')
-  if (c.shearX != 1.0f) in.shear *= c.shearX;  // (LarynxControl::shearX: a singer's stiffer coupling)
   // (from pajupilli's copy, singing, 2026-12-17: at a forte squeeze LARYNX_SQ_SHEAR pulled the coupling under the
-  // string folds' stall, and a baritone's A3..F4 fell silent at f. The coupling of a voice with a register or a
-  // squeeze asked is floored at LARYNX_SHEAR_MIN; speech asks neither, so it is unchanged.)
+  // string folds' stall, and a baritone's A3..F4 fell silent at f. What a register and a squeeze leave of the voice's
+  // own coupling is floored at LARYNX_SHEAR_MIN; speech asks neither, so it is unchanged. 0.496 of the voice's own
+  // since 2026-12-24, as 0.62 of speech's was with the singers' x 1.25: it follows shearX, not STRING_SHEAR.)
   if (c.thin != 0.0f || c.squeeze != 0.0f) {
-    static const float kShearMin = param("LARYNX_SHEAR_MIN", 0.62f);
+    static const float kShearMin = param("LARYNX_SHEAR_MIN", 0.496f);
     if (kShearMin > 0.0f && in.shear < kShearMin) in.shear = kShearMin;
   }
+  if (c.shearX != 1.0f) in.shear *= c.shearX;  // (LarynxControl::shearX: a singer's own coupling)
   // A half-open glottis (breathy h between vowels) lets the folds sag in
   // pitch (-2.4 st in "few who"), faster than the pitch control learns:
   // the tension makes up for it, following the opening over ~8 ms (at
