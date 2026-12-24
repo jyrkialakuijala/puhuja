@@ -73,6 +73,47 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(b"bogus", result.stderr)
 
+    def test_practice_mode_slows_articulation(self):
+        # A deliberate practice mode is not the natural slow-speech rate: at
+        # 2x or 3x, sounds and pauses alike stretch so the articulation can
+        # be followed. It accepts exactly those two factors and cannot be
+        # combined with -rate, whose slower-speech timing means another thing.
+        import math
+        text = "She showed Tom three short shirts at the shore."
+        with tempfile.TemporaryDirectory() as tmp:
+            labels = Path(tmp) / "labels"
+
+            def labelled_seconds(*args):
+                raw = subprocess.check_output(
+                    [BIN, *args, "-r", "-l", labels, text],
+                    env=dict(os.environ, PUHUJA_PARAMS=os.devnull))
+                samples = array.array("f", raw)
+                self.assertTrue(samples)
+                self.assertTrue(all(map(math.isfinite, samples)))
+                self.assertLess(max(map(abs, samples)), 1.0)
+                rows = [line.split("\t") for line in labels.read_text(encoding="utf-8").splitlines()]
+                parts = [(symbol, float(end) - float(start)) for start, end, symbol in rows]
+                return samples, float(rows[-1][1]) - float(rows[0][0]), parts
+
+            base_samples, base_seconds, base_parts = labelled_seconds("-en")
+            for factor in (2, 3):
+                with self.subTest(factor=factor):
+                    samples, seconds, parts = labelled_seconds("-en", "-practice", str(factor))
+                    self.assertAlmostEqual(seconds / base_seconds, factor, delta=0.12 * factor)
+                    self.assertEqual([symbol for symbol, _ in parts], [symbol for symbol, _ in base_parts])
+                    for (_, duration), (_, base_duration) in zip(parts, base_parts):
+                        if base_duration > 0:
+                            self.assertAlmostEqual(duration / base_duration, factor, delta=0.18 * factor)
+                    finnish = output("-r", "-practice", str(factor), "Hyvää huomenta.")
+                    self.assertAlmostEqual(len(finnish) / len(output("-r", "Hyvää huomenta.")), factor, delta=0.2 * factor)
+
+        for args in (["-practice", "1"], ["-practice", "4"], ["-practice", "2.5"],
+                     ["-practice", "bogus"], ["-practice", "2", "-rate", "0.8"]):
+            with self.subTest(args=args):
+                result = subprocess.run([BIN, "-en", "-r", *args, "hello"], capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(b"-practice", result.stderr)
+
     def test_voice_sources_audible_with_default_tract(self):
         # Every documented -w source must make sound with the default
         # (line) tract: glottal/triangle/square/shaped used to render at
@@ -178,6 +219,42 @@ class CliTests(unittest.TestCase):
         dh_durations = [(float(b) - float(a)) * 1000 for a, b, s in rows if s == "ð"]
         self.assertTrue(dh_durations)
         self.assertGreater(min(dh_durations), 52.0)
+
+    def test_sibilant_place_separation(self):
+        # The ʃ used to sit at 6.6-7.0 kHz centroid, in s territory (the
+        # word test heard She as see). Guard the separation without
+        # Whisper: DFT band centroid of ʃ in "She." under 6.2 kHz and of
+        # s in "See." over 7.5 kHz.
+        import cmath
+        import math
+
+        def centroid(word, target):
+            with tempfile.TemporaryDirectory() as tmp:
+                labels = Path(tmp) / "labels"
+                raw = subprocess.run(
+                    [BIN, "-en", "-r", "-l", labels, word + "."],
+                    stdout=subprocess.PIPE, check=True,
+                    env=dict(os.environ, PUHUJA_PARAMS=os.devnull)).stdout
+                rows = [line.split("\t") for line in labels.read_text(encoding="utf-8").splitlines()]
+            samples = array.array("f", raw)
+            a, b = next((float(x), float(y)) for x, y, s in rows if s == target)
+            seg = samples[int(a * 48000):int(b * 48000)]
+            n = len(seg)
+            win = [0.5 - 0.5 * math.cos(2 * math.pi * i / (n - 1)) for i in range(n)]
+            freqs = list(range(1000, 12001, 500))
+            energies = []
+            for f in freqs:
+                acc = 0j
+                step = cmath.exp(-2j * math.pi * f / 48000)
+                w = 1 + 0j
+                for x, h in zip(seg, win):
+                    acc += x * h * w
+                    w *= step
+                energies.append(abs(acc))
+            return sum(f * e for f, e in zip(freqs, energies)) / sum(energies)
+
+        self.assertLess(centroid("She", "ʃ"), 6200)
+        self.assertGreater(centroid("See", "s"), 7500)
 
     def test_pitch_follows_phrase_not_word_class(self):
         # The hand rules (EN_MELODY 0) put content words 2.1-2.4 st over

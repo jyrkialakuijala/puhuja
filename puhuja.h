@@ -252,6 +252,10 @@ class Synth {
   void setCarrier(Carrier c);  // (the shaped pulse gets its own treble shelf)
   void setFormantMotion(FormantMotion m) { motion_ = m; }
   void setTract(Tract t);
+  // Deliberate practice delivery: every phoneme and pause lasts this many
+  // times as long, while pitch and articulation targets stay as planned.
+  // 1 (the default) is ordinary speech; the command line exposes 2 and 3.
+  void setPractice(float factor) { practiceScale_ = std::clamp(factor, 1.0f, 3.0f); }
   void updateCarrierGain();  // carrierGain_ from carrier_ and tract_ (setCarrier, setTract)
   // Plans the formant and pitch paths of the keyframes queued since the last
   // call (one sentence; the English reader calls it at each sentence end).
@@ -805,6 +809,7 @@ class Synth {
   bool female_ = false;  // the voice preset (the female's stop puffs are scaled by LINE_PUFF_FEMALE)
   float baseF0_;
   Voice voice_;
+  float practiceScale_ = 1.0f;  // deliberate practice slow-down (setPractice)
 
   // Keyframes: k_[0] is the one before the current segment, k_[1]..k_[2]
   // span the current segment, k_[3] is the one after.
@@ -1026,6 +1031,7 @@ class Synth {
   bool lineHAsp_ = false;  // a voiceless h set lineAspMul: the next sound resets it
   float lineLevel_ = 1.0f, lineLevelTarget_ = 1.0f;  // the prosodic level (shape.level) as a lung-pressure factor on the line
   float lineLevelPowIn_ = std::numeric_limits<float>::quiet_NaN(), lineLevelPow_ = 1;  // pow(lineLevel_, kLineLevelExp), cached
+  float lineTipOpen_ = 1.0f, kLineTipOpenK_ = -1.0f;  // how far the tongue tip is from the teeth ridge, 0..1 (TractShape::dLen)
   float lineAcPrev_ = 0.0f;  // the constriction area a sample ago (LINE_X_ARTIC_OPEN_AREA)
   float lineRaise_ = 0.0f, lineRaiseTgt_ = 0.0f;  // the larynx raised (cm, eased) and its target
   float lineSoft_ = 1.0f, lineExtra_ = 0.0f, lineExpand_ = 0.0f, lineSink_ = 0.0f;
@@ -1069,7 +1075,7 @@ class Synth {
   // it; a phrase at a time (at every pause) the path of all channels is
   // solved at once by iterative optimization (planShapes), and the line
   // reads the planned path. Channels: kShapeChannels in puhuja.cc.
-  static constexpr int kShapeCh = 14;
+  static constexpr int kShapeCh = 15;
   struct ShapeDemand { double tA, tB; float x[kShapeCh], w[kShapeCh]; };
   std::vector<ShapeDemand> shapeDemands_;
   std::vector<float> shapePlan_;  // kShapeCh values per frame, from t = 0

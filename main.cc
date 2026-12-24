@@ -165,6 +165,7 @@ void usage(FILE* f) {
       "                Word alignment buffers stdin until EOF.\n"
       "  -prosody-mode L,L  which layers of it (rhythm, pitch, level; default all)\n"
       "  -rate x       English speaking rate, 0.9 = 10 % slower (default 0.95)\n"
+      "  -practice 2|3 deliberate practice: sounds and pauses 2x or 3x as long (not with -rate)\n"
       "  -room         a small room: early reflections and a short tail (default: at half this level)\n"
       "  -dry          no room: the voice alone\n"
       "  -warm-room    an intimate wooden room: closer damped early reflections and soft-voice proximity warmth\n"
@@ -268,6 +269,8 @@ int main(int argc, char** argv) {
   // -rate x: English speaking rate (0.9 = 10 % slower). The default is a
   // little slower than the voice-over reference it is fitted to.
   float rate = 0.95f;
+  bool rateSet = false;  // -rate was given (it and -practice mean different slowings)
+  float practice = 1.0f;  // -practice 2|3: uniform deliberate slow-down of sounds and pauses
   size_t chunk = 0;  // -chunk N: feed the text N bytes at a time (testing streaming)
   uint64_t chunkSeed = 0;  // -chunk-seed S: pieces of 1-16 bytes drawn from the project's Rng (0: off)
   puhuja::FormantMotion motion = puhuja::FormantMotion::Planned;  // (Jyrki 2026-11-03)
@@ -281,7 +284,7 @@ int main(int argc, char** argv) {
     if (argv[i][0] == '-' && argv[i][1] && !(argv[i][1] >= '0' && argv[i][1] <= '9') &&
         strcmp(argv[i], "-o") && strcmp(argv[i], "-r") && strcmp(argv[i], "-w") &&
         strcmp(argv[i], "-l") && strcmp(argv[i], "-a") && strcmp(argv[i], "-words") && strcmp(argv[i], "-leak") && strcmp(argv[i], "-m") && strcmp(argv[i], "-t") &&
-        strcmp(argv[i], "-room") && strcmp(argv[i], "-dry") && strcmp(argv[i], "-warm-room") && strcmp(argv[i], "-story") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
+        strcmp(argv[i], "-room") && strcmp(argv[i], "-dry") && strcmp(argv[i], "-warm-room") && strcmp(argv[i], "-story") && strcmp(argv[i], "-rate") && strcmp(argv[i], "-practice") && strcmp(argv[i], "-en") && strcmp(argv[i], "-lang") && strcmp(argv[i], "-ipa") &&
         strcmp(argv[i], "-g2p") && strcmp(argv[i], "-g2p-raw") && strcmp(argv[i], "-female") && strcmp(argv[i], "-duet") &&
         strcmp(argv[i], "-f0") && strcmp(argv[i], "-chunk") && strcmp(argv[i], "-chunk-seed") && strcmp(argv[i], "-dict") && strcmp(argv[i], "-prosody") && strcmp(argv[i], "-prosody-mode")) {
       fprintf(stderr, "puhuja: unknown option %s\n\n", argv[i]);
@@ -365,6 +368,15 @@ int main(int argc, char** argv) {
         return 2;
       }
       rate = static_cast<float>(v);
+      rateSet = true;
+    } else if (needArg("-practice")) {
+      const char* s = argv[++i];
+      if (!strcmp(s, "2")) practice = 2.0f;
+      else if (!strcmp(s, "3")) practice = 3.0f;
+      else {
+        fprintf(stderr, "puhuja: invalid -practice %s (2 or 3)\n", s);
+        return 2;
+      }
     } else if (!strcmp(argv[i], "-en")) {
       english = true;
       lang = nullptr;
@@ -473,6 +485,11 @@ int main(int argc, char** argv) {
     }
   }
 
+  if (practice != 1.0f && rateSet) {
+    fprintf(stderr, "puhuja: -practice cannot be combined with -rate\n");
+    return 2;
+  }
+
   // Nothing to say and nothing piped in: show how to use it instead of
   // silently waiting for typed text.
   if (text.empty() && isatty(fileno(stdin))) {
@@ -525,6 +542,7 @@ int main(int argc, char** argv) {
     s.setCarrier(carrier);
     s.setFormantMotion(motion);
     s.setTract(tract);
+    s.setPractice(practice);
     if (story) s.setStoryMode(true);
     if (seed) s.seedNoise(seed);
     if (noseEnv) s.seedNose(std::strtoull(noseEnv, nullptr, 0));

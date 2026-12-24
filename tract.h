@@ -24,6 +24,7 @@ struct TractShape {
   // The phoneme's own colour of the two spaces (log offsets of the hypopharynx's and the front space's area and length;
   // planned like the other channels, applied by puhuja.cc's cavity(); LINE_CAV_<ph>_HA/_HL/_FA/_FL, 0: none).
   float dHypoA = 0.0f, dHypoL = 0.0f, dFrontA = 0.0f, dFrontL = 0.0f;
+  float dLen = 0.0f;  // a change of the length (cm) that holds only while the tongue tip is away from the teeth ridge (Synth's lineTipOpen_)
   float aPharynx = 4.0f, aOral = 4.0f;
   float xVelum = 0.55f;   // where the pharynx becomes the mouth (share of the length)
   float xc = 0.6f;        // the tongue constriction's place (share of the length)
