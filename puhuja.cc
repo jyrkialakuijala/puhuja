@@ -8635,18 +8635,18 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // the line through them from swinging out before a leap and past it after)
         const double a = heldA, b = tok.shape.heldTo >= 0 ? std::max(static_cast<double>(tok.shape.heldTo), 0.75) : 0.75;
         const double c = 0.5 * (a + b), w = 0.5 * (b - a) * kVowelPointSpread;
-        const double maxIn = 0.45 * (b - a) * (1.0 - kVowelPointSpread);
-        const double inset = std::min({0.010 * fs_ / std::max(dur, 1.0), 0.1, maxIn});
+        const double margin = kFormantPointTargets ? std::max(0.0, (c - w) - a) : std::max(0.0, c - a);
+        const double in = std::min({0.010 * fs_ / std::max(dur, 1.0), 0.1, 0.5 * margin});
         addKeyframe(p, t0 + a * dur, true);
         k_.back().edge = kFormantPointTargets;
-        if (tok.shape.heldFrom >= 0) addKeyframe(p, t0 + (a + inset) * dur, true);
+        if (tok.shape.heldFrom >= 0 && in > 1e-6) addKeyframe(p, t0 + (a + in) * dur, true);
         if (kFormantPointTargets) {
           addKeyframe(p, t0 + (c - w) * dur, true);
           addKeyframe(p, t0 + (c + w) * dur, true);
         } else {
           addKeyframe(p, t0 + c * dur, true);
         }
-        if (tok.shape.heldTo >= 0) addKeyframe(p, t0 + (b - inset) * dur, true);
+        if (tok.shape.heldTo >= 0 && in > 1e-6) addKeyframe(p, t0 + (b - in) * dur, true);
         addKeyframe(p, t0 + b * dur, true);
         k_.back().edge = kFormantPointTargets;
       }
