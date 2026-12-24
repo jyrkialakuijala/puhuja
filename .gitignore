@@ -16,6 +16,7 @@
 !/tools/test_english.py
 !/tools/test_cli.py
 !/tools/chunktest.sh
+!/tools/bench.py
 !/tests/
 /tests/*
 !/tests/finnish.txt

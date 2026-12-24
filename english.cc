@@ -3715,8 +3715,8 @@ void EnglishReader::sayPhrase(char end) {
         const std::string& wt = phrase_[w].text;
         const bool ever = csFlap && wt.size() > 6 && wt.compare(wt.size() - 5, 5, "tever") == 0 && i + 1 < t.size() && isVowelToken(t[i + 1]);
         if (i + 1 >= t.size() || !(unstressedVowel(t[i + 1]) || syllabic || ever)) continue;
-        // EN_FLAP_TEN 0: no tap in "written", "button", "certain" (a t before a word-final ən is held, not tapped). 1: tapped.
-        static const bool kFlapTen = param("EN_FLAP_TEN", 1.0f) > 0;
+        // EN_FLAP_TEN 0: no tap in "written", "button", "certain" (a t before a word-final ən is held, not tapped). 1: tapped, as before 2026-12-25.
+        static const bool kFlapTen = param("EN_FLAP_TEN", 0.0f) > 0;
         static const uint8_t kAH0 = tokenOf("AH0"), kIH0 = tokenOf("IH0"), kNn = tokenOf("N");
         if (!kFlapTen && t[i] == kT && i + 3 == t.size() && (t[i + 1] == kAH0 || t[i + 1] == kIH0) && t[i + 2] == kNn) continue;
         t[i] = kD;
