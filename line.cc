@@ -1822,12 +1822,12 @@ float VocalTractLine::substep(float u0) {
       // an initial r or l got a noise onset: "Rad" -> grad, "Rap" -> crap, "Reads" -> breeds)
       static const float kSoftKnee = param("LINE_NOISE_SOFT_KNEE", 2.0f);
       float target = kSoftGain * slit * fricGain_ * areaGain_ * r2 * r2 / (1.0f + r2);
-      if (kSoftKnee != 1.0f) { const float q = std::pow(r2, kSoftKnee); target = kSoftGain * slit * fricGain_ * areaGain_ * r2 * q / (1.0f + q); }
+      if (kSoftKnee != 1.0f) { const float q = kSoftKnee == 2.0f ? r2 * r2 : std::pow(r2, kSoftKnee); target = kSoftGain * slit * fricGain_ * areaGain_ * r2 * q / (1.0f + q); }
       const float k = target > softEnv_[1] ? (opens ? softRelAttK_ : softAttK_) : softDecK_;
       softEnv_[0] += k * (target - softEnv_[0]);
       softEnv_[1] += k * (softEnv_[0] - softEnv_[1]);
       float mod = 1.0f;
-      if (kSoftMod > 0 && softRe_[1] > 1.0f) mod = std::pow(std::clamp(reRaw / softRe_[1], 0.3333f, 3.0f), kSoftMod);
+      if (kSoftMod > 0 && softRe_[1] > 1.0f) { const float rr = std::clamp(reRaw / softRe_[1], 0.3333f, 3.0f); mod = kSoftMod == 0.5f ? std::sqrt(rr) : std::pow(rr, kSoftMod); }
       softDrive = softEnv_[1] * mod;
       // LINE_NOISE_SOFT_HOLD (1; 0: off): the envelope's tail is only as strong as the jet that is left. While the envelope
       // is fed the constriction's area and the jet's mean Re are noted; while it decays the drive is scaled by
