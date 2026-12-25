@@ -1174,6 +1174,7 @@ class Synth {
   bool liqShelfSet_ = false;
   // Round AC CREAK agent31: the phrase-end envelope (ramps to endTarget_ by endStep_ per sample), the post-pause
   // onset envelope (1 at the resume, decaying while voicing), their shaped values, the phrase start (samples).
+  bool sungPhrase_ = false;  // the last vowel was a sung note: its phrase keeps its tone to the end (no creak, breath or easing)
   float endTarget_ = 0, endNow_ = 0, endStep_ = 0, onNow_ = 0, endE_ = 0, onO_ = 0;
   double phraseStart_ = 0; int phraseWord_ = 0; bool lastPhraseLong_ = false;
   float shelfOpen_ = 1;  // round AA VQ2: the source shelf's openness gate (LARYNX_SRC_SHELF_OPEN)

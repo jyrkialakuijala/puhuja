@@ -8665,6 +8665,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // placed the vowel's first keyframe itself, Shape::heldFrom.)
       static const bool kSungKnots = param("SUNG_PITCH_KNOTS", 1.0f) > 0;
       const bool isSungVowel = pitched && tok.pitchEnd != kNoPitch && tok.shape.sungAt >= 0;
+      sungPhrase_ = isSungVowel;
       if (kSungKnots && isSungVowel && tok.shape.heldFrom < 0) insertKnot(t0 + tok.shape.sungAt * dur);
       if (isSungVowel)
         for (Keyframe& kf : k_)
@@ -9017,12 +9018,17 @@ void Synth::emit(const Token& tok, const Ph* next) {
       if (!prevWasPause_) {
         // Before the pause the breath pressure eases off: the phrase ends
         // softer, a little lower and less bright.
-        Event ease{t0 - kEndEaseMs * 0.001 * fs_};
-        ease.press = kEndPressure;
-        ease.pressMs = kEndEaseMs;
-        addEventAt(ease);  // in time order: queued after later events, it was moved late
+        // A sung phrase keeps its full tone to its last moment (owner 2026-12-25: "on singing there should be no creak -- the
+        // quality of the sound needs to remain until the end of the phrase"): neither this easing nor the phrase-end voice
+        // quality below (CREAK_END_*: creak, breath, lower pressure). An ending the singer wants is asked for in setExpression.
+        if (!sungPhrase_) {
+          Event ease{t0 - kEndEaseMs * 0.001 * fs_};
+          ease.press = kEndPressure;
+          ease.pressMs = kEndEaseMs;
+          addEventAt(ease);  // in time order: queued after later events, it was moved late
+        }
         if (kCrOn) {  // (round AC CREAK agent31) the phrase-end envelope
-          lastPhraseLong_ = (t0 - phraseStart_) * 1000.0 / fs_ >= kCrMinMs && curWord_ - phraseWord_ + 1 >= kCrMinWords;
+          lastPhraseLong_ = !sungPhrase_ && (t0 - phraseStart_) * 1000.0 / fs_ >= kCrMinMs && curWord_ - phraseWord_ + 1 >= kCrMinWords;
           if (kCrEndMs > 0 && lastPhraseLong_) {
             Event q{t0 - kCrEndMs * 0.001 * fs_};
             q.endQ = 1;
