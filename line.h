@@ -437,6 +437,7 @@ class VocalTractLine {
   bool expandClosure_ = true;
   float humpAc_ = 2.0f;  // the constriction's own area: closes at once, releases slowly
   float closureSoft_ = 1.0f, closureExtra_ = 0.0f;
+  float softNow_ = 1.0f, softTarget_ = 1.0f;  // the softness as it glides (LINE_SOFT_GLIDE_MS)
   int velumK_ = 0, noiseK_ = -1, noiseKc_ = 0;  // noiseK_: where the turbulence drives; noiseKc_: the constriction's centre
   float an_ = 0, uNasal_ = 0;
   float nasKf_ = -1.0f, nasKfT_ = -1.0f, nasKStep_ = 0.0f, nasKw_ = 0.0f;  // NASAL2 agent33: the coupling point (sections; < 0: off)

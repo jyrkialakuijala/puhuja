@@ -943,6 +943,7 @@ class Synth {
   float lineAcTo_ = -1;  // the constriction area the last event asked for
   double lineXHoldUntil_ = -1;  // the place stays until this sample (LINE_X_REL_HOLD_MS)
   bool lineXShutGo_ = false;
+  float lineXEaseFrom_ = 0, lineXEaseTo_ = -1.0f; double lineXEaseT_ = 0;  // the place on its way from one closure to the next (LINE_X_ARTIC_SHUT_EASE_MS)
   bool lineXShutEv_ = false;  // the last place event may move its closure while shut  // a shut closure is on its way to another articulator (LINE_X_ARTIC_SHUT_MS)  // a final affricate's hiss fades until here (samples; LINE_FRIC_PAUSE_FADE_MS)
   float jhRelFric_ = -1;  // the ʤ release's hiss gain (LINE_JH_RAMP_MS, LINE_JH_DECAY)
   int afterJh_ = -1;  // the sound after a ʤ: its jhPos_ (-1: not after a ʤ; LINE_JH_OFF_MS, LINE_JH_ADDUCT_*, LINE_JH_ONSET_DIP)

@@ -1103,6 +1103,7 @@ void VocalTractLine::init(float fs, float nasalScale) {
   // Clear transient filter, expansion, coupling, and noise-gate states so re-init() starts clean.
   expV_ = expU_ = expOn_ = expOff_ = expPs_ = expTail_ = 0;
   expWasOn_ = false;
+  softNow_ = softTarget_ = closureSoft_;
   expPos_ = -1.0f;
   hissFillNow_ = hissFill_;
   fricReMulNow_ = fricReMul_;
@@ -1429,7 +1430,20 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
       {
         const int k0 = std::max(1, static_cast<int>((xc - hwEff) / oral_.dx()));
         const int k1 = std::min(oral_.sections(), static_cast<int>((xc + hwEff) / oral_.dx()) + 1);
-        oral_.setSectionLoss(k0, k1, depth > 0.5f ? closureSoft_ : 1.0f);
+        // LINE_SOFT_GLIDE_MS (0: off): the softness glides over this when it changes on a constriction that is already
+        // narrow (b d g straight after p t k or after a pause). Stepped there, the leak through the 0.002 cm^2 seal under
+        // the lungs' pressure fell 4.9 -> 3.8 cm^3/s within 0.1 ms, a tick in the closure's silence ("cannot do",
+        // "not because"). On a wide hump it steps as before.
+        static const float kSoftGlideMs = param("LINE_SOFT_GLIDE_MS", 6.0f);
+        if (closureSoft_ != softTarget_) {
+          softTarget_ = closureSoft_;
+          if (!(kSoftGlideMs > 0 && humpAc_ < 0.3f)) softNow_ = closureSoft_;
+        }
+        if (softNow_ != softTarget_) {
+          softNow_ += (softTarget_ - softNow_) * std::min(1.0f, step / std::max(kSoftGlideMs, 0.01f));
+          if (std::fabs(softNow_ - softTarget_) < 0.01f) softNow_ = softTarget_;
+        }
+        oral_.setSectionLoss(k0, k1, depth > 0.5f ? softNow_ : 1.0f);
       }
       noiseK_ = std::min(oral_.sections() - 2, static_cast<int>((xc + kNoiseDx + hwEff) / oral_.dx()));  // (-1: at the last interface, the lip load took the drive: "votes" lost its s)
       noiseKc_ = std::min(oral_.sections() - 1, static_cast<int>(xc / oral_.dx()));
@@ -2024,7 +2038,12 @@ float VocalTractLine::substep(float u0) {
       const float pk = w1 > 0 ? w0 * oral_.pressureAt(k0) + w1 * oral_.pressureAt(k0 + 1) : oral_.pressureAt(k0);
       expPs_ += (pk - expPs_) * std::min(1.0f, dt_ / (0.001f * std::max(kExpRetLpMs, 0.01f)));
       const float pDrive = on || kExpRetLpMs <= 0 ? pk : expPs_;
-      float u = (expU_ + dt_ / kExpM * (pDrive - expV_ / expC_)) / (1.0f + dt_ / kExpM * (r + (on ? cPk : 0.0f) + dt_ / expC_));
+      // LINE_EXPAND_RET_MS (0: off): the return flow follows over this. With the uptake's small inertance alone it took its
+      // new value within 30 us of a closure's end (the resistance x LINE_EXPAND_RET, the slow pressure for the section's
+      // own): 2-3 cm^3/s in one substep at the release of a d ("society", "good any"), a click on the burst.
+      static const float kExpRetMs = param("LINE_EXPAND_RET_MS", 2.0f);
+      const float mU = !on && kExpRetMs > 0 ? std::max(kExpM, 0.001f * kExpRetMs * r) : kExpM;
+      float u = (expU_ + dt_ / mU * (pDrive - expV_ / expC_)) / (1.0f + dt_ / mU * (r + (on ? cPk : 0.0f) + dt_ / expC_));
       // LINE_EXPAND_PHYS_OFF_MS (0: off, the uptake stops at once; 15 since 2026-11-25): at the release the element was still taking the
       // glottal flow (ʤ: ~200 cm^3/s) and its resistance went x LINE_EXPAND_RET in one substep; the cavity pressure
       // went 4200 -> 8400 dyn/cm^2 within a millisecond behind the just opening slit: a click of 0.76 ("huge") ..

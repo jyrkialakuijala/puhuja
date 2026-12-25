@@ -14073,8 +14073,19 @@ float Synth::tick() {
     } else if (kLineXSnapArea > 0 && ac > kLineXSnapArea && lineXSnapOk_) lineX_ = lineXTarget_, lineXArtic_ = false;
     else if (lineXArtic_ && ac < kLineXArticShutArea && shutTo && kLineXArticShutMs <= 0) lineX_ = lineXTarget_, lineXArtic_ = false;
     else if (lineXArtic_ && ((ac < kLineXArticShutArea && shutTo) || lineXShutGo_)) {
+      // LINE_X_ARTIC_SHUT_EASE_MS (0: off, LINE_X_ARTIC_SHUT_MS's glide): from one closure straight into the next (p into k:
+      // "hope cannot", p into t: "hope to") the place moves over this, slow at both ends. On the 4 ms glide the lips came
+      // open within a fraction of a millisecond with the lungs' whole pressure behind them: a click up to the speech's own
+      // peak in the middle of the silence. It still arrives in a fixed time, so the next stop opens at its own place.
+      static const float kEaseMs = param("LINE_X_ARTIC_SHUT_EASE_MS", 30.0f);
+      if (kEaseMs > 0 && lineAcTo_ == 0) {
+        if (!lineXShutGo_ || lineXEaseTo_ != lineXTarget_) lineXEaseFrom_ = lineX_, lineXEaseTo_ = lineXTarget_, lineXEaseT_ = t_;
+        const float q = std::min(1.0f, static_cast<float>(t_ - lineXEaseT_) / msToSamples(kEaseMs, fs_));
+        lineX_ = lineXEaseFrom_ + (lineXEaseTo_ - lineXEaseFrom_) * q * q * (3.0f - 2.0f * q);
+      } else {
+        lineX_ += (lineXTarget_ - lineX_) * kLineXShutK_;
+      }
       lineXShutGo_ = true;
-      lineX_ += (lineXTarget_ - lineX_) * kLineXShutK_;
       if (std::fabs(lineXTarget_ - lineX_) < 0.002f) lineX_ = lineXTarget_, lineXArtic_ = false, lineXShutGo_ = false;
     }
     else if (lineXArtic_ && kLineXArticCloseWait && (kLineXArticCloseWaitV < 2 || lineXTarget_ < 0.94f) && lineAcTo_ == 0 &&
