@@ -14490,7 +14490,9 @@ float Synth::tick() {
       const float cents = a.vibCents + x * (b.vibCents - a.vibCents), hz = a.vibHz + x * (b.vibHz - a.vibHz);
       const float off = a.cents + x * (b.cents - a.cents);
       if (off != 0.0f) lc.f0 *= std::exp2(off / 1200.0f);
-      static const bool kVibDecouple = paramFlag("VIB_DECOUPLE_PITCH", true);
+      // (off since 2026-12-25: the ear hears the folds' pitch with the vibrato in it, so held against the note's centre it took the
+      // vibrato for an error and sang it back out, 12 cents either way for the 31 asked. Singing only: speech has no expression line.)
+      static const bool kVibDecouple = paramFlag("VIB_DECOUPLE_PITCH", false);
       static const float kVibRateW = paramPhys("VIB_RATE_WANDER", 0.0f, 0.0f, 0.25f);
       static const float kVibDepthW = paramPhys("VIB_DEPTH_WANDER", 0.0f, 0.0f, 0.40f);
       static const float kVibPsC = paramPhys("VIB_PS_COUPLE", 0.0f, -0.35f, 0.35f);
