@@ -660,6 +660,9 @@ const float kLineJhFricX = param("LINE_JH_FRIC_X", 0.78f), kLineJhSlit = param("
             kLineJhHw = param("LINE_JH_HW", -1.0f), kLineJhFade = param("LINE_JH_FADE", -1.0f),
             kLineJhOwnRelFric = param("LINE_JH_OWN_REL_FRIC", -1.0f), kLineJhPress = param("LINE_JH_PRESS", 1.0f),
             kLineJhFinalExpand = param("LINE_JH_FINAL_EXPAND", 0.970039158f);
+// LINE_JH_FINAL_FRIC_X, LINE_JH_FINAL_JET_D (< 0: as every ʤ, as before): the hiss's place and jet of a ʤ before a pause. The
+// brighter hiss (0.78, 0.04) is heard as ts there ("lodge" -> lots, "cage" -> gates); inside a phrase it stays (owner 2026-12-25: "better after").
+const float kLineJhFinalFricX = param("LINE_JH_FINAL_FRIC_X", 0.75f), kLineJhFinalJetD = param("LINE_JH_FINAL_JET_D", 0.07f);
 // The hiss's course through the frication (1 / 0: off): LINE_JH_RAMP_MS the release hiss rises from LINE_JH_RAMP0 x its
 // gain to the full gain over this long (the references' initial ʤ hiss rises 20 dB over 20 ms; puhuja's switched on in 5 ms,
 // snap.py 4-27 dB at the release); LINE_JH_DECAY x the gain from LINE_JH_DECAY_AT of the way through the frication
@@ -11791,9 +11794,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (tok.ph == Ph::JH) {  // (the ʤ's own frication knobs, LINE_JH_FRIC_X ...: the release carries the ʒ's targets, its own event is not queued)
       if (kLineJhFade >= 0) rel.lineFricFade = kLineJhFade;
       if (kLineJhPress < 1.0f) { rel.press = kLineJhPress; rel.pressMs = 20; jhPressed_ = true; }
-      if (kLineJhFricX >= 0) rel.lineX = kLineJhFricX;
+      if (kLineJhFricX >= 0) rel.lineX = jhPos_ == 2 && kLineJhFinalFricX >= 0 ? kLineJhFinalFricX : kLineJhFricX;
       if (kLineJhLip >= 0) rel.lineLip = kLineJhLip;
-      if (kLineJhJetD >= 0) rel.lineJetD = kLineJhJetD;
+      if (kLineJhJetD >= 0) rel.lineJetD = jhPos_ == 2 && kLineJhFinalJetD >= 0 ? kLineJhFinalJetD : kLineJhJetD;
       if (kLineJhLpr >= 0) rel.lineFricLpr = kLineJhLpr;
       if (kLineJhFcMin >= 0) rel.lineJetFcMin = kLineJhFcMin;
       if (kLineJhHw >= 0) rel.lineHw = kLineJhHw;
