@@ -2035,7 +2035,6 @@ const float kCrEndPow = param("CREAK_END_POW", 1.0f), kCrMinMs = param("CREAK_MI
 const float kCrEndIrr = param("CREAK_END_IRR", 0.0f), kCrEndGap = param("CREAK_END_GAP", 0.016f);
 const float kCrEndAsp = param("CREAK_END_ASP", 1.80485863f), kCrEndPs = param("CREAK_END_PS", 0.2127f);
 const float kCrEndAg = param("CREAK_END_AG", 0.0f), kCrEndDiplo = param("CREAK_END_DIPLO", 0.0f);
-const float kCrEndJit = param("CREAK_END_JIT", 0.0f), kCrEndShim = param("CREAK_END_SHIM", 0.0f);
 const float kCrEndGapF = param("CREAK_END_GAP_F", 0.032f);  // the female's phrase-end chink (cm^2, not x CREAK_F_X); < 0: CREAK_END_GAP x CREAK_F_X
 // The next phrase lets the end envelope go over this long (0: at once). At once, the chink (CREAK_END_GAP) shut and the
 // breath (CREAK_END_PS) came back in one sample, a lone click 10 ms before every phrase that starts with a vowel, j w l.
@@ -14624,8 +14623,15 @@ float Synth::tick() {
       endE_ = fx * (kCrEndPow == 1.0f ? endNow_ : std::pow(endNow_, kCrEndPow));
       onO_ = fx * onNow_;
       lc.irregular += kCreakJitter * kCrEndIrr * endE_;
-      lc.creakJ = kCrEndJit * endE_;
-      lc.creakS = kCrEndShim * endE_;
+      // CREAK_END_SLACK (0: off; 0.2 with jitter 0.1, shimmer 0.2 matched the reference readings, a tenth of it is the owner's choice): the folds let go at a phrase's end, so the pitch sags under the melody; the irregular cycles
+      // of CREAK_END_JIT / _SHIM sit on that. CREAK_END_SLACK_POW: late (> 1) or from the start of CREAK_END_MS (1).
+      static const float kSlack = param("CREAK_END_SLACK", 0.02f), kSlackPow = param("CREAK_END_SLACK_POW", 1.5f);
+      static const VoiceKnob kJitV("CREAK_END_JIT", 0.01f), kShimV("CREAK_END_SHIM", 0.02f);
+      const float jit = kJitV(female_), shim = kShimV(female_);
+      const float late = kSlack > 0 || jit > 0 || shim > 0 ? std::pow(endE_, kSlackPow) : endE_;
+      lc.slack = kSlack * late;
+      lc.creakJ = jit * late;
+      lc.creakS = shim * late;
       lc.gap += (female_ && kCrEndGapF >= 0 ? kCrEndGapF * (kCrEndPow == 1.0f ? endNow_ : std::pow(endNow_, kCrEndPow)) : kCrEndGap * endE_) + kCrOnGap * onO_;
       lc.ps *= std::max(0.0f, 1.0f - kCrEndPs * endE_) * std::max(0.0f, 1.0f - kCrOnPs * onO_);
       lc.ag *= std::max(0.0f, 1.0f + kCrEndAg * endE_ + kCrOnAg * onO_);

@@ -90,6 +90,7 @@ struct LarynxControl {
   bool female = false;  // (round Z VQ: per-voice source shelves)
   float womanBlend = -1.0f;  // continuous male..female blend [0, 1] (< 0: use female ? 1 : 0)
   float shelfScale = 1;  // round AA VQ2: the source shelves' dB x this (LARYNX_SRC_SHELF_OPEN: vowels only)
+  float slack = 0;  // the folds let go: tension x (1 - slack), under the pitch the plan asks for (creak)
   float creakJ = 0, creakS = 0;  // round AC CREAK agent31: extra per-cycle tension / pressure deviation (creak; 0: none)
   float diplo = 0;  // round AC CREAK agent31: alternate cycles' pressure +-diplo (and tension +-CREAK_DIPLO_Q x diplo): creak's period doubling
   // (pajupilli, singing: CHANGES.md 2026-11-25) the pitch controller's share per cycle and the flow fluctuation it

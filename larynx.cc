@@ -261,6 +261,7 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
   in.ps *= 1.0f + shimEff * c.cycleShimmer * cycleS_;
   // Round AC (CREAK agent31): period doubling at a creaky phrase end, alternate cycles stronger / weaker and longer /
   // shorter (0: off, as before).
+  if (c.slack > 0) in.q *= 1.0f - c.slack;
   if (c.creakJ > 0) in.q *= 1.0f + c.creakJ * cycleJ_;
   if (c.creakS > 0) in.ps *= 1.0f + c.creakS * cycleS_;
   if (c.diplo > 0) {
@@ -418,8 +419,12 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
   // which may never halve), under the mean by 0.4 of its own swing (physVib_): with the half alone a soft held note got
   // no marks at all and the controller held whatever correction the scoop into it had left, ~+100 c sharp for good; from
   // pajupilli's copy, 2026-12-22. Only for a voice that asked for soft notes' timing, setPitchFlowMin: speech as before)
-  if (u < (c.pitchFlowMin >= 0 ? std::max(0.5f * flowMean_, flowMean_ - 0.4f * physVib_) : 0.5f * flowMean_)) belowHalf_ = true;
-  else if (belowHalf_ && u > flowMean_ && flowMean_ > (c.pitchFlowMin >= 0 ? c.pitchFlowMin : 5.0f)) {
+  // The creak at a phrase's end needs the same: a soft voice with a chink never halves its flow, so its cycles went
+  // unmarked and their deviations were never drawn (the female's creak stayed regular whatever its strength).
+  const bool creaking = c.slack > 0 || c.creakJ > 0 || c.creakS > 0;
+  const float markMin = c.pitchFlowMin >= 0 ? c.pitchFlowMin : creaking ? 1.0f : 5.0f;
+  if (u < (c.pitchFlowMin >= 0 || creaking ? std::max(0.5f * flowMean_, flowMean_ - 0.4f * physVib_) : 0.5f * flowMean_)) belowHalf_ = true;
+  else if (belowHalf_ && u > flowMean_ && flowMean_ > markMin) {
     belowHalf_ = false;
     cycleMark = true;
   }
@@ -453,7 +458,7 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
     // Decouple vibrato from the pitch-correction loop: when f0Track > 0, steer toward
     // the note center rather than chasing the 5-7 Hz vibrato modulation with cycle lag.
     const float pitchRef = c.f0Track > 0.0f ? c.f0Track : target;
-    if (physVib_ > pitchLearnVib && measured > 0.5f * pitchRef && measured < 2.0f * pitchRef)
+    if (c.slack <= 0 && physVib_ > pitchLearnVib && measured > 0.5f * pitchRef && measured < 2.0f * pitchRef)
       pitchCorrTarget_ = std::clamp(
           pitchCorrTarget_ * static_cast<float>(std::pow(static_cast<double>(pitchRef) / measured, pitchControl)),
           kPitchCorrMin, kPitchCorrMax);

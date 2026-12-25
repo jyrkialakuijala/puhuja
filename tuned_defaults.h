@@ -97,6 +97,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_HF_FC@m", 8000.0f},
     {"LINE_PIRIFORM_Q@m", 12.0f},
     {"RED_FULL@m", 0.5f},  // owner 2026-12-22, by ear: full vowels darker beside r and l
+    {"CREAK_END_JIT@f", 0.02f},  // owner 2026-12-25: a tenth of the creak that matched the readings (male 0.01, puhuja.cc)
+    {"CREAK_END_SHIM@f", 0.03f},  // likewise (male 0.02)
     {"RED_FULL@f", 0.5f},  // owner 2026-12-23, by ear
     {"STRING_SHEAR@f", 3.5f},  // owner 2026-12-22, by ear: at 5.2 with STRING_CD 0.868 alternate cycles differed (male 5.2, string.cc)
     {"DUR_CS_FUNC@f", 1.0f},  // VOWDICT agent36 #2: female only, the pre-search value

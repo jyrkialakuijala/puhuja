@@ -6,8 +6,8 @@ ref/ideas/triage/build.py. Measured claims are Kennedy, three seeds, both voices
 | decision | items |
 |---|---|
 | already done | 291 |
-| accepted and fixed | 40 |
-| built, waits for the ear | 4 |
+| accepted and fixed | 44 |
+| built, waits for the ear | 0 |
 | accepted, postponed | 200 |
 | refuted | 135 |
 | no task | 33 |
@@ -39,11 +39,8 @@ ref/ideas/triage/build.py. Measured claims are Kennedy, three seeds, both voices
 - **P73, R172** Accepted by ear, on: a t instead of a tap in written, button, certain (EN_FLAP_TEN 0).
 - **R86** Accepted by ear, on: r before a vowel 88 -> 70 ms (EN_ONSET_R_MIN_MS_CS 70; references 68 / 59).
 - **P173** Accepted by ear, on: "(in Oslo)." ends its sentence, brackets are lower and quieter (EN_PAREN_END 1, EN_TAG_AFTER_PERIOD 0).
+- **R26, P31, R127, R132** On at the strength the owner chose, a tenth of what matches the readings: at a phrase end the folds loosen (CREAK_END_SLACK 0.02) and their cycles turn irregular (CREAK_END_JIT, _SHIM). The soft female voice needed her cycles noticed first (larynx.cc).
 - **P1, P3, R208, R209, R270** LINE_LEN_GLIDE 1 is on since 7cdf525: the length glides between shapes. The mean over the 46 chirp places did not show it (10.1 dB either way); the owner agreed on later measurements.
-
-# Built, off, waiting for the ear
-
-- **R26, P31, R127, R132** LINE_CREAK_CYCLE_JIT / _SHIM: creak gets its irregular periods back. Built, off; no pair cut yet.
 
 # Postponed: the order I would take them in
 
@@ -217,10 +214,10 @@ Titles are shortened; the full text is in IDEAS_COMBINED.md under the same numbe
 | R126 | Glottal stop before vowel-initial stressed words after pauses. | already done | = P40 |
 | R125 | Breathy onsets on vowel-initial words after pauses (soft attack) vs glottal stop where ... | refuted | CREAK_ON_GAP / _ASP / _PS 0 since ed77bbc: owner preferred phrases starting at full strength. Rejected in effect by the accepted opposite. |
 | P46 | Source warm-up at utterance start | refuted | = the opposite of ed77bbc (phrase starts at full strength, accepted). A rough or low first syllable goes against the accepted phrase dynamics. |
-| P31 | Vocal-fry mode for phrase ends | built, waits for the ear | LINE_CREAK_CYCLE_JIT / _SHIM: creak gets its irregular periods back. Built, off; no pair cut yet. |
-| R127 | Phrase-final breathiness and creak. | built, waits for the ear | LINE_CREAK_CYCLE_JIT / _SHIM: creak gets its irregular periods back. Built, off; no pair cut yet. |
-| R132 | Vocal fry at very low f0 (male final). | built, waits for the ear | LINE_CREAK_CYCLE_JIT / _SHIM: creak gets its irregular periods back. Built, off; no pair cut yet. |
-| R26 | Male creak only at phrase ends, as reference male voices do, instead of none or ... | built, waits for the ear | LINE_CREAK_CYCLE_JIT / _SHIM: creak gets its irregular periods back. Built, off; no pair cut yet. |
+| P31 | Vocal-fry mode for phrase ends | accepted and fixed | On at the strength the owner chose, a tenth of what matches the readings: at a phrase end the folds loosen (CREAK_END_SLACK 0.02) and their cycles turn irregular (CREAK_END_JIT, _SHIM). The soft female voice needed her cycles noticed first (larynx.cc). |
+| R127 | Phrase-final breathiness and creak. | accepted and fixed | On at the strength the owner chose, a tenth of what matches the readings: at a phrase end the folds loosen (CREAK_END_SLACK 0.02) and their cycles turn irregular (CREAK_END_JIT, _SHIM). The soft female voice needed her cycles noticed first (larynx.cc). |
+| R132 | Vocal fry at very low f0 (male final). | accepted and fixed | On at the strength the owner chose, a tenth of what matches the readings: at a phrase end the folds loosen (CREAK_END_SLACK 0.02) and their cycles turn irregular (CREAK_END_JIT, _SHIM). The soft female voice needed her cycles noticed first (larynx.cc). |
+| R26 | Male creak only at phrase ends, as reference male voices do, instead of none or ... | accepted and fixed | On at the strength the owner chose, a tenth of what matches the readings: at a phrase end the folds loosen (CREAK_END_SLACK 0.02) and their cycles turn irregular (CREAK_END_JIT, _SHIM). The soft female voice needed her cycles noticed first (larynx.cc). |
 
 ## 2.6 Lungs, pressure and loudness
 
