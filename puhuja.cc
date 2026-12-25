@@ -11347,7 +11347,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // release, heard as a syllable of its own ("Back." -> "clack", "Gov." ->
   // "the sinner").
   const bool lateBreath = tract_ == Tract::Line && prevWasPause_ && kLinePauseStopPressMs > 0;
-  if (prevWasPause_ && !lateBreath) {
+  // LINE_PAUSE_STOP_SEAL (0: as the mouth begins to close, as before): the breath starts when the seal is complete. The
+  // glottis and the mouth stand open through the pause, so the breath ran out at 60-125 cm^3/s through the closing mouth
+  // and the seal cut it off within a fraction of a millisecond: a thump out of the silence ("pledge: to", "Yes. But.").
+  static const bool kPauseStopSeal = param("LINE_PAUSE_STOP_SEAL", 1.0f) > 0;
+  const bool sealBreath = kPauseStopSeal && tract_ == Tract::Line && prevWasPause_ && !lateBreath;
+  if (prevWasPause_ && !lateBreath && !sealBreath) {
     close.press = 1.0f;
     close.pressMs = kPressResumeMs;
   }
@@ -11570,6 +11575,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (lineSublingualSet_) { close.lineSublingual = 0.0f; lineSublingualSet_ = false; }
   }
   addEvent(close);
+  if (sealBreath) {
+    Event breath{std::max(tClosed, close.t)};
+    breath.press = 1.0f;
+    breath.pressMs = kPressResumeMs;
+    addEventAt(breath);
+  }
   if (lateBreath) {
     Event breath{std::max(release - kLinePauseStopPressMs * ms, t_ + 1.0)};
     breath.press = 1.0f;
