@@ -215,7 +215,7 @@ class TransmissionLine {
   void disableSinus(int slot);
   void retuneSinus(int i, float volume, float neckArea, float neckLength, float q);  // (NASAL2 agent33) keeps its state
   void retuneSinusChoked(int slot, int k, float volume, float hz, float q, float openness);
-  void moveSinus(int i, int k) { if (i >= 0 && i < nSinus_) sinus_[i].k = k; }
+  void moveSinus(int i, int k) { if (i >= 0 && i < nSinus_) { sinus_[i].k = k; moveSlot_ = i; } }  // (slides there: LINE_SINUS_MOVE_MS)
   void clearSinuses() { for (int i = 0; i < 4; ++i) { sinus_[i].k = -1; sinus_[i].u = sinus_[i].p = 0; } nSinus_ = 0; }  // (init runs more than once: without this the slots filled up and later sets were dropped)
   void sinusFlows();      // before substep: the neck flows from the old pressures
   void sinusPressures();  // after substep: the volumes and the sections move with them
@@ -254,6 +254,7 @@ class TransmissionLine {
   bool hasTeeth_ = false;
   bool oralWallProfile_ = false;
   float wallSurfScale_ = 1.0f;
+  int moveSlot_ = -1; float movePos_ = -1.0f;  // the side branch that moves with the tract's length, and where it stands in sections (LINE_SINUS_MOVE_MS)
 };
 
 }  // namespace puhuja

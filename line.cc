@@ -206,6 +206,7 @@ void TransmissionLine::init(float length, float fs, int sections) {
     lTeeth_[k] = lTeethTarget_[k] = lTeethStep_[k] = 0;
   }
   for (int i = 0; i < 4; ++i) { sinus_[i] = Sinus{}; }
+  movePos_ = -1.0f;
   nSinus_ = 0;
   teethLo_ = 1;
   teethHi_ = 0;
@@ -845,15 +846,36 @@ void TransmissionLine::retuneSinusChoked(int slot, int k, float volume, float hz
 // maxillary branch (464 Hz) grew without any source whenever the velum was
 // open behind a shut mouth: a hum up to 18 dB over a final n once the breath
 // had stopped, before the next phrase (2026-11-03).
+//
+// LINE_SINUS_MOVE_MS (0: off, at once): the branch that stands at a fixed distance from the glottis (the piriform fossae,
+// moveSinus) slides to its new section over this as the tract's length changes, shared by the two sections it stands
+// between: it reads their pressures and draws its flow with the same weights, so the slide adds no energy. It went from
+// section 7 to 6 within one substep in the female "the heirs", a click.
 void TransmissionLine::sinusFlows() {
+  static const float kMoveMs = param("LINE_SINUS_MOVE_MS", 2.0f);
   for (int i = 0; i < nSinus_; ++i) {
     Sinus& s = sinus_[i];
-    if (s.k < 0 || s.k >= n_) continue;
+    if (s.k < 0 || s.k >= n_) {
+      if (i == moveSlot_) movePos_ = -1.0f;
+      continue;
+    }
+    float cP = cP_[s.k], p = p_[s.k];
+    if (i == moveSlot_) {
+      const float to = static_cast<float>(s.k);
+      if (!(kMoveMs > 0) || movePos_ < 0 || std::fabs(to - movePos_) < 1e-3f) movePos_ = to;
+      else {
+        movePos_ += (to - movePos_) * std::min(1.0f, dt_ / (0.001f * kMoveMs));
+        const int k0 = std::min(static_cast<int>(movePos_), n_ - 2);
+        const float w1 = movePos_ - static_cast<float>(k0), w0 = 1.0f - w1;
+        cP = w0 * w0 * cP_[k0] + w1 * w1 * cP_[k0 + 1];
+        p = w0 * p_[k0] + w1 * p_[k0 + 1];
+      }
+    }
     // Cap neck admittance within the coupled section+volume leapfrog CFL budget so
     // high-frequency branches (e.g. 4.8 kHz female piriform) never blow up when A_k narrows.
-    const float cTot = cP_[s.k] + dt_ * s.cInv;
+    const float cTot = cP + dt_ * s.cInv;
     const float gEff = cTot > 0.0f ? std::min(s.dtOverM, 0.9f / cTot) : s.dtOverM;
-    s.u = (s.u + gEff * (p_[s.k] - s.p)) * s.invDen;  // the loss implicit
+    s.u = (s.u + gEff * (p - s.p)) * s.invDen;  // the loss implicit
   }
 }
 
@@ -863,7 +885,14 @@ void TransmissionLine::sinusPressures() {
     if (s.k < 0 || s.k >= n_) continue;
     s.p += dt_ * s.cInv * s.u;
     if (!(std::fabs(s.p) < 1e7f && std::fabs(s.u) < 1e6f)) s.u = s.p = 0;  // never let a branch blow up into the output
-    p_[s.k] -= cP_[s.k] * s.u;  // the volume drawn from the section
+    if (i == moveSlot_ && movePos_ >= 0 && movePos_ != static_cast<float>(s.k)) {  // (on its way: LINE_SINUS_MOVE_MS)
+      const int k0 = std::min(static_cast<int>(movePos_), n_ - 2);
+      const float w1 = movePos_ - static_cast<float>(k0);
+      p_[k0] -= (1.0f - w1) * cP_[k0] * s.u;
+      p_[k0 + 1] -= w1 * cP_[k0 + 1] * s.u;
+    } else {
+      p_[s.k] -= cP_[s.k] * s.u;  // the volume drawn from the section
+    }
   }
 }
 
