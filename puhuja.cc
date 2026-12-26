@@ -10727,9 +10727,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const float pl2X = !pl2Ctx ? -1.0f : tok.ph == Ph::T ? kPl2XT : tok.ph == Ph::K ? kPl2XK : -1.0f;
   // LINE_GI_X_AE, LINE_GI_X_EY (< 0: LINE_G_X; @m / @f): a word-initial g's place before æ and before eɪ. Her g had one
   // place for all vowels: before æ a little further back, before eɪ further forward (owner 2026-12-26: "later is better").
-  static const VoiceKnob kGiXAe("LINE_GI_X_AE", 0.635f), kGiXEy("LINE_GI_X_EY", -1.0f);
+  static const VoiceKnob kGiXAe("LINE_GI_X_AE", 0.635f), kGiXEy("LINE_GI_X_EY", -1.0f), kGiXEh("LINE_GI_X_EH", -1.0f);
   const float giX = tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 1 && next
-                        ? (*next == Ph::AE ? kGiXAe(female_) : *next == Ph::E ? kGiXEy(female_) : -1.0f) : -1.0f;
+                        ? (*next == Ph::AE ? kGiXAe(female_) : *next == Ph::E ? kGiXEy(female_) : *next == Ph::EH ? kGiXEh(female_) : -1.0f) : -1.0f;
   const float kPlaceTok = tok.shape.place >= 0 ? tok.shape.place : giX >= 0 ? giX : pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
   PlosiveInfo pi = plosiveInfo(tok.ph);
   // English b not between vowels ("I said bat", "big"): a mostly devoiced
@@ -13179,6 +13179,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // (LINE_GI_PINCH_W / _X / _AC / _MS / _WC) the initial g's own pinch before a vowel.
       const bool gi = isG && tok.shape.gctx == 1 && isVowel(*next);
       if (gi && kGiPinchW >= 0) relW = kGiPinchW;
+      // LINE_GI_PINCH_W_EH, LINE_GI_PINCH_W_AE (< 0: as above; @m / @f): ... before ɛ and before æ. ɛ asks for its shape at
+      // weight 2 (LINE_EH_W), which overruled the velar pinch: "get" began with F2 at 1580 Hz (male), "gate" at 1770
+      // (owner 2026-12-26: "all after were better").
+      static const VoiceKnob kGiPinchWEh("LINE_GI_PINCH_W_EH", 7.0f), kGiPinchWAe("LINE_GI_PINCH_W_AE", -1.0f);
+      if (gi && *next == Ph::EH && kGiPinchWEh(female_) >= 0) relW = kGiPinchWEh(female_);
+      if (gi && *next == Ph::AE && kGiPinchWAe(female_) >= 0) relW = kGiPinchWAe(female_);
       if (gi && kGiPinchX >= 0) v.xc = kGiPinchX;
       if (gi && kGiPinchAc >= 0) v.ac = kGiPinchAc;
       if (gi && kGiPinchWc >= 0) v.wc = kGiPinchWc;
@@ -13186,6 +13192,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // LINE_KV_PINCH_MS (the velar F2 / F3 convergence is the k's place cue in the vowel's onset).
       static const float kKvPinchW = param("LINE_KV_PINCH_W", -1.0f), kKvPinchMs = param("LINE_KV_PINCH_MS", -1.0f);
       if (kvInit && kKvPinchW >= 0) relW = kKvPinchW;
+      // LINE_KV_PINCH_W_EH (< 0: as above; @m / @f): a word-initial k's before ɛ, as the g's.
+      static const VoiceKnob kKvPinchWEh("LINE_KV_PINCH_W_EH", -1.0f);
+      if (kvInit && *next == Ph::EH && kKvPinchWEh(female_) >= 0) relW = kKvPinchWEh(female_);
       const float relMsK = gi && kGiPinchMs >= 0 ? kGiPinchMs : kvInit && kKvPinchMs >= 0 ? kKvPinchMs : kFront && kKPinchFrontMs >= 0 ? kKPinchFrontMs : relMs;
       // (Y agent round G, lab; < 0: as the liquids') the pinch before a j: its weight, place and hump.
       static const float kKgRelJ = param("LINE_KG_REL_J", -1.0f), kKgRelJX = param("LINE_KG_REL_J_X", -1.0f),

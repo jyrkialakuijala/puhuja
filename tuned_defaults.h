@@ -92,6 +92,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"RED_S_P_R", 0.105216203f},
     {"RED_S_P_V", 0.523298179f},  // force2 (2026-12-06)
     {"RED_S_P_W", 0.639278357f},  // force2 (2026-12-06)
+    {"LINE_GI_PINCH_W_AE@f", 5.0f},  // owner 2026-12-26: "all after were better" ("gas"; male: as before, puhuja.cc)
+    {"LINE_KV_PINCH_W_EH@m", 4.0f},  // likewise ("kept"; female: as before)
     {"LINE_GI_X_EY@f", 0.70f},  // owner 2026-12-26: "later is better" (male: LINE_G_X, puhuja.cc)
     {"STRING_BULGE_HZ@f", 2400.0f},  // owner 2026-11-29: "for man and woman: new2" (male 1200, string.cc)
     {"LINE_HF_BW@m", 300.0f},  // owner 2026-12-22, by ear, these three: narrower F2 / F3 (1.7-2.7 kHz about 240 -> 185 Hz)
