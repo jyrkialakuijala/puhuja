@@ -1794,9 +1794,9 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
     }
     std::fprintf(timingTrace, "\n"), std::fflush(timingTrace);
   }
-  // EN_SOUND_LEN (0: off; 1: all of it): each sound's length in its context (its neighbours, its place in the word and the phrase, the
+  // EN_SOUND_LEN (1 since 2026-12-26, both voices; 0: off): each sound's length in its context (its neighbours, its place in the word and the phrase, the
   // planned lengths around it) by a small learned model (sound_length_model.inc). The phrase keeps its time.
-  static const VoiceKnob kSoundLenV("EN_SOUND_LEN", 0.0f);
+  static const VoiceKnob kSoundLenV("EN_SOUND_LEN", 1.0f);
   if (const float gain = kSoundLenV(synth_.female()); gain > 0 && words > 0) {
     struct Sound { size_t w, i; int id; float ms; bool vowel; };
     std::vector<Sound> t;
