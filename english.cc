@@ -613,6 +613,39 @@ constexpr float kVoicedHLength = 0.65f;  // h between voiced sounds
 const float kFLength = param("kFLength", 1.4f);
 
 #include "timing_model.inc"  // namespace timing: the learned word lengths (EN_TIMING)
+#include "sound_length_model.inc"  // namespace sound_len: the learned length of each sound in its context (EN_SOUND_LEN)
+namespace {
+// The log of the factor on a sound's length: ids: the sound, the two before and the two after it (0: none), x: its place and the planned lengths.
+float soundLengthLog(const int* ids, const float* x, bool female) {
+  namespace m = sound_len;
+  float in[m::kIn], a[m::kHid], b[m::kHid];
+  for (int k = 0; k < 5; ++k)
+    for (int e = 0; e < m::kEmb; ++e) in[k * m::kEmb + e] = m::kEmbed[ids[k] * m::kEmb + e];
+  for (int k = 0; k < m::kFeatures; ++k) in[5 * m::kEmb + k] = (x[k] - m::kMean[k]) * m::kInvSd[k];
+  for (int i = 0; i < m::kHid; ++i) {
+    float q = m::kB1[i];
+    for (int k = 0; k < m::kIn; ++k) q += m::kW1[i * m::kIn + k] * in[k];
+    a[i] = std::tanh(q);
+  }
+  for (int i = 0; i < m::kHid; ++i) {
+    float q = m::kB2[i];
+    for (int k = 0; k < m::kHid; ++k) q += m::kW2[i * m::kHid + k] * a[k];
+    b[i] = std::tanh(q);
+  }
+  float q = m::kB3[female];
+  for (int k = 0; k < m::kHid; ++k) q += m::kW3[female * m::kHid + k] * b[k];
+  return q;
+}
+int soundLengthId(const char* token) {  // 0: not known to the model
+  static const std::unordered_map<std::string, int> ids = [] {
+    std::unordered_map<std::string, int> r;
+    for (int i = 0; i < sound_len::kSounds; ++i) r[sound_len::kNames[i]] = i + 3;
+    return r;
+  }();
+  const auto it = ids.find(token);
+  return it == ids.end() ? 0 : it->second;
+}
+}  // namespace
 static thread_local bool gTraceTiming = false;  // only the durations that are spoken, not the breath plan's (from pajupilli's copy: several voices read at once)
 
 std::vector<std::vector<float>> EnglishReader::durations() const {
@@ -1760,6 +1793,50 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
       std::fprintf(timingTrace, "\t%.4f\n", std::log(std::max(now, 1.0f) / std::max(whole[w], 1.0f)));
     }
     std::fprintf(timingTrace, "\n"), std::fflush(timingTrace);
+  }
+  // EN_SOUND_LEN (0: off; 1: all of it): each sound's length in its context (its neighbours, its place in the word and the phrase, the
+  // planned lengths around it) by a small learned model (sound_length_model.inc). The phrase keeps its time.
+  static const VoiceKnob kSoundLenV("EN_SOUND_LEN", 0.0f);
+  if (const float gain = kSoundLenV(synth_.female()); gain > 0 && words > 0) {
+    struct Sound { size_t w, i; int id; float ms; bool vowel; };
+    std::vector<Sound> t;
+    std::vector<float> sum(words, 0.0f);
+    float all = 0;
+    for (size_t w = 0; w < words; ++w)
+      for (size_t i = 0; i < out[w].size(); ++i) {
+        const uint8_t k = phrase_[w].tokens[i];
+        t.push_back({w, i, soundLengthId(kEnglishTokens[k - 0x80]), out[w][i], isVowelToken(k)});
+        sum[w] += out[w][i];
+        all += out[w][i];
+      }
+    const int n = static_cast<int>(t.size());
+    const auto cap = [](float x, float c) { return std::min(x, c) / c; };
+    const auto lg = [](float x) { return std::log(std::max(x, 10.0f) / 80); };
+    const auto id = [&](int q) { return q >= 0 && q < n ? t[q].id : 0; };
+    std::vector<float> f(n, 1.0f);
+    float now = 0;
+    for (int q = 0; q < n; ++q) {
+      const size_t w = t[q].w, len = out[w].size();
+      const Word& d = phrase_[w];
+      float vowels = 0, earlier = 0;  // the word's, those before this sound
+      for (size_t i = 0; i < len; ++i) {
+        const bool v = isVowelToken(d.tokens[i]);
+        vowels += v;
+        if (i < t[q].i) earlier += v;
+      }
+      const int ids[5] = {id(q), id(q - 1), id(q - 2), id(q + 1), id(q + 2)};
+      const float i = t[q].i, count = words;
+      const float x[sound_len::kFeatures] = {
+          i == 0 ? 1.0f : 0.0f, i == len - 1 ? 1.0f : 0.0f, cap(i, 5), cap(len - 1 - i, 5), cap(len, 10), cap(vowels, 4), cap(earlier, 3),
+          cap(vowels - earlier - t[q].vowel, 3), d.accent ? 1.0f : 0.0f, isFunctionWord(d.text) ? 1.0f : 0.0f, w == 0 ? 1.0f : 0.0f,
+          w + 1 == words ? 1.0f : 0.0f, w + 2 == words ? 1.0f : 0.0f, cap(w, 7), cap(count - 1 - w, 7), cap(count, 16),
+          cap(phraseInSentence_, 3), cap(sentenceInParagraph_, 4), lg(t[q].ms), std::log(std::max(sum[w], 1.0f) / 250),
+          std::log(std::max(all / n, 1.0f) / 80), q > 0 ? lg(t[q - 1].ms) : 0.0f, q + 1 < n ? lg(t[q + 1].ms) : 0.0f};
+      f[q] = std::exp(std::clamp(gain * soundLengthLog(ids, x, synth_.female()), -0.8f, 0.8f));
+      now += t[q].ms * f[q];
+    }
+    if (now > 0)
+      for (int q = 0; q < n; ++q) out[t[q].w][t[q].i] *= f[q] * all / now;
   }
   return out;
 }
