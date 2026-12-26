@@ -11586,7 +11586,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   if (sealBreath) {
     Event breath{std::max(tClosed, close.t)};
     breath.press = 1.0f;
-    breath.pressMs = kPressResumeMs;
+    // LINE_PAUSE_STOP_SEAL_MS (< 0: as after every pause, as before): how fast the breath rises behind the seal of a b, d or
+    // g. A short b or g was released before the pressure was back ("bright" -> right, "grips" -> rips). At 5 ms the thump
+    // before a b comes back ("price, bear").
+    static const float kSealBreathMs = param("LINE_PAUSE_STOP_SEAL_MS", 10.0f);
+    const bool bdg = tok.ph == Ph::B || tok.ph == Ph::D || tok.ph == Ph::G;  // (not the ʤ: its release snaps, "generosity")
+    breath.pressMs = bdg && kSealBreathMs >= 0 ? kSealBreathMs : kPressResumeMs;
     addEventAt(breath);
   }
   if (lateBreath) {
