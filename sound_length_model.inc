@@ -1,4 +1,5 @@
-// The learned length of each sound in its context (EN_SOUND_LEN): do not edit.
+// Written by tools/sound_length_train.py: do not edit. The learned length of each sound in its context (EN_SOUND_LEN): held-out r with
+// the reference readings 0.830 male, 0.844 female (the rules 0.626, 0.645; one reading with the others 0.916).
 namespace sound_len {
 constexpr int kSounds = 68, kEmb = 16, kHid = 128, kFeatures = 23, kIn = 5 * kEmb + kFeatures;
 constexpr const char* kNames[kSounds] = {"AY1","D","IH1","N","AA1","T","F","R","DH","AH0","HH","EH1","IY0","ER0","Z","AO1","K","P","OW1","CH","B","AH1","M","AE1","TH","W","S","IY1","IY2","L","EY1","IH0","AW1","G","UW1","NG","SH","V","UH1","OY1","AY2","ER1","UH0","AE2","OW0","Y","JH","IH2","UW0","EY2","AO2","AO0","AA0","ER2","UW2","AE0","EH0","EH2","AA2","AH2","ZH","OW2","AW2","AY0","AW0","EY0","UH2","OY2"};
