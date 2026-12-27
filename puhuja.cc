@@ -791,6 +791,9 @@ const float kLineKStopAspMul = param("LINE_K_STOP_ASP", 10.709279f);
 // as before m. 0: off.
 const float kLineKgApproachMs = param("LINE_KG_APPROACH_MS", 50.0f);
 const float kLineKgApproachA = param("LINE_KG_APPROACH_A", 0.36192947f);
+// The half-width of the k's and g's closure along the tract, and of the approach to it (x the tip closure of a t; 1: the same): the
+// back of the tongue closes over a longer stretch of the palate than the tip does, as in the ŋ (LINE_NG_HW).
+const float kLineKgHw = param("LINE_KG_HW", 1.0f);
 const float kLineBpApproachMs = param("LINE_BP_APPROACH_MS", 0.0f);
 const float kLineBpApproachA = param("LINE_BP_APPROACH_A", 0.4f);
 // After a k or g released into a vowel, the vowel's first 25 ms are asked to
@@ -1678,7 +1681,7 @@ float linePlaceOf(Ph ph) {
     case Ph::JH: { static const float x = param("LINE_JH_X", 0.7547997f); return x; }  // the ʤ closure's place (JH agent round H)
     case Ph::RR: { static const float x = param("LINE_R_X", 0.64478256f); return x; }  // (its hump: LINE_R_AC; 0.75 until 2026-11-04: F3 1700-1800 with the wider hump)
     case Ph::J: { static const float x = param("LINE_J_X", 0.6180375f); return x; }  // (0.66 / 0.74: F2 within 50 Hz, 2026-11-04)
-    case Ph::K: { static const float x = param("LINE_K_X", 0.6763909f); return x; }
+    case Ph::K: { static const float x = param("LINE_K_X", 0.65f); return x; }
     case Ph::G: { static const float x = param("LINE_G_X", 0.6677667f); return x; }  // (a lab knob 2026-11-09, G agent)
     // (2026-12-27) ŋ: the middle of the tongue against the back of the palate, a broad closure (LINE_NG_HW 1.6) that the tongue
     // body narrows toward beforehand (LINE_NG_APPROACH_A 0.15, _HW 1.6); it was as short as the n's tip closure, only further back.
@@ -1696,7 +1699,7 @@ static bool trDSexOn(bool female) {
   return sex == 0 || (sex == 1) == female;
 }
 float lineKPlace(Ph ph, Ph vowel) {
-  static const float front = param("LINE_K_X_FRONT", 0.72f), back = param("LINE_K_X_BACK", -1.0f);
+  static const float front = param("LINE_K_X_FRONT", 0.66f), back = param("LINE_K_X_BACK", -1.0f);
   static const float tFront = param("LINE_T_X_FRONT", -1.0f), tBack = param("LINE_T_X_BACK", -1.0f);  // (t's by vowel, T agent 3; < 0: LINE_T_X)
   if (ph == Ph::T) {
     switch (vowel) {
@@ -6175,10 +6178,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // vowel: LINE_AXH_MIX; each < 0: the next one / as above), the female voice's + LINE_AXN_F_MIX; pharynx, lip
       // area, lip length, tract length, constriction area and place x LINE_AXN_APH / _LIPA / _LIPL / _SHLEN / _AC / _XC.
       const unsigned axc = tok.shape.axctx;
-      static const float kAxnMix = param("LINE_AXN_MIX", -1.0f), kAxcMix = param("LINE_AXC_MIX", -1.0f),
+      static const float kAxnMix = param("LINE_AXN_MIX", 0.4f), kAxcMix = param("LINE_AXC_MIX", -1.0f),
                          kAxtMix = param("LINE_AXT_MIX", -1.0f), kAxhMix = param("LINE_AXH_MIX", -1.0f),
                          kAxnFMix = param("LINE_AXN_F_MIX", 0.0f);
-      static const int kAxnRow = static_cast<int>(param("LINE_AXN_ROW", 0.0f));
+      static const int kAxnRow = static_cast<int>(param("LINE_AXN_ROW", 1.0f));
       Ph arow = crow;
       if (axc) {
         const float am = (axc & 2) && kAxcMix >= 0 ? kAxcMix : (axc & 4) && kAxtMix >= 0 ? kAxtMix
@@ -11143,6 +11146,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
         ap.acMs = static_cast<float>((closeStart - ap.t) / ms);
         ap.lineX = kPlaceTok;
         ap.lineXClosure = true;
+        if (velar && kLineKgHw != 1.0f) ap.lineHw = kLineKgHw;
         addEventAt(ap);
       }
     }
@@ -11348,7 +11352,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   }
   {
     const bool post = tok.ph == Ph::CH || tok.ph == Ph::JH;
-    close.lineHw = post ? kLinePostHw : 1.0f;
+    close.lineHw = post ? kLinePostHw : tok.ph == Ph::K || tok.ph == Ph::G ? kLineKgHw : 1.0f;
     close.lineLip = post ? kLinePostLip : 0.0f;
     if (tok.ph == Ph::JH && kLineJhLip >= 0) close.lineLip = kLineJhLip;
     static const float kKwLip2 = param("LINE_KW_LIP", 0.0f);  // (LINE_KW_LIP, above)
