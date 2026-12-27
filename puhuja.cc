@@ -5456,10 +5456,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // ŋ's breath x LINE_NG_PRESS over 20 ms, back to 1 at the next sound (lab knob 2026-11-11, NG agent 3; 1: as
   // before): in isolated words puhuja's ŋ murmur was 3 dB under the word's peak, the reference's 13 (male) and 9 (female).
   {
-    static const float kLineNgPress = param("LINE_NG_PRESS", 1.1f);
+    static const float kLineNgPress = param("LINE_NG_PRESS", 0.7f);
     if (tract_ == Tract::Line && kLineNgPress != 1.0f) {
       // ... the female voice's x LINE_NG_PRESS_F instead (NG-M-FINAL agent23 round U, lab; < 0: the same).
-      static const float kLineNgPressF = param("LINE_NG_PRESS_F", -1.0f);
+      static const float kLineNgPressF = param("LINE_NG_PRESS_F", 1.1f);  // (at 0.85 a final ŋ turned into a g: "reading")
       if (tok.ph == Ph::NG) { e.press = female_ && kLineNgPressF >= 0 ? kLineNgPressF : kLineNgPress; e.pressMs = 20; }
       else if (lastPh_ == Ph::NG && e.press < 0) { e.press = 1.0f; e.pressMs = 20; }
     }
@@ -6541,6 +6541,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
       const float mx = tok.ph == Ph::AE ? kNgPreAeMix : kNgPreAhMix;
       TractShape o;
       if (mx > 0 && lineShapeOf(tok.ph == Ph::AE ? Ph::EH : Ph::IH, &o)) sh = lineShapeMix(sh, o, mx);
+      // ... and the æ LINE_NG_PRE_AE_I_MIX toward i ("bank" as [beɪŋk], 0: off).
+      static const float kNgPreAeIMix = param("LINE_NG_PRE_AE_I_MIX", 0.6f);
+      if (tok.ph == Ph::AE && kNgPreAeIMix > 0 && lineShapeOf(Ph::I, &o)) sh = lineShapeMix(sh, o, kNgPreAeIMix);
     }
     if (have && tok.ph == Ph::IH && lastPh_ == Ph::A) ayEndShape(&sh);
     if (have && tok.ph == Ph::AA && next && *next == Ph::RR) {
@@ -9609,7 +9612,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
       static const float kNgPreBackW = param("LINE_NG_PRE_BACK_W", 0.0f);
       const bool back = lastPh_ == Ph::AO || lastPh_ == Ph::AA || lastPh_ == Ph::OH || lastPh_ == Ph::O ||
                         lastPh_ == Ph::U || lastPh_ == Ph::UH;
-      const float w = back && kNgPreBackW >= 0 ? kNgPreBackW : kNgPreW;
+      // After æ and ʌ the weight is LINE_NG_PRE_AE_W, LINE_NG_PRE_AH_W (< 0: LINE_NG_PRE_SHAPE): the pinch made the æ's F2 dip and
+      // jump back, and the ʌ's rise as into an n.
+      static const float kNgPreAeW = param("LINE_NG_PRE_AE_W", 0.0f), kNgPreAhW = param("LINE_NG_PRE_AH_W", -1.0f);
+      const float w = back && kNgPreBackW >= 0 ? kNgPreBackW
+                      : lastPh_ == Ph::AE && kNgPreAeW >= 0 ? kNgPreAeW
+                      : lastPh_ == Ph::AH && kNgPreAhW >= 0 ? kNgPreAhW : kNgPreW;
       if (w > 0) addShapeDemand(std::max(e.t - kNgPreMs * ms, phonemeStart_ + 1), e.t + dur, v, Ph::J, w);
     }
     // ... or the vowel's whole shape mixed LINE_NG_PRE_MIX toward the row LINE_NG_PRE_ROW (a Ph index; 16: ɜ, whose
