@@ -1011,7 +1011,7 @@ const float kLineJVoiceLagMs = param("LINE_J_VOICE_LAG_MS", -1.0f);
 const float kLineJOnsetMs = param("LINE_J_ONSET_MS", 25.0257732f);  // (2026-11-04: with the j shaped in the pause, see LINE_J_PRE_SHAPE_MS)
 const float kLineRLeadMs = param("LINE_R_LEAD_MS", 0.0f);
 const float kLineRVoiceLagMs = param("LINE_R_VOICE_LAG_MS", 0.0f);
-const float kLineROnsetMs = param("LINE_R_ONSET_MS", 15.0f);  // (2026-11-04: initial ɹ heard 26 -> 35 of 60, no lead or lag)
+const float kLineROnsetMs = param("LINE_R_ONSET_MS", 60.0f);  // (with LINE_R_PRE_SHAPE_MS: a sudden voice on a moving tongue was heard as d, g or j before the ɹ)
 // An initial j's tongue shape (i's) was demanded from 30 % of the j, and the
 // pause had planned its shapes to its end before that demand existed: F2 rose
 // from the pause's ə (1550 Hz) to ~1750 by the j's end (reference 2100-2200 held
@@ -1026,9 +1026,9 @@ const float kLineLPreShapeMs = param("LINE_L_PRE_SHAPE_MS", 40.025773f);
 const float kLineWPreShapeMs = param("LINE_W_PRE_SHAPE_MS", 60.069588f);  // the same for a phrase-initial w (0: at 30 %; 2026-11-09 W agent: the w's F2 sat at the pause's 1100-1170 Hz for its first 15-20 ms)
 const float kLineWKeyTo = param("LINE_W_KEY_TO", 1.265089f);
 const float kLineWOnMs = param("LINE_W_ON_MS", -1.0f);  // (W agent round I, lab; < 0: the 20 ms boundary) the lips close into a w over this
-// Lab knobs (R agent 2026-11-10; defaults reproduce the previous sound): a phrase-initial ɹ shaped in the pause this long
+// (R agent 2026-11-10; on since 2026-12-27): a phrase-initial ɹ shaped in the pause this long
 // before its voice (0: at 30 %), and the ɹ holds its shape from / to these shares of it (-1: the 0.3 / 0.7 of all sounds).
-const float kLineRPreShapeMs = param("LINE_R_PRE_SHAPE_MS", 0.0f);
+const float kLineRPreShapeMs = param("LINE_R_PRE_SHAPE_MS", 60.0f);
 // A phrase-initial ɜ ("earn", "early", "urban") shaped in the pause this many ms before its start, like j l w ɹ (0: off;
 // ER agent 2026-11-11: word-initial ɜ 47 % errors against 12 % overall).
 const float kLineErPreMs = param("LINE_ER_PRE_MS", 0.0f);
