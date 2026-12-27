@@ -850,8 +850,8 @@ const float kGiBurst = param("LINE_GI_BURST", -1.0f), kGiRelRe = param("LINE_GI_
 // 22-30 and turn ð into g; the voice bar knobs (DEVOICE, EXPAND, LEAD) gave nothing.
 const float kDiDevoice = param("LINE_DI_DEVOICE", -1.0f), kDiExpand = param("LINE_DI_EXPAND_FLOW", -1.0f),
             kDiLeadMs = param("LINE_DI_LEAD_MS", -1.0f), kDiSoft = param("LINE_DI_SOFT", -1.0f),
-            kDiBurst = param("LINE_DI_BURST", -1.0f), kDiRelRe = param("LINE_DI_REL_RE", -1.0f),
-            kDiRelReMs = param("LINE_DI_REL_RE_MS", 20.0f), kDiBurstMs = param("LINE_DI_BURST_MS", 3.00061856f),
+            kDiBurst = param("LINE_DI_BURST", 1.7f), kDiRelRe = param("LINE_DI_REL_RE", 4.0f),
+            kDiRelReMs = param("LINE_DI_REL_RE_MS", 20.0f), kDiBurstMs = param("LINE_DI_BURST_MS", 5.0f),
             kDiBurstA = param("LINE_DI_BURST_A", -1.0f), kDiJetD = param("LINE_DI_JET_D", -1.0f),
             kDiRelScale = param("LINE_DI_REL_SCALE", -1.0f), kDiVotMs = param("LINE_DI_VOT_MS", -1.0f),
             kDiPress = param("LINE_DI_PRESS", 1.10015674f), kDiSlitX = param("LINE_DI_SLIT_X", -1.0f);
