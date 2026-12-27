@@ -9645,7 +9645,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // LINE_N_VEL_LAG_MS 20, LINE_N_REL_MIX 0.6 / _ON_MS 50 / _W 2 / _ROW 9 (ɪ) and LINE_N_X 0.80: 158, words 175,
   // words1000 1428, no veto; "Don" F2 970 -> 1400 into the n (reference 1000 -> 1390).
   {
-    static const float kNPreMix = param("LINE_N_PRE_MIX", 0.6248187f), kNPreBackMix = param("LINE_N_PRE_BACK_MIX", -1.0f),
+    static const float kNPreMix = param("LINE_N_PRE_MIX", 0.0f), kNPreBackMix = param("LINE_N_PRE_BACK_MIX", -1.0f),
                        kNPreMs = param("LINE_N_PRE_MS", 60.085052f), kNPreW = param("LINE_N_PRE_W", 1.0801427f);
     static const int kNPreRow = static_cast<int>(param("LINE_N_PRE_ROW", 8.0f));
     const bool backPrev = lastPh_ == Ph::AO || lastPh_ == Ph::AA || lastPh_ == Ph::OH || lastPh_ == Ph::O ||
