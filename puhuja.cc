@@ -12197,6 +12197,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
         if (twInit && kTwPuffLpr > 0) rel.linePuffLpr = kTwPuffLpr;
         static const float kVlKPuffLpr = param("LINE_VL_K_PUFF_LPR", -1.0f);  // (KL-KR agent22, lab; <= 0: as before) vlK's puff band (5 / 20: no gain)
         if (vlK && kVlKPuffLpr > 0) rel.linePuffLpr = kVlKPuffLpr;
+        // Before i, ɪ, e and ɛ (<= 0: as before): the wide band through the narrow front of these vowels was heard as a ʃ ("kitten"
+        // as "chitten").
+        static const float kFrontPuffLpr = param("LINE_FRONT_PUFF_LPR", 1.5f), kFrontPuffAsp = param("LINE_FRONT_PUFF_ASP", 1.0f);
+        if (*next == Ph::I || *next == Ph::IH || *next == Ph::E || *next == Ph::EH) {
+          if (kFrontPuffLpr > 0) rel.linePuffLpr = kFrontPuffLpr;
+          rel.lineAspMul *= kFrontPuffAsp;  // ... and the puff's noise x this
+        }
         pendingAspEnd_.linePuffLpr = 0.0f;
       }
       hasPendingAspEnd_ = true;
