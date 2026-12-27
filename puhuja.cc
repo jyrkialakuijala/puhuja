@@ -1669,7 +1669,7 @@ float linePlaceOf(Ph ph) {
     case Ph::TH: { static const float x = param("LINE_TH_X", 0.9359344f); return x; }  // the θ's place (lab 2026-11-09: the same as s's 0.90)
     case Ph::DH: { static const float x = param("LINE_DH_X", 0.8660377f); return x; }  // (a lab knob 2026-11-09: the ð was heard as v; a v constricts at 0.95)
     case Ph::S: { static const float x = param("LINE_S_X", 0.849056581f); return x; }
-    case Ph::Z: { static const float x = param("LINE_Z_X", 0.90f); return x; }  // the front cavity to the teeth ~1.7 cm: the hiss near 5 kHz (a lab knob 2026-11-11)
+    case Ph::Z: { static const float x = param("LINE_Z_X", 0.87f); return x; }  // the front cavity to the teeth ~1.7 cm: the hiss near 5 kHz (a lab knob 2026-11-11)
     // n further back than t d (0.87): there the word test heard it as l or bl
     // ("Now." -> "hello", "New." -> "blue"; 0.77-0.80 best, 2026-11-04).
     case Ph::N: { static const float x = param("LINE_N_X", 0.848f); return x; }
@@ -9934,7 +9934,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // (ZS-CONTRAST agent22 round T; 0: every z) LINE_Z_AG_LAG_FINAL 1: only a z before a pause. Lab (with
     // EN_PRE_FINAL_S_VOWEL 0.85, LINE_FINAL_S_AB_MS 15): lag 30 on every z 309 -> 227 errors over four seeded draw pairs
     // but guards chirps 63 -> 70; on the final z only 307 -> 230, chirps 66.
-    static const float zLagMs = param("LINE_Z_AG_LAG_MS", 30.003866f), zLagAg = param("LINE_Z_AG_LAG_AG", -1.0f),
+    static const float zLagMs = param("LINE_Z_AG_LAG_MS", 10.0f), zLagAg = param("LINE_Z_AG_LAG_AG", -1.0f),
                        zLagFinal = param("LINE_Z_AG_LAG_FINAL", 1.0f);
     if (tract_ == Tract::Line && tok.ph == Ph::Z && zLagMs > 0 && !prevWasPlosive_ && e.ag >= 0 &&
         (zLagFinal <= 0 || !next || *next == Ph::Stop)) {
