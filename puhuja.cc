@@ -2052,6 +2052,15 @@ const bool kCrOn = kCrEndMs > 0 || kCrOnMs > 0;
 // and gain; the hiss falls faster than the pressure past the Reynolds threshold)
 const float kEndPressure = param("LINE_END_PRESS", 0.97175543f);  // breath pressure at a phrase end, relative (0.75)
 const float kEndEaseMs = param("LINE_END_EASE_MS", 219.8299f);     // eased off over this long before the pause (150: endings faded instead of releasing)
+// A phrase that ends in a vowel, l or r: as the breath stops, the glottis opens from voicing towards the open glottis of a voiceless
+// sound (LINE_END_OPEN: the share of the way) over LINE_END_OPEN_MS while the breath runs out over LINE_END_OPEN_PRESS_MS, and
+// closes when the breath is gone, from where the next phrase starts as before. 0: the glottis shuts over LINE_STOP_MS under a breath
+// that still pushes, as in a glottal stop: the voice fell 30 dB in 20 ms and "Pluto." seemed to end in a t.
+const float kEndOpen = param("LINE_END_OPEN", 0.4f), kEndOpenMs = param("LINE_END_OPEN_MS", 120.0f);
+const float kEndOpenPressMs = param("LINE_END_OPEN_PRESS_MS", 150.0f);
+// ... and after a pause too short for that, the glottis shuts this long before the next voiced sound: the folds start within a cycle
+// from a shut glottis, but hardly from an open one that snaps shut at the sound (its first 40 ms were 20 dB weak).
+const float kEndOpenShutMs = param("LINE_END_OPEN_SHUT_MS", 45.0f);
 const float kPressResumeMs = param("LINE_PRESS_RESUME_MS", 30.003866f);  // the breath comes back over this long after a pause (a lab knob 2026-11-09: the pause-initial ð's voicing)
 constexpr float kOnsetRiseVoiceless = 1.047f, kOnsetDipVoiced = 0.971f;  // +0.8 / -0.5 st
 constexpr float kPhraseOnsetDrop = 0.944f;  // a phrase starts 1 semitone below its first target
@@ -9114,6 +9123,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
         // a reference reading's phrase-final n fades over ~50 ms (Kennedy: "Americans," -2 -6 -13 -24 dB per 10 ms re the vowel).
         static const float kFnasPausePressMs = param("LINE_FNAS_PAUSE_PRESS_MS", -1.0f);
         if (prevWasNasal_ && !prevWasPause_ && kFnasPausePressMs >= 0) e.pressMs = kFnasPausePressMs;
+        const bool endOpen = kEndOpen > 0 && !prevWasPause_ && !sungPhrase_ && prevWasVoiced && !prevWasPlosive_ &&
+                             (isVowel(lastPh_) || lastPh_ == Ph::L || lastPh_ == Ph::RR);
+        if (endOpen) {
+          e.ag = kAgVoice + kEndOpen * (kAgOpen - kAgVoice);
+          e.agMs = kEndOpenMs;
+          e.pressMs = kEndOpenPressMs;
+        }
+        if (!prevWasPause_) endOpened_ = endOpen;
         // Once per pause, after e.t and e.pressMs are finalised: mouth relaxation waits until the breath stops.
         if (!prevWasPause_) relaxAt_ = e.t + e.pressMs * ms;
         if (!prevWasPause_) pauseEventT_ = e.t;
@@ -9122,6 +9139,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         pendingRelax_.ac = kAcOpen;
         pendingRelax_.acMs = 100;
         pendingRelax_.ag = pendingRelax_.an = -1;
+        if (endOpened_ && relaxNow) pendingRelax_.ag = 0, pendingRelax_.agMs = kLineStopGlottalMs;  // (LINE_END_OPEN: the breath is gone)
         pendingRelax_.speech = -1;
         pendingRelax_.press = -1;
         pendingRelax_.aspGain = -1;
@@ -9247,6 +9265,15 @@ void Synth::emit(const Token& tok, const Ph* next) {
   const bool pulseFric = tract_ == Tract::Line && aspirate_ && kLinePulse * kLinePulseFric > 0 && !prevWasPlosive_ &&
                          !inAffricate_ && (tok.ph == Ph::VV || tok.ph == Ph::F || tok.ph == Ph::S || tok.ph == Ph::SH);
   if (prevWasPause_ && in.cls != Cls::Stop) {  // speaking again: full pressure
+    if (endOpened_ && kEndOpenShutMs > 0 &&
+        (in.cls == Cls::Vowel || in.cls == Cls::Nasal || in.cls == Cls::Liquid || in.cls == Cls::Glide || in.cls == Cls::Trill) &&
+        pauseEventT_ + (kEndOpenPressMs + kLineStopGlottalMs) * ms > t0 - kGlottalOnsetMs * ms) {
+      Event shut{std::max(t0 - kEndOpenShutMs * ms, pauseEventT_ + 1)};
+      shut.ag = 0;
+      shut.agMs = std::min(20.0f, 0.5f * kEndOpenShutMs);
+      addEventAt(shut);
+    }
+    endOpened_ = false;
     e.press = 1.0f;
     e.pressMs = kPressResumeMs;
     if (kCrOn) {  // (round AC CREAK agent31) the end envelope off, the onset envelope on (endQMs 1) if allowed
