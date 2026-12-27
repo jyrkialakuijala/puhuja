@@ -1794,9 +1794,19 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
     }
     std::fprintf(timingTrace, "\n"), std::fflush(timingTrace);
   }
-  // EN_SOUND_LEN (1 since 2026-12-26, both voices; 0: off): each sound's length in its context (its neighbours, its place in the word and the phrase, the
-  // planned lengths around it) by a small learned model (sound_length_model.inc). The phrase keeps its time.
+  // EN_SOUND_LEN (1 since 2026-12-26, both voices; 0: off): each sound's length in its context (its neighbours, its place in the word
+  // and the phrase, the planned lengths around it) by a small learned model (sound_length_model.inc, tools/sound_length_train.py). The phrase
+  // keeps its time.
   static const VoiceKnob kSoundLenV("EN_SOUND_LEN", 1.0f);
+  static FILE* soundTrace = std::getenv("PUHUJA_SOUND_LENGTH_TRACE") ? std::fopen(std::getenv("PUHUJA_SOUND_LENGTH_TRACE"), "w") : nullptr;
+  if (soundTrace && gTraceTiming) {
+    // A phrase per block, before the model: word, its text, accent, function word, token, planned ms, phrase in sentence, sentence in paragraph.
+    for (size_t w = 0; w < words; ++w)
+      for (size_t i = 0; i < out[w].size(); ++i)
+        std::fprintf(soundTrace, "%zu\t%s\t%d\t%d\t%s\t%.2f\t%d\t%d\n", w, phrase_[w].text.c_str(), phrase_[w].accent, isFunctionWord(phrase_[w].text),
+                     kEnglishTokens[phrase_[w].tokens[i] - 0x80], out[w][i], static_cast<int>(phraseInSentence_), static_cast<int>(sentenceInParagraph_));
+    std::fprintf(soundTrace, "\n"), std::fflush(soundTrace);
+  }
   if (const float gain = kSoundLenV(synth_.female()); gain > 0 && words > 0) {
     struct Sound { size_t w, i; int id; float ms; bool vowel; };
     std::vector<Sound> t;
