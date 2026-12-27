@@ -745,7 +745,7 @@ const float kLineFinalNasalOpen = param("LINE_FINAL_NASAL_MS", 100.0f);  // a pa
 // to close; onset: how long they take to reach full voicing.
 // 20 -> 40 ms (2026-11-04): after the gentler folds the initial m's murmur was
 // ~60 ms (reference ~80); the word test heard initial m as m 19 -> 25 of 32.
-const float kLineNasalLeadMs = param("LINE_NASAL_LEAD_MS", 39.97938f);   // a phrase-initial nasal's gesture starts this long before it, in the pause (<= 0: the vowel's soft onset instead)
+const float kLineNasalLeadMs = param("LINE_NASAL_LEAD_MS", 20.0f);   // a phrase-initial nasal's gesture starts this long before it, in the pause (<= 0: the vowel's soft onset instead)
 const float kLineNasalOnsetMs = param("LINE_NASAL_ONSET_MS", 31.0f);  // ... and its voicing adducts over this long
 const float kLineNasalRelMs = param("LINE_NASAL_REL_MS", 44.0f);       // a nasal's release into a vowel: the mouth opens over this long
 const float kLineNasalVelMs = param("LINE_NASAL_VEL_MS", 75.0f);       // ... the velum closes over this long
@@ -983,7 +983,7 @@ const float kLineHGfcMed = param("LINE_H_GFC_MED", -1.0f), kLineHPauseAsp = para
 const float kLineVStopLeadMs = param("LINE_VSTOP_LEAD_MS", 0.0f);
 const float kLineNVelMs = param("LINE_N_VEL_MS", 56.0f);
 const float kLineNVelLagMs = param("LINE_N_VEL_LAG_MS", 19.992268f);
-const float kLineNLeadMs = param("LINE_N_LEAD_MS", 40.036082f);
+const float kLineNLeadMs = param("LINE_N_LEAD_MS", 20.0f);
 const float kLineNVoiceLagMs = param("LINE_N_VOICE_LAG_MS", -1.0f);
 // Picks n's knob for n and ŋ when it is set (>= 0), else m's.
 inline float nasalKnob(Ph ph, float m, float n) { return ph != Ph::M && n >= 0 ? n : m; }
