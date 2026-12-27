@@ -6120,11 +6120,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // the American final ə is an open ʌ / ɐ. Before a pause: mixed toward LINE_SCHWA_FINAL_ROW (0: ʌ, 1: ɑ, 2: a,
     // 3: æ) by LINE_SCHWA_FINAL_MIX, pharynx / lips x _APH / _LIPA; elsewhere (medial, initial) by LINE_SCHWA_MIX
     // toward the same row, and a word-initial ə's pharynx x LINE_SCHWA_INIT_APH.
+    // One schwa (2026-12-27): a short, relaxed ʌ, in a word and at its start wholly on the ʌ's shape (LINE_SCHWA_IN_MIX, _INIT_MIX 1),
+    // before a pause between the old closed ə and an open a (LINE_SCHWA_FINAL_ROW 2, _MIX 0.45). Inside a word the mix was 0.31 and
+    // F1 347 Hz (male), under the ɪ's 397: "carrot", "lemon" had a small i. Now 427 (before a pause 445 -> 494).
     if (have && tok.ph == Ph::Schwa) {
-      static const float kSchwaFinalMix = param("LINE_SCHWA_FINAL_MIX", 0.78542554f), kSchwaMix = param("LINE_SCHWA_MIX", 0.0f),
+      static const float kSchwaFinalMix = param("LINE_SCHWA_FINAL_MIX", 0.45f), kSchwaMix = param("LINE_SCHWA_MIX", 0.0f),
                          kSchwaFinalAph = param("LINE_SCHWA_FINAL_APH", 1.0f), kSchwaFinalLipA = param("LINE_SCHWA_FINAL_LIPA", 1.0f),
                          kSchwaInitAph = param("LINE_SCHWA_INIT_APH", 1.0f), kSchwaLen = param("LINE_SCHWA_FINAL_LEN", 1.0f);
-      static const int kSchwaRow = static_cast<int>(param("LINE_SCHWA_FINAL_ROW", 0.0f));
+      static const int kSchwaRow = static_cast<int>(param("LINE_SCHWA_FINAL_ROW", 2.0f));
       const bool final = !next || *next == Ph::Stop;
       const float mix = final ? kSchwaFinalMix : kSchwaMix;
       TractShape o;
@@ -6149,8 +6152,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // nasal by LINE_SCHWA_N_MIX instead (>= 0), after a vowel ("media", "Ian": heard j / uː) by LINE_SCHWA_HIATUS_MIX;
       // a final ə after ɹ by LINE_SCHWA_FINAL_R_MIX more (heard ɝ, 22 %); every ə's lip area / lip length / tract
       // length / constriction area x LINE_SCHWA_LIPA / _LIPL / _SHLEN / _AC (F3 sits 1-2.4 st low everywhere).
-      static const float kSwInitMix = param("LINE_SCHWA_INIT_MIX", 0.54200715f), kSwFInitMix = param("LINE_SCHWA_F_INIT_MIX", 0.0f),
-                         kSwInMix = param("LINE_SCHWA_IN_MIX", 0.31043554f), kSwNMix = param("LINE_SCHWA_N_MIX", -1.0f),
+      static const float kSwInitMix = param("LINE_SCHWA_INIT_MIX", 1.0f), kSwFInitMix = param("LINE_SCHWA_F_INIT_MIX", 0.0f),
+                         kSwInMix = param("LINE_SCHWA_IN_MIX", 1.0f), kSwNMix = param("LINE_SCHWA_N_MIX", -1.0f),
                          kSwHiatusMix = param("LINE_SCHWA_HIATUS_MIX", 0.0f), kSwFinalRMix = param("LINE_SCHWA_FINAL_R_MIX", 0.0f),
                          kSwLipA = param("LINE_SCHWA_LIPA", 0.9974227f), kSwLipL = param("LINE_SCHWA_LIPL", 1.0f),
                          kSwShLen = param("LINE_SCHWA_SHLEN", 1.0f), kSwAc = param("LINE_SCHWA_AC", 1.01082474f);
