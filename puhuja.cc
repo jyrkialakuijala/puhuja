@@ -770,7 +770,7 @@ const float kLineMApproachA = param("LINE_M_APPROACH_A", 0.83024719f);
 // converge into it (the "velar pinch"); without it ŋ was heard as n. 0: off.
 // 50 ms: the word test heard ŋ as ŋ 31 -> 41 of 48 (as n 10 -> 2, as m 1 -> 4).
 const float kLineNgApproachMs = param("LINE_NG_APPROACH_MS", 50.032216f);
-const float kLineNgApproachA = param("LINE_NG_APPROACH_A", 0.4641854f);
+const float kLineNgApproachA = param("LINE_NG_APPROACH_A", 0.15f);
 // Stop knobs (2026-11-04), all off by default (today's sound), to be tried one
 // at a time; pass R2 b and g (DESIGN_phoneme_process.md) asked for them.
 // k and g into a vowel open in two steps: first to LINE_K_BURST_A cm^2 for
@@ -1680,7 +1680,9 @@ float linePlaceOf(Ph ph) {
     case Ph::J: { static const float x = param("LINE_J_X", 0.6180375f); return x; }  // (0.66 / 0.74: F2 within 50 Hz, 2026-11-04)
     case Ph::K: { static const float x = param("LINE_K_X", 0.6763909f); return x; }
     case Ph::G: { static const float x = param("LINE_G_X", 0.6677667f); return x; }  // (a lab knob 2026-11-09, G agent)
-    case Ph::NG: { static const float x = param("LINE_NG_X", 0.6017978f); return x; }  // (a lab knob 2026-11-11, NG agent 3)
+    // (2026-12-27) ŋ: the middle of the tongue against the back of the palate, a broad closure (LINE_NG_HW 1.6) that the tongue
+    // body narrows toward beforehand (LINE_NG_APPROACH_A 0.15, _HW 1.6); it was as short as the n's tip closure, only further back.
+    case Ph::NG: { static const float x = param("LINE_NG_X", 0.64f); return x; }  // (a lab knob 2026-11-11, NG agent 3)
     default: return -1.0f;
   }
 }
@@ -5503,7 +5505,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     const bool postCustom = post && (tok.shape.place >= 0.0f || tok.shape.shapeAs != 0);
     const bool bilabialFric = tok.ph == Ph::F && tok.shape.place >= 0.965f;
     static const float kLineZHw = param("LINE_Z_HW", 1.0422355f);  // the z's constriction width along the tract (lab 2026-11-11)
-    static const float kLineNgHw = param("LINE_NG_HW", 1.0078071f);  // ŋ's constriction half-width (lab knob 2026-11-11, NG agent 3; 1: as before)
+    static const float kLineNgHw = param("LINE_NG_HW", 1.6f);  // ŋ's constriction half-width (lab knob 2026-11-11, NG agent 3; 1: as before)
     // l's constriction half-width along the tract (L agent, round E; 1 as before): the tongue tip's contact is short, and a
     // long 0.6 cm^2 channel low-passes the l (2-5 kHz 15-20 dB under the reference's onset l, re the vowel).
     static const float kLineLHw = param("LINE_L_HW", 1.0733556f);
@@ -9539,7 +9541,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // ŋ's approach (lab knobs 2026-11-11, NG agent 3): LINE_NG_APPROACH_SHARE > 0 starts it at least this share of
   // the vowel's length before the ŋ (a lazy pinch through the whole vowel); LINE_NG_APPROACH_HW its half-width
   // (< 0: unchanged); LINE_NG_APPROACH_X its place (< 0: the ŋ's own).
-  static const float kNgApShare = param("LINE_NG_APPROACH_SHARE", 0.0f), kNgApHw = param("LINE_NG_APPROACH_HW", -1.0f),
+  static const float kNgApShare = param("LINE_NG_APPROACH_SHARE", 0.0f), kNgApHw = param("LINE_NG_APPROACH_HW", 1.6f),
                      kNgApX = param("LINE_NG_APPROACH_X", -1.0f);
   // n after a vowel (round E, N agent): n had no approach, so its F2 was flat into the closure (ʌn 1326-1347 Hz; the reference
   // "Sun" rises ~220 Hz). LINE_N_APPROACH_MS > 0 narrows the tongue toward LINE_N_APPROACH_X (0: the n's own place) to
