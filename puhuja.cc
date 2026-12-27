@@ -789,7 +789,7 @@ const float kLineKStopAspMul = param("LINE_K_STOP_ASP", 10.709279f);
 // A vowel before k or g narrows at the velum this long before the closure
 // (to LINE_KG_APPROACH_A cm^2), as before ŋ; and before b or p at the lips,
 // as before m. 0: off.
-const float kLineKgApproachMs = param("LINE_KG_APPROACH_MS", 50.0f);
+const float kLineKgApproachMs = param("LINE_KG_APPROACH_MS", 0.0f);
 const float kLineKgApproachA = param("LINE_KG_APPROACH_A", 0.36192947f);
 // The half-width of the k's and g's closure along the tract, and of the approach to it (x the tip closure of a t; 1: the same): the
 // back of the tongue closes over a longer stretch of the palate than the tip does, as in the ŋ (LINE_NG_HW).
