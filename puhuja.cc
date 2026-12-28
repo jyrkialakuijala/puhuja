@@ -5052,6 +5052,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
     static const float kLCodaAc = param("LINE_L_CODA_AC", 0.98568286f), kLStopAc = param("LINE_L_STOP_AC", 1.1121525f);
     if (!(next && isVowel(*next))) e.ac *= kLCodaAc;
     else if (prevWasPlosive_) e.ac *= kLStopAc;
+    // ... and an l after a pause x LINE_L_INIT_AC (1: as the others): with the wide opening its F1 was 445 Hz (female) and 360 (male),
+    // where natural readings have 355 and 300, and 34 of 100 words seemed to start with a b ("love" -> "blove"); now 1 of 100.
+    static const float kLInitAc = param("LINE_L_INIT_AC", 0.428f);
+    if (prevWasPause_ && next && isVowel(*next)) e.ac *= kLInitAc;
   }
   // (W agent round G, lab; 1: as before) a w's own area after a plosive x LINE_W_STOP_EAC, after s x LINE_W_S_AC. After a
   // phrase-initial plosive this area still lands: the w's pre-positioning event (prevWasPause_) is clamped to just
