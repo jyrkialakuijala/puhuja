@@ -3755,8 +3755,21 @@ void EnglishReader::sayPhrase(char end) {
       }
     }
   }
+  static FILE* syllableTrace = std::getenv("PUHUJA_SYLLABLE_TRACE") ? std::fopen(std::getenv("PUHUJA_SYLLABLE_TRACE"), "w") : nullptr;
+  if (syllableTrace && !syl.empty()) {
+    // A phrase per block, before the syllable melody (tools/syllable_melody_train.py): word, its text, token, stress, accent, function word,
+    // repeat, contrast, pitch (st), its end (99: none), the phrase's end mark, phrase in sentence, sentence in paragraph, words.
+    for (const Syl& y : syl) {
+      const Word& d = phrase_[y.word];
+      std::fprintf(syllableTrace, "%zu\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%.3f\t%.3f\t%d\t%d\t%d\t%zu\n", y.word, d.text.c_str(), kEnglishTokens[d.tokens[y.token] - 0x80],
+                   y.stress, y.accent, isFunctionWord(d.text), static_cast<int>(d.repeat), static_cast<int>(d.contrast), y.pitch,
+                   y.end == Synth::kNoPitch ? 99.0f : y.end, static_cast<int>(end), static_cast<int>(phraseInSentence_),
+                   static_cast<int>(sentenceInParagraph_), phrase_.size());
+    }
+    std::fprintf(syllableTrace, "\n"), std::fflush(syllableTrace);
+  }
   // EN_SYLLABLE_MELODY (1 by ear, both voices, 2026-12-28; 0: off; per voice): each syllable's pitch is moved to where a small learned model puts it
-  // (syllable_melody_model.inc): the phrase in the paragraph, the word in the phrase, the vowel in the word and the ending. It sees the
+  // (syllable_melody_model.inc, tools/syllable_melody_train.py): the phrase in the paragraph, the word in the phrase, the vowel in the word and the ending. It sees the
   // rules' melody (with EN_MELODY), the words and their places, and the phrase before, nothing that comes later. EN_SYLLABLE_MELODY_RANGE: the
   // melody's range about the voice's middle pitch (a model of the mean is flatter than any one reading). Not in story mode.
   static const VoiceKnob kSylMelodyV("EN_SYLLABLE_MELODY", 1.0f), kSylRangeV("EN_SYLLABLE_MELODY_RANGE", 1.2f);
