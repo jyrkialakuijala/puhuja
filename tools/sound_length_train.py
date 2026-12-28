@@ -127,11 +127,11 @@ def viterbi(lp, tok):
 
 def align(d, shard):
     import torch
-    from huggingface_hub import snapshot_download
+    from huggingface_hub import hf_hub_download
     from transformers import Wav2Vec2ForCTC
     torch.set_num_threads(1)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    where = snapshot_download(ALIGNER, local_files_only=True)
+    where = os.path.dirname(hf_hub_download(ALIGNER, "vocab.json", local_files_only=True))
     vocab = json.load(open(where + "/vocab.json", encoding="utf-8"))
     model = Wav2Vec2ForCTC.from_pretrained(where).to(device).eval()
     voices = [("pu-m", d + "/own/m"), ("pu-f", d + "/own/f")] + [(v, f"{d}/readings/{v}") for v in sorted(os.listdir(d + "/readings"))]
