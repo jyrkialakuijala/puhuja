@@ -99,6 +99,7 @@ class EnglishReader {
   int sentenceInParagraph_ = 0, phraseInSentence_ = 0;  // position, for the melody
   size_t sentenceSyllables_ = 0;  // syllables in the sentence's earlier phrases
   float sentenceMaxAccent_ = -1000;  // highest accent pitch of the sentence so far (st)
+  float beforeMean_ = 0, beforeWords_ = 0;  // the phrase before in the paragraph: its mean planned pitch (st) and words (EN_SYLLABLE_MELODY)
   int maxCommaStops_ = 0;  // the longest comma pause of the sentence so far
   int commaRun_ = 0;  // comma phrases since the last sentence or clause end
   size_t deferredSplit_ = 0;  // a long-phrase split waiting at this word index ("and")

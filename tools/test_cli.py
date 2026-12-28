@@ -346,7 +346,7 @@ class CliTests(unittest.TestCase):
         words = re.findall(r"[A-Za-z']+", text)
         with tempfile.TemporaryDirectory() as tmp:
             wpath, apath = str(Path(tmp) / "w"), str(Path(tmp) / "a")
-            remedy = {"EN_MELODY": "0", "EN_FUNC_LIFT_ST": "0.7", "MEL_RANGE_M": "0.88", "MEL_RANGE_F": "0.82"}
+            remedy = {"EN_SYLLABLE_MELODY": "0", "EN_MELODY": "0", "EN_FUNC_LIFT_ST": "0.7", "MEL_RANGE_M": "0.88", "MEL_RANGE_F": "0.82"}
             for voice, knobs in (([], remedy), (["-female"], remedy), ([], {}), (["-female"], {})):
                 with self.subTest(voice=voice, knobs=knobs):
                     subprocess.run([BIN, "-en", "-r", *voice, "-words", wpath, "-a", apath, text],
@@ -377,8 +377,12 @@ class CliTests(unittest.TestCase):
                     base = statistics.median(content + func)
                     gap = (statistics.median([12 * math.log2(f / base) for f in content])
                            - statistics.median([12 * math.log2(f / base) for f in func]))
-                    if not knobs:
+                    if not knobs and voice:
                         self.assertLess(abs(gap), 1.1)
+                    elif not knobs:
+                        # The male reference readings of this sentence: 1.3, 2.0 and 2.6 st (the female: -2.3 to 0.6).
+                        self.assertGreater(gap, -0.5)
+                        self.assertLess(gap, 2.0)
                     elif voice:
                         self.assertLess(abs(gap), 0.9)
                     else:

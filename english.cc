@@ -1904,6 +1904,7 @@ const char* const kPastCues[] = {"have", "has", "had", "was", "were", "been", "b
 std::vector<uint8_t> arpaTokens(const char* arpa);
 
 #include "melody_model.inc"  // namespace melody: the learned word melody (EN_MELODY)
+#include "syllable_melody_model.inc"  // namespace syllable_melody: the learned melody of the syllables (EN_SYLLABLE_MELODY)
 
 // Names of the letters, for spelling.
 const char* const kLetterNames[26] = {
@@ -3753,6 +3754,93 @@ void EnglishReader::sayPhrase(char end) {
         }
       }
     }
+  }
+  // EN_SYLLABLE_MELODY (1 by ear, both voices, 2026-12-28; 0: off; per voice): each syllable's pitch is moved to where a small learned model puts it
+  // (syllable_melody_model.inc): the phrase in the paragraph, the word in the phrase, the vowel in the word and the ending. It sees the
+  // rules' melody (with EN_MELODY), the words and their places, and the phrase before, nothing that comes later. EN_SYLLABLE_MELODY_RANGE: the
+  // melody's range about the voice's middle pitch (a model of the mean is flatter than any one reading). Not in story mode.
+  static const VoiceKnob kSylMelodyV("EN_SYLLABLE_MELODY", 1.0f), kSylRangeV("EN_SYLLABLE_MELODY_RANGE", 1.2f);
+  // A sentence of one word keeps the rules' melody: the model learned from running text, and words said alone were understood less often with it.
+  const bool alone = phrase_.size() == 1 && phraseInSentence_ == 0 && end != ',' && end != ' ';
+  if (const float mix = kSylMelodyV(synth_.female()); mix > 0 && !syl.empty() && !synth_.storyMode() && !alone) {
+    namespace sm = syllable_melody;
+    static const std::unordered_map<std::string, int> ids = [] {
+      std::unordered_map<std::string, int> r;
+      for (int i = 2; i < sm::kWords; ++i) r[sm::kWord[i]] = i;
+      return r;
+    }();
+    if (sentenceInParagraph_ == 0 && phraseInSentence_ == 0) beforeMean_ = beforeWords_ = 0;
+    const int n = static_cast<int>(syl.size()), words = static_cast<int>(phrase_.size());
+    const auto cap = [](int v, int m) { return static_cast<float>(std::min(v, m)) / static_cast<float>(m); };
+    float mean = 0;
+    for (const Syl& y : syl) mean += y.pitch / static_cast<float>(n);
+    constexpr int kCore = 8;
+    std::vector<std::array<float, kCore>> core(n);
+    std::vector<int> word(words, 0);  // each word's id (0: it has no vowel)
+    for (int a = 0, b = 0; a < n; a = b) {
+      while (b < n && syl[b].word == syl[a].word) ++b;
+      const Word& d = phrase_[syl[a].word];
+      const auto it = ids.find(d.text);
+      word[syl[a].word] = it == ids.end() ? 1 : it->second;
+      for (int q = a; q < b; ++q)
+        core[q] = {syl[q].stress == 1 ? 1.0f : 0.0f, syl[q].stress == 2 ? 1.0f : 0.0f, syl[q].accent ? 1.0f : 0.0f, isFunctionWord(d.text) ? 1.0f : 0.0f,
+                   cap(q - a, 3), cap(b - 1 - q, 3), cap(b - a, 4), (syl[q].pitch - mean) / 4};
+    }
+    const bool female = synth_.female();
+    const float centre = sm::kCentre[female], range = kSylRangeV(female);
+    std::vector<float> to(n);
+    for (int q = 0; q < n; ++q) {
+      const Syl& y = syl[q];
+      const Word& d = phrase_[y.word];
+      const int w = static_cast<int>(y.word);
+      float in[sm::kIn], a[sm::kHid], b[sm::kHid];
+      int k = 0;
+      for (int id : {word[w], w > 0 ? word[w - 1] : 0, w + 1 < words ? word[w + 1] : 0})
+        for (int e = 0; e < sm::kEmb; ++e) in[k++] = sm::kEmbed[id * sm::kEmb + e];
+      const int x0 = k;
+      for (int z : {q, q - 1, q - 2, q + 1, q + 2}) {
+        const bool there = z >= 0 && z < n;
+        for (int e = 0; e < kCore; ++e) in[k++] = there ? core[z][e] : 0.0f;
+        in[k++] = there ? 1.0f : 0.0f;
+      }
+      for (float v : {d.repeat == 1 ? 1.0f : 0.0f, d.repeat == 2 ? 1.0f : 0.0f, d.contrast ? 1.0f : 0.0f, cap(w, 7), cap(words - 1 - w, 7), cap(words, 16),
+                      static_cast<float>(q) / static_cast<float>(std::max(n - 1, 1)), cap(q, 4), cap(n - 1 - q, 4), end == ',' ? 1.0f : 0.0f,
+                      end == '.' || end == '!' ? 1.0f : 0.0f, end == '?' ? 1.0f : 0.0f, end == ';' || end == ':' ? 1.0f : 0.0f,
+                      cap(static_cast<int>(phraseInSentence_), 3), cap(static_cast<int>(sentenceInParagraph_), 4), mean / 4, y.pitch / 4,
+                      y.end != Synth::kNoPitch ? (y.end - y.pitch) / 4 : 0.0f, beforeMean_ / 4, cap(static_cast<int>(beforeWords_), 16), female ? 1.0f : 0.0f})
+        in[k++] = v;
+      for (int e = 0; e < sm::kFeatures; ++e) in[x0 + e] = (in[x0 + e] - sm::kMean[e]) * sm::kInvSd[e];
+      for (int i = 0; i < sm::kHid; ++i) {
+        float v = sm::kB1[i];
+        for (int e = 0; e < sm::kIn; ++e) v += sm::kW1[i * sm::kIn + e] * in[e];
+        a[i] = std::tanh(v);
+      }
+      for (int i = 0; i < sm::kHid; ++i) {
+        float v = sm::kB2[i];
+        for (int e = 0; e < sm::kHid; ++e) v += sm::kW2[i * sm::kHid + e] * a[e];
+        b[i] = std::tanh(v);
+      }
+      float v = sm::kB3[0];
+      for (int e = 0; e < sm::kHid; ++e) v += sm::kW3[e] * b[e];
+      to[q] = y.pitch + std::clamp(v, -9.0f, 9.0f);
+    }
+    // The rules keep what the model hardly saw or would undo: the rise of a question from its last accent on (the two syllables before it lead
+    // over), and a phrase with a contrast or a repeated word.
+    int ruled = n + 2;  // the first syllable that stays the rules'
+    if (end == '?' && (syl[n - 1].end != Synth::kNoPitch ? syl[n - 1].end : syl[n - 1].pitch) > mean + 1.0f) {
+      ruled = n - 1;
+      while (ruled > 0 && !syl[ruled].accent) --ruled;
+      if (!syl[ruled].accent) ruled = n - 1;
+    }
+    for (const Word& d : phrase_)
+      if (d.contrast || d.repeat) ruled = -2;
+    for (int q = 0; q < n; ++q) {
+      const float d = mix * std::clamp(static_cast<float>(ruled - q) / 3.0f, 0.0f, 1.0f) * (centre + range * (to[q] - centre) - syl[q].pitch);
+      syl[q].pitch += d;
+      if (syl[q].end != Synth::kNoPitch) syl[q].end += d;
+    }
+    beforeMean_ = mean;
+    beforeWords_ = static_cast<float>(words);
   }
   // EN_ND_ELIDE (2 by ear, 2026-12-23; 0: off) 1: the d of "and" before a word that begins with a consonant is not made ("and the" as "an' the");
   // 2: that of any word-final nd ("find them", "around the"). The reference readings: no dip at all there (median 1-2 dB).
