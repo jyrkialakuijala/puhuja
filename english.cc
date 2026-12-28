@@ -1904,7 +1904,27 @@ const char* const kPastCues[] = {"have", "has", "had", "was", "were", "been", "b
 std::vector<uint8_t> arpaTokens(const char* arpa);
 
 #include "melody_model.inc"  // namespace melody: the learned word melody (EN_MELODY)
+#include "syllable_loudness_model.inc"  // namespace syllable_loudness: the learned loudness of the syllables (EN_SYLLABLE_LOUDNESS)
 #include "syllable_melody_model.inc"  // namespace syllable_melody: the learned melody of the syllables (EN_SYLLABLE_MELODY)
+
+// A small network with two hidden layers of H: N inputs, one output (the two syllable models).
+template <int N, int H>
+float smallNetwork(const float* in, const float* w1, const float* b1, const float* w2, const float* b2, const float* w3, float b3) {
+  float a[H], b[H];
+  for (int i = 0; i < H; ++i) {
+    float v = b1[i];
+    for (int e = 0; e < N; ++e) v += w1[i * N + e] * in[e];
+    a[i] = std::tanh(v);
+  }
+  for (int i = 0; i < H; ++i) {
+    float v = b2[i];
+    for (int e = 0; e < H; ++e) v += w2[i * H + e] * a[e];
+    b[i] = std::tanh(v);
+  }
+  float v = b3;
+  for (int e = 0; e < H; ++e) v += w3[e] * b[e];
+  return v;
+}
 
 // Names of the letters, for spelling.
 const char* const kLetterNames[26] = {
@@ -3188,6 +3208,7 @@ void EnglishReader::sayPhrase(char end) {
     bool accent;
     float pitch;
     float end = Synth::kNoPitch;  // a second pitch inside the vowel (final fall)
+    float db = 0;                 // louder than the rules have it (EN_SYLLABLE_LOUDNESS)
   };
   std::vector<Syl> syl;
   for (size_t w = 0; w < phrase_.size(); ++w)
@@ -3758,13 +3779,24 @@ void EnglishReader::sayPhrase(char end) {
   static FILE* syllableTrace = std::getenv("PUHUJA_SYLLABLE_TRACE") ? std::fopen(std::getenv("PUHUJA_SYLLABLE_TRACE"), "w") : nullptr;
   if (syllableTrace && !syl.empty()) {
     // A phrase per block, before the syllable melody (tools/syllable_melody_train.py): word, its text, token, stress, accent, function word,
-    // repeat, contrast, pitch (st), its end (99: none), the phrase's end mark, phrase in sentence, sentence in paragraph, words.
+    // repeat, contrast, pitch (st), its end (99: none), the phrase's end mark, phrase in sentence, sentence in paragraph, words,
+    // and the two sounds before and the two after (across words, -: none).
+    std::vector<uint8_t> sounds;
+    std::vector<size_t> first;  // of each word
+    for (const Word& d : phrase_) {
+      first.push_back(sounds.size());
+      sounds.insert(sounds.end(), d.tokens.begin(), d.tokens.end());
+    }
     for (const Syl& y : syl) {
+      const auto sound = [&](int by) {
+        const int at = static_cast<int>(first[y.word] + y.token) + by;
+        return at >= 0 && at < static_cast<int>(sounds.size()) && sounds[at] >= 0x80 ? kEnglishTokens[sounds[at] - 0x80] : "-";
+      };
       const Word& d = phrase_[y.word];
-      std::fprintf(syllableTrace, "%zu\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%.3f\t%.3f\t%d\t%d\t%d\t%zu\n", y.word, d.text.c_str(), kEnglishTokens[d.tokens[y.token] - 0x80],
+      std::fprintf(syllableTrace, "%zu\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%.3f\t%.3f\t%d\t%d\t%d\t%zu\t%s\t%s\t%s\t%s\n", y.word, d.text.c_str(), kEnglishTokens[d.tokens[y.token] - 0x80],
                    y.stress, y.accent, isFunctionWord(d.text), static_cast<int>(d.repeat), static_cast<int>(d.contrast), y.pitch,
                    y.end == Synth::kNoPitch ? 99.0f : y.end, static_cast<int>(end), static_cast<int>(phraseInSentence_),
-                   static_cast<int>(sentenceInParagraph_), phrase_.size());
+                   static_cast<int>(sentenceInParagraph_), phrase_.size(), sound(-2), sound(-1), sound(1), sound(2));
     }
     std::fprintf(syllableTrace, "\n"), std::fflush(syllableTrace);
   }
@@ -3775,7 +3807,11 @@ void EnglishReader::sayPhrase(char end) {
   static const VoiceKnob kSylMelodyV("EN_SYLLABLE_MELODY", 1.0f), kSylRangeV("EN_SYLLABLE_MELODY_RANGE", 1.2f);
   // A sentence of one word keeps the rules' melody: the model learned from running text, and words said alone were understood less often with it.
   const bool alone = phrase_.size() == 1 && phraseInSentence_ == 0 && end != ',' && end != ' ';
-  if (const float mix = kSylMelodyV(synth_.female()); mix > 0 && !syl.empty() && !synth_.storyMode() && !alone) {
+  // EN_SYLLABLE_LOUDNESS (1 by ear, both voices, 2026-12-28; 0: off; per voice): the same for each vowel's level (syllable_loudness_model.inc),
+  // which also sees the two sounds before and after it.
+  static const VoiceKnob kSylLoudV("EN_SYLLABLE_LOUDNESS", 1.0f);
+  const float mix = kSylMelodyV(synth_.female()), loud = kSylLoudV(synth_.female());
+  if ((mix > 0 || loud > 0) && !syl.empty() && !synth_.storyMode() && !alone) {
     namespace sm = syllable_melody;
     static const std::unordered_map<std::string, int> ids = [] {
       std::unordered_map<std::string, int> r;
@@ -3802,11 +3838,27 @@ void EnglishReader::sayPhrase(char end) {
     const bool female = synth_.female();
     const float centre = sm::kCentre[female], range = kSylRangeV(female);
     std::vector<float> to(n);
+    std::vector<int> sounds;    // the loudness model's id of every sound of the phrase
+    std::vector<size_t> first;  // each word's first sound
+    if (loud > 0) {
+      static const std::unordered_map<std::string, int> soundIds = [] {
+        std::unordered_map<std::string, int> r;
+        for (int i = 1; i < syllable_loudness::kSounds; ++i) r[syllable_loudness::kSound[i]] = i;
+        return r;
+      }();
+      for (const Word& d : phrase_) {
+        first.push_back(sounds.size());
+        for (uint8_t t : d.tokens) {
+          const auto it = t >= 0x80 ? soundIds.find(baseName(t)) : soundIds.end();
+          sounds.push_back(it == soundIds.end() ? 0 : it->second);
+        }
+      }
+    }
     for (int q = 0; q < n; ++q) {
       const Syl& y = syl[q];
       const Word& d = phrase_[y.word];
       const int w = static_cast<int>(y.word);
-      float in[sm::kIn], a[sm::kHid], b[sm::kHid];
+      float in[sm::kIn];
       int k = 0;
       for (int id : {word[w], w > 0 ? word[w - 1] : 0, w + 1 < words ? word[w + 1] : 0})
         for (int e = 0; e < sm::kEmb; ++e) in[k++] = sm::kEmbed[id * sm::kEmb + e];
@@ -3822,19 +3874,22 @@ void EnglishReader::sayPhrase(char end) {
                       cap(static_cast<int>(phraseInSentence_), 3), cap(static_cast<int>(sentenceInParagraph_), 4), mean / 4, y.pitch / 4,
                       y.end != Synth::kNoPitch ? (y.end - y.pitch) / 4 : 0.0f, beforeMean_ / 4, cap(static_cast<int>(beforeWords_), 16), female ? 1.0f : 0.0f})
         in[k++] = v;
+      if (loud > 0) {
+        namespace sl = syllable_loudness;
+        static_assert(sl::kFeatures == sm::kFeatures && sl::kWords == sm::kWords);  // the same inputs, and the same words in the same order
+        float x[sl::kIn];
+        int j = 0;
+        for (int id : {word[w], w > 0 ? word[w - 1] : 0, w + 1 < words ? word[w + 1] : 0})
+          for (int e = 0; e < sl::kEmb; ++e) x[j++] = sl::kEmbed[id * sl::kEmb + e];
+        for (int by : {-2, -1, 0, 1, 2}) {
+          const int at = static_cast<int>(first[w] + y.token) + by, id = at >= 0 && at < static_cast<int>(sounds.size()) ? sounds[at] : 0;
+          for (int e = 0; e < sl::kSoundEmb; ++e) x[j++] = sl::kSoundEmbed[id * sl::kSoundEmb + e];
+        }
+        for (int e = 0; e < sl::kFeatures; ++e) x[j++] = (in[x0 + e] - sl::kMean[e]) * sl::kInvSd[e];
+        syl[q].db = loud * std::clamp(smallNetwork<sl::kIn, sl::kHid>(x, sl::kW1, sl::kB1, sl::kW2, sl::kB2, sl::kW3, sl::kB3[0]), -9.0f, 9.0f);
+      }
       for (int e = 0; e < sm::kFeatures; ++e) in[x0 + e] = (in[x0 + e] - sm::kMean[e]) * sm::kInvSd[e];
-      for (int i = 0; i < sm::kHid; ++i) {
-        float v = sm::kB1[i];
-        for (int e = 0; e < sm::kIn; ++e) v += sm::kW1[i * sm::kIn + e] * in[e];
-        a[i] = std::tanh(v);
-      }
-      for (int i = 0; i < sm::kHid; ++i) {
-        float v = sm::kB2[i];
-        for (int e = 0; e < sm::kHid; ++e) v += sm::kW2[i * sm::kHid + e] * a[e];
-        b[i] = std::tanh(v);
-      }
-      float v = sm::kB3[0];
-      for (int e = 0; e < sm::kHid; ++e) v += sm::kW3[e] * b[e];
+      const float v = smallNetwork<sm::kIn, sm::kHid>(in, sm::kW1, sm::kB1, sm::kW2, sm::kB2, sm::kW3, sm::kB3[0]);
       to[q] = y.pitch + std::clamp(v, -9.0f, 9.0f);
     }
     // The rules keep what the model hardly saw or would undo: the rise of a question from its last accent on (the two syllables before it lead
@@ -3847,7 +3902,9 @@ void EnglishReader::sayPhrase(char end) {
     }
     for (const Word& d : phrase_)
       if (d.contrast || d.repeat) ruled = -2;
-    for (int q = 0; q < n; ++q) {
+    if (ruled < 0)
+      for (Syl& y : syl) y.db = 0;
+    for (int q = 0; q < n && mix > 0; ++q) {
       const float d = mix * std::clamp(static_cast<float>(ruled - q) / 3.0f, 0.0f, 1.0f) * (centre + range * (to[q] - centre) - syl[q].pitch);
       syl[q].pitch += d;
       if (syl[q].end != Synth::kNoPitch) syl[q].end += d;
@@ -4704,6 +4761,7 @@ void EnglishReader::sayPhrase(char end) {
           // eɪ's halves x these (EN_EY_E_DB, EN_EY_I_DB, dB; EY agent 2026-11-10 lab knobs, 0: as before).
           static const float kEyEDb = param("EN_EY_E_DB", 0.0f), kEyIDb = param("EN_EY_I_DB", 0.0f);
           if (s.n == 2 && s.ph[0] == Ph::E && s.ph[1] == Ph::IH) db += k == 0 ? kEyEDb : kEyIDb;
+          db += syl[si - 1].db;
           shape.level *= std::pow(10.0f, db / 20.0f);
           shape.prosody = std::pow(10.0f, db / 20.0f);
         }
