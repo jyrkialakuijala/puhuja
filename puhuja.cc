@@ -2063,6 +2063,10 @@ const float kEndEaseMs = param("LINE_END_EASE_MS", 219.8299f);     // eased off 
 // that still pushes, as in a glottal stop: the voice fell 30 dB in 20 ms and "Pluto." seemed to end in a t.
 const float kEndOpen = param("LINE_END_OPEN", 0.4f), kEndOpenMs = param("LINE_END_OPEN_MS", 120.0f);
 const float kEndOpenPressMs = param("LINE_END_OPEN_PRESS_MS", 150.0f);
+// ... after an i over LINE_END_OPEN_I_PRESS_MS (< 0: as the others): over 0.15 s its breath was gone 30 ms after the voice, and 12 of 48
+// words ("happy", "city") seemed to end in a t or d; over 0.3 s 1 of 48. In natural readings breath noise goes on for 50 ms and more after
+// the voice. After ɜ, oʊ and u the longer breath is heard as one more sound.
+const float kEndOpenIPressMs = param("LINE_END_OPEN_I_PRESS_MS", 300.0f);
 // ... and after a pause too short for that, the glottis shuts this long before the next voiced sound: the folds start within a cycle
 // from a shut glottis, but hardly from an open one that snaps shut at the sound (its first 40 ms were 20 dB weak).
 const float kEndOpenShutMs = param("LINE_END_OPEN_SHUT_MS", 45.0f);
@@ -9153,7 +9157,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (endOpen) {
           e.ag = kAgVoice + kEndOpen * (kAgOpen - kAgVoice);
           e.agMs = kEndOpenMs;
-          e.pressMs = kEndOpenPressMs;
+          e.pressMs = lastPh_ == Ph::I && kEndOpenIPressMs >= 0 ? kEndOpenIPressMs : kEndOpenPressMs;
+          endOpenPressMs_ = e.pressMs;
         }
         if (!prevWasPause_) endOpened_ = endOpen;
         // Once per pause, after e.t and e.pressMs are finalised: mouth relaxation waits until the breath stops.
@@ -9292,7 +9297,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   if (prevWasPause_ && in.cls != Cls::Stop) {  // speaking again: full pressure
     if (endOpened_ && kEndOpenShutMs > 0 &&
         (in.cls == Cls::Vowel || in.cls == Cls::Nasal || in.cls == Cls::Liquid || in.cls == Cls::Glide || in.cls == Cls::Trill) &&
-        pauseEventT_ + (kEndOpenPressMs + kLineStopGlottalMs) * ms > t0 - kGlottalOnsetMs * ms) {
+        pauseEventT_ + (endOpenPressMs_ + kLineStopGlottalMs) * ms > t0 - kGlottalOnsetMs * ms) {
       Event shut{std::max(t0 - kEndOpenShutMs * ms, pauseEventT_ + 1)};
       shut.ag = 0;
       shut.agMs = std::min(20.0f, 0.5f * kEndOpenShutMs);
