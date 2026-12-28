@@ -1069,6 +1069,7 @@ class Synth {
   Event pendingRelax_{0};  // a pause's mouth opening, after the breath has stopped
   bool hasPendingRelax_ = false;
   double relaxAt_ = -1;  // when the current pause's mouth relaxes (samples; -1: none due)
+  bool pauseAfterM_ = false;  // an m came before the current pause (LINE_REOPEN_MS)
   double pauseEventT_ = -1;  // the current pause's first event (samples)
   Event pendingKick_{0};  // the glottis closing back after a voiced stop's release kick
   bool hasPendingKick_ = false;
@@ -1103,6 +1104,7 @@ class Synth {
   std::vector<std::pair<double, double>> transCons_;  // (TRANS_SM_CONS_MASK) consonant intervals (samples)
   std::vector<double> transRel_;  // (TRANS_SM_REL_MS) plosive release times (samples), in order
   void addShapeDemand(double tA, double tB, const TractShape& s, Ph ph, float wScale, float placeFloor = 0.0f);
+  void openEarly(double t0, const TractShape& s, Ph ph, const Ph* next);  // (LINE_OPEN_EARLY_MS)
   void planShapes(double tEnd);
   bool shapePlanAt(double t, TractShape* s) const;
   // Sentence planner state: dense log2 F1, F2, F3 and the pitch multiplier

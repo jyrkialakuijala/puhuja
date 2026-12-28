@@ -1048,6 +1048,14 @@ const float kLineVonPreMs = param("LINE_VON_PRE_MS", 40.0f), kLineVonHold = para
 const float kLineRKeyFrom = param("LINE_R_KEY_FROM", -1.0f);
 const float kLineRKeyTo = param("LINE_R_KEY_TO", -1.0f);  // a w holds its shape to this share of it (the vowels 0.7; 2026-11-09 W agent)
 const float kLinePausePlanHoldMs = param("LINE_PAUSE_PLAN_HOLD_MS", 149.92268f);
+// The mouth opens for the next phrase inside the pause: LINE_OPEN_EARLY_MS before a phrase's first sound (0: off; not p b m
+// f v w, whose lips close or round) the lips and the jaw are asked for its shape, a consonant's for the vowel after it, with
+// weight LINE_OPEN_EARLY_W, the tongue with LINE_OPEN_EARLY_TONGUE of that.
+const float kOpenEarlyMs = param("LINE_OPEN_EARLY_MS", 80.0f), kOpenEarlyW = param("LINE_OPEN_EARLY_W", 1.0f),
+            kOpenEarlyTongue = param("LINE_OPEN_EARLY_TONGUE", 1.0f);
+inline bool opensEarly(Ph ph) {
+  return kOpenEarlyMs > 0 && ph != Ph::Stop && ph != Ph::P && ph != Ph::B && ph != Ph::M && ph != Ph::F && ph != Ph::VV && ph != Ph::W;
+}
 struct SonorantOnset { float leadMs, voiceLagMs, onsetMs; };
 // Returns onsetMs < 0 for sounds that take the vowel's soft onset.
 inline SonorantOnset sonorantOnset(Ph ph) {
@@ -7113,6 +7121,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
           TractShape own;
           const bool borrowed = !isVowel(tok.ph) && !lineShapeOf(tok.ph, &own);  // f in the next vowel's shape
           float ws = borrowed ? kShapeBorrowedW : 1.0f;
+          if (prevWasPause_ && opensEarly(tok.ph)) openEarly(t0, sh, tok.ph, next);
           // The m's key demanded from LINE_M_PRE_MS before it (round J, M agent; 0: off), weight x LINE_M_PRE_W: the
           // vowel's F2 bends toward the lips over its end (reference "Kim" 1970 -> 1100 over 50-60 ms into the m).
           static const float kMPreMs = param("LINE_M_PRE_MS", 0.0f), kMPreW = param("LINE_M_PRE_W", 1.0f);
@@ -9167,7 +9176,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (!prevWasPause_) endOpened_ = endOpen;
         // Once per pause, after e.t and e.pressMs are finalised: mouth relaxation waits until the breath stops.
         if (!prevWasPause_) relaxAt_ = e.t + e.pressMs * ms;
-        if (!prevWasPause_) pauseEventT_ = e.t;
+        if (!prevWasPause_) pauseEventT_ = e.t, pauseAfterM_ = lastPh_ == Ph::M && !sungPhrase_;
         const bool relaxNow = relaxAt_ >= 0 && relaxAt_ < t0 + dur;
         pendingRelax_ = Event{relaxNow ? relaxAt_ : e.t};
         pendingRelax_.ac = kAcOpen;
@@ -9298,6 +9307,26 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // English v f s ʃ get the diaphragm's push (LINE_PULSE, queued below).
   const bool pulseFric = tract_ == Tract::Line && aspirate_ && kLinePulse * kLinePulseFric > 0 && !prevWasPlosive_ &&
                          !inAffricate_ && (tok.ph == Ph::VV || tok.ph == Ph::F || tok.ph == Ph::S || tok.ph == Ph::SH);
+  // The lips shut by an m before a short pause open in time for the next sound: over
+  // LINE_REOPEN_MS, done LINE_REOPEN_DONE_MS before it, but no sooner than LINE_REOPEN_AFTER_MS into the pause (LINE_REOPEN_MS
+  // 0: off). Without it they open once the breath has stopped, 80 ms into the pause and over 100 ms: "Tom, every" began its ɛ
+  // through shut lips. Not before m f v, which shut the lips again. (The same after a final ŋ gave nothing.)
+  static const float kReopenMs = param("LINE_REOPEN_MS", 60.0f), kReopenDoneMs = param("LINE_REOPEN_DONE_MS", 30.0f),
+                     kReopenAfterMs = param("LINE_REOPEN_AFTER_MS", 10.0f);
+  if (tract_ == Tract::Line && kReopenMs > 0 && prevWasPause_ && in.cls != Cls::Stop && pauseEventT_ >= 0 &&
+      pauseAfterM_ && tok.ph != Ph::M && tok.ph != Ph::F && tok.ph != Ph::VV) {
+    const double relax = pauseEventT_ + kLinePausePressMs * ms;  // when the mouth would begin to open
+    const double at = std::max(pauseEventT_ + kReopenAfterMs * ms, std::min(relax, t0 - (kReopenDoneMs + kReopenMs) * ms));
+    if (relax + 100.0 * ms > t0 - kReopenDoneMs * ms && at < t0) {
+      // (the opening due once the breath has stopped would begin this one again)
+      for (Event& q : events_)
+        if (q.t >= at && q.t < t0 && q.ac == kAcOpen && q.acMs == 100) q.ac = -1;
+      Event open{at};
+      open.ac = kAcOpen;
+      open.acMs = kReopenMs;
+      addEventAt(open);
+    }
+  }
   if (prevWasPause_ && in.cls != Cls::Stop) {  // speaking again: full pressure
     if (endOpened_ && kEndOpenShutMs > 0 &&
         (in.cls == Cls::Vowel || in.cls == Cls::Nasal || in.cls == Cls::Liquid || in.cls == Cls::Glide || in.cls == Cls::Trill) &&
@@ -10294,7 +10323,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // vowels and nasals the shapes in the pause changed their starts, guards
     // 10 -> 6 words of 24)
     const bool hold = next && (*next == Ph::Stop || (*next == Ph::J && kLineJPreShapeMs > 0) || (*next == Ph::L && kLineLPreShapeMs > 0) || (*next == Ph::W && kLineWPreShapeMs > 0) || (*next == Ph::RR && kLineRPreShapeMs > 0) ||
-                              (isVowel(*next) && kLineVonHold > 0));  // (LINE_VON_HOLD)
+                              (isVowel(*next) && kLineVonHold > 0) || opensEarly(*next));  // (LINE_VON_HOLD)
     double planEnd = timeline_ - (hold ? kLinePausePlanHoldMs * 0.001 * fs_ : 0.0);
     if (hold && kLinePauseRunPlanMs >= 0 && pauseRunFirst)  // the run's first pause: the speech's own demands (see kLinePauseRunPlanMs)
       planEnd = std::min(timeline_, std::max(planEnd, t0 + kLinePauseRunPlanMs * 0.001 * fs_));
@@ -11053,6 +11082,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
         if (lineShapeOf(Ph::U, &u)) sh = lineShapeMix(sh, u, std::min(kUwLabOwn, 1.0f));
       }
       lineKeys_.push_back({timeline_ + 0.5 * closure, sh});
+      if (prevWasPause_ && opensEarly(tok.ph)) openEarly(timeline_, sh, tok.ph, next);
       addShapeDemand(timeline_ + 0.3 * closure, timeline_ + 0.7 * closure, sh, tok.ph, kShapeBorrowedW);
       lastKeyShape_ = sh;
       haveLastKeyShape_ = true;
@@ -15648,6 +15678,15 @@ void shapeNeeds(Ph ph, float w[kCh]) {
 }
 
 }  // namespace
+
+void Synth::openEarly(double t0, const TractShape& s, Ph ph, const Ph* next) {
+  TractShape open = s, v;
+  if (!isVowel(ph) && next && isVowel(*next) && lineShapeOf(*next, &v)) open.aLip = v.aLip, open.lLip = v.lLip, open.aOral = v.aOral;
+  const size_t n = shapeDemands_.size();
+  addShapeDemand(std::max(t0 - kOpenEarlyMs * 0.001 * fs_, 0.0), t0, open, Ph::Stop, kOpenEarlyW);
+  if (shapeDemands_.size() == n) return;
+  for (int c : {0, 1, 2, 9}) shapeDemands_.back().w[c] *= kOpenEarlyTongue;
+}
 
 void Synth::addShapeDemand(double tA, double tB, const TractShape& s, Ph ph, float wScale, float placeFloor) {
   if (tract_ != Tract::Line || motion_ != FormantMotion::Planned) return;
