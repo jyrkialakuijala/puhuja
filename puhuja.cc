@@ -6165,8 +6165,15 @@ void Synth::emit(const Token& tok, const Ph* next) {
       static const int kSwInitRow = static_cast<int>(param("LINE_SCHWA_INIT_ROW", 0.0f));
       const bool inWord = !tok.wordStart && !final && next && !nextWordStart_ && *next != Ph::JH && *next != Ph::CH;
       const bool nasNext = next && info(*next).cls == Cls::Nasal;
+      // The ə inside a word follows its neighbours: in natural readings F1 is about the ɪ's, F2 0.91 of the ɪ's between
+      // consonants of the tongue and 0.65 beside one of the lips; on the ʌ alone it moved a third of that. Between tongue
+      // consonants its mix toward the ʌ is LINE_SCHWA_TONGUE_MIX (< 0: LINE_SCHWA_IN_MIX), beside p b m f v w the lips'
+      // area is x LINE_SCHWA_LAB_LIPA.
+      static const float kSwTongueMix = param("LINE_SCHWA_TONGUE_MIX", 0.5f), kSwLabLipA = param("LINE_SCHWA_LAB_LIPA", 0.6f);
+      const auto ofLips = [](Ph q) { return q == Ph::P || q == Ph::B || q == Ph::M || q == Ph::F || q == Ph::VV || q == Ph::W; };
+      const bool besideLips = inWord && (ofLips(lastPh_) || ofLips(*next));
       float cmix = tok.wordStart && !final ? kSwInitMix + (female_ ? kSwFInitMix : 0.0f)
-                   : inWord ? (isVowel(lastPh_) && kSwHiatusMix > 0 ? kSwHiatusMix : nasNext && kSwNMix >= 0 ? kSwNMix : kSwInMix)
+                   : inWord ? (isVowel(lastPh_) && kSwHiatusMix > 0 ? kSwHiatusMix : nasNext && kSwNMix >= 0 ? kSwNMix : besideLips || kSwTongueMix < 0 ? kSwInMix : kSwTongueMix)
                    : 0.0f;
       const Ph crow = tok.wordStart ? (kSwInitRow == 1 ? Ph::AA : kSwInitRow == 2 ? Ph::A : Ph::AH) : Ph::AH;
       if (final && lastPh_ == Ph::RR) cmix = kSwFinalRMix;
@@ -6178,7 +6185,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // vowel: LINE_AXH_MIX; each < 0: the next one / as above), the female voice's + LINE_AXN_F_MIX; pharynx, lip
       // area, lip length, tract length, constriction area and place x LINE_AXN_APH / _LIPA / _LIPL / _SHLEN / _AC / _XC.
       const unsigned axc = tok.shape.axctx;
-      static const float kAxnMix = param("LINE_AXN_MIX", 0.4f), kAxcMix = param("LINE_AXC_MIX", -1.0f),
+      static const float kAxnMix = param("LINE_AXN_MIX", 0.3f), kAxcMix = param("LINE_AXC_MIX", -1.0f),
                          kAxtMix = param("LINE_AXT_MIX", -1.0f), kAxhMix = param("LINE_AXH_MIX", -1.0f),
                          kAxnFMix = param("LINE_AXN_F_MIX", 0.0f);
       static const int kAxnRow = static_cast<int>(param("LINE_AXN_ROW", 1.0f));
@@ -6206,6 +6213,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         }
       }
       if (kSwLipA != 1.0f) sh.aLip *= kSwLipA;
+      if (besideLips && kSwLabLipA != 1.0f) sh.aLip *= kSwLabLipA;
       if (kSwLipL != 1.0f) sh.lLip *= kSwLipL;
       if (kSwAc != 1.0f) sh.ac *= kSwAc;
       if (kSwShLen != 1.0f) { sh.length *= kSwShLen; sh.sc = lineVowelStrength(sh.xc, sh.wc, sh.length); }
