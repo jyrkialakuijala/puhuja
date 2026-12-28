@@ -7429,6 +7429,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // (W agent round I, lab; < 0: 0.3, as before) a vowel after a w asks for its own shape from this share of it: the
             // w's rise into the vowel (LINE_GLIDE_VOWEL_KEY moves only the unplanned keys).
             static const float kLineWVowelKey = param("LINE_W_VOWEL_KEY", -1.0f);
+            // A vowel asks for its own shape from 0.3 to 0.7 of its length, but before p b m f v to LINE_VOWEL_LAB_TO (< 0: as
+            // elsewhere): the lips close and the tongue can stay. Otherwise it left the vowel 40 ms before the lips closed
+            // ("Phoebus": iː, a small ʌ, then the p; F1 285 -> 398 Hz, where closing lips can only lower it).
+            static const float kVowelLabTo = param("LINE_VOWEL_LAB_TO", 1.0f);
+            const auto lipsOnly = [](Ph q) { return q == Ph::P || q == Ph::B || q == Ph::M || q == Ph::F || q == Ph::VV; };
             const double vowelFrom = isVowel(tok.ph) && lastPh_ == Ph::W && kLineWVowelKey >= 0 ? kLineWVowelKey :
                                      isVowel(tok.ph) && lastPh_ == Ph::J && jIni_ && kJiVKey >= 0 ? kJiVKey : 0.3;
             const double wKeyTo = (wStop || wS) && kWStopKeyTo >= 0 ? kWStopKeyTo : kLineWKeyTo;
@@ -7450,6 +7455,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
               if (kIhoTo >= 0) dTo = kIhoTo;
               dW *= kIhoW;
             }
+            if (isVowel(tok.ph) && !er && kVowelLabTo >= 0 && next && lipsOnly(*next)) dTo = std::max<double>(dTo, kVowelLabTo);
             // (IH-EY agent25 round W, lab; 0: off) after b d g (LINE_IHO_START_ANY 1: any consonant, 2: any plosive)
             // the ɪ's first LINE_IHO_START_TO of its length is asked for its shape mixed LINE_IHO_START_I toward iː
             // (weight x LINE_IHO_START_W): the reference's ɪ after b d g starts close (F1 at 20 % 356 Hz male, 352 female,
