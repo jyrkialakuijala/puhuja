@@ -933,7 +933,7 @@ const bool kLineXSnapClosures = param("LINE_X_SNAP_CLOSURES", 1) > 0;
 // sealed at 0.68-0.78 and slid 2.3 cm to the lips while closed, "Bad" d
 // narrowed at the lips (artsynth review B1, 2026-11-11).
 const float kLineStopApproachX = param("LINE_STOP_APPROACH_X", 1.0f);
-const float kLineKRelFric = param("LINE_K_REL_FRIC", 0.28579373f);  // k's release hiss (x LINE_FRIC while the closure opens; 1: as before)
+const VoiceKnob kLineKRelFric("LINE_K_REL_FRIC", 0.28579373f);  // k's release hiss (x LINE_FRIC while the closure opens; 1: as before); the female's: tuned_defaults.h
 const float kLinePRelFric = param("LINE_P_REL_FRIC", 1.0812f);  // p's
 // t's (2026-11-06, Jyrki: in "torch has" "the t sounds off"): across kennedy puhuja's t bursts peaked -2.7 dB re the
 // vowel (p90 +3.4), the reference's -17.8 (p90 -9.1); the puffs (2.5 kHz+ over the vowel's first 40 ms) -12 vs -23.
@@ -10752,7 +10752,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // forward only trades b for p / d. The shortlist (VELAR/agent15/AGENT.md): K_X 0.56 + VEL_MS 25 (G_VEL_MS 0) + K_JET_D
   // 0.4 + R_X 0.5 (+ LIQ_LIPA 1.5, + RE 3): 196 / 196 / 218 -> 89 / 80 / 96 (78 / 72 / 90; 70 / 70 / 68) on three seeds,
   // words right +76 (+78, +87) of 542, words1000 unchanged.
-  static const float kVlKX = param("LINE_VL_K_X", 0.61240038f), kVlGX = param("LINE_VL_G_X", -1.0f);
+  // 2026-12-29: LINE_VL_K_X 0.56 (0.612 before), the closure further back: 80 unseen kɹ words, k right f 63 -> 76, m 29 -> 34 of 80.
+  static const float kVlKX = param("LINE_VL_K_X", 0.56f), kVlGX = param("LINE_VL_G_X", -1.0f);
   const bool vlInit = tract_ == Tract::Line && (tok.ph == Ph::K || tok.ph == Ph::G) && tok.wordStart && next &&
                       (*next == Ph::L || *next == Ph::RR);
   const bool vlK = vlInit && tok.ph == Ph::K, vlG = vlInit && tok.ph == Ph::G;
@@ -12725,7 +12726,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // (CL-INIT agent20 round R, lab; < 0: as before) a word-initial kl kɹ (vlK): its own release hiss LINE_VL_K_REL_FRIC (the
   // kl burst two-peaked, 0.5-1 and 3-4.5 kHz at -3 / -5 dB of the total, male; the reference's compact at 1-2 kHz, 3-4.5 at -17).
   static const float kVlKRelFric = param("LINE_VL_K_REL_FRIC", 0.15298332f);
-  const float kRelFricNf = vlK && kVlKRelFric >= 0 ? kVlKRelFric : kvInit && kKvRelFric >= 0 ? kKvRelFric : tok.wordStart && kKInitRelFric >= 0 ? kKInitRelFric : kLineKRelFric;
+  const float kRelFricNf = vlK && kVlKRelFric >= 0 ? kVlKRelFric : kvInit && kKvRelFric >= 0 ? kKvRelFric : tok.wordStart && kKInitRelFric >= 0 ? kKInitRelFric : kLineKRelFric(female_);
   // (POST-L-STOP agent22 round T, lab; 1: as before) the release hiss of a t / k after a coda liquid (pl2Ctx) x
   // LINE_PL2_REL_FRIC_T / _K (the t after ɹ: burst -15.7 dB re the word peak, a male reference voice -20; the k -25, the reference -21).
   static const float kPl2RelFricT = param("LINE_PL2_REL_FRIC_T", 0.9311134f), kPl2RelFricK = param("LINE_PL2_REL_FRIC_K", 1.0f);
