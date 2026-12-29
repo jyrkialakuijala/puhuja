@@ -6125,10 +6125,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // before a coda r and the ɹ's onset shapes still mix in the row itself. The word test heard puhuja's ɜ as u ("shirt"
     // -> "fruit", "term" -> "room", "were" -> "wu"; ER -> UW 234 of 1312 errors): its F1 sat 4.5 (male) and 6.0
     // (female) semitones under ten reference voices' on the ɜ frames, 1.5-2 more than the other vowels' offset.
+    // 2026-12-29: LINE_ER_F_APH 0.65 (1 before): her ɜ was still heard as u; 200 unseen words 16.13 -> 13.27 % (+-1.44), ɜ heard
+    // right 133 -> 164 of 204. The male's ɜ gains nothing from a narrower pharynx.
     if (have && tok.ph == Ph::ER) {
       static const float kErAph = param("LINE_ER_APH", 0.6226078f), kErAc = param("LINE_ER_AC", 1.0103093f), kErLipA = param("LINE_ER_LIPA", 1.011598f),
                          kErLipL = param("LINE_ER_LIPL", 1.0090206f), kErSchwaMix = param("LINE_ER_SCHWA_MIX", 0.0f),
-                         kErLongAph = param("LINE_ER_LONG_APH", 1.0025773f), kErFAph = param("LINE_ER_F_APH", 1.0f),
+                         kErLongAph = param("LINE_ER_LONG_APH", 1.0025773f), kErFAph = param("LINE_ER_F_APH", 0.65f),
                          kErFLipA = param("LINE_ER_F_LIPA", 1.0012887f), kErXc = param("LINE_ER_XC", 0.9896907f), kErAor = param("LINE_ER_AOR", 0.98195876f);
       TractShape s8;
       if (kErSchwaMix > 0 && lineShapeOf(Ph::Schwa, &s8)) sh = lineShapeMix(sh, s8, kErSchwaMix);
@@ -6457,7 +6459,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // toward e (LINE_EH_MIX_E) or ɪ (LINE_EH_MIX_IH), its opening x LINE_EH_AC, and before a nasal mixed toward e by
       // LINE_EH_NASAL_MIX_E more. The word test heard ɛ as æ 784 times (352 before a nasal: "end" -> and); ɪ moved 0.3 toward
       // e since (LINE_IH_MIX_E), which left room above ɛ.
-      static const float kEhE = param("LINE_EH_MIX_E", 0.0f), kEhIh = param("LINE_EH_MIX_IH", 0.0f),
+      // 2026-12-29: LINE_EH_MIX_IH 0.15 (0 before): fewer ɛ heard as æ in both voices (200 unseen words: 101 -> 74 of 410); 0.25 no better.
+      static const float kEhE = param("LINE_EH_MIX_E", 0.0f), kEhIh = param("LINE_EH_MIX_IH", 0.15f),
                          kEhAc = param("LINE_EH_AC", 1.0025773f), kEhNasE = param("LINE_EH_NASAL_MIX_E", 0.0f);
       // (EH-AE agent14 round M, lab; 0: off) after a liquid or glide (l ɹ w j) before a nasal toward e by LINE_EH_LN_MIX_E
       // more: "Len" -> plan, "Lend" -> planned, "Fleming" -> flaming, "Brent" -> brand (combo10: 30 of 72 such words wrong).
@@ -6605,8 +6608,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
                          kAaAor = param("LINE_AA_AOR", 1.0695208f), kAaAph = param("LINE_AA_APH", 1.074855f),
                          kAaAc = param("LINE_AA_AC", 1.060184f), kAaXc = param("LINE_AA_XC", -1.0f),
                          kAaLenCm = param("LINE_AA_LEN_CM", 0.0f), kAaFALip = param("LINE_AA_F_ALIP", 0.9622642f);
-      static const float kAaMixAe = param("LINE_AA_MIX_AE", 0.0f), kAaMixAh = param("LINE_AA_MIX_AH", 0.0f),
-                         kAaMixA = param("LINE_AA_MIX_A", 0.19670412f);
+      static const float kAaMixAe = param("LINE_AA_MIX_AE", 0.0f), kAaMixAh = param("LINE_AA_MIX_AH", 0.0f);
+      static const VoiceKnob kAaMixAOf("LINE_AA_MIX_A", 0.19670412f);  // (the female's: tuned_defaults.h)
+      const float kAaMixA = kAaMixAOf(female_);
       static const float kAaFinalMix = param("LINE_AA_FINAL_MIX", 0.0f), kAaNasMix = param("LINE_AA_NAS_MIX", 0.0f),
                          kAaLMix = param("LINE_AA_L_MIX", 0.0f), kAaInitMix = param("LINE_AA_INIT_MIX", 0.0f);
       static const int kAaCtxRow = param("LINE_AA_CTX_ROW", static_cast<int>(Ph::A));
