@@ -4808,6 +4808,11 @@ void EnglishReader::sayPhrase(char end) {
           } }
         // (REDUCE agent34 round AF) a vowel of an unaccented word from a phrase's 2nd word on (puhuja.cc RED_FN)
         if (vowel && phrase_.size() > 1 && w >= 1 && !phrase_[w].accent) shape.redFn = true;
+        // A v that opens the phrase lasts at least EN_V_START_MIN_MS (0: as before): in single words the female's ran 51-62 ms
+        // and was heard b (59 of 150). With a narrower slit (LINE_EN_V_AC_START 0.7) 150 words 12.53 -> 11.00 % (+- 1.32), v right
+        // f 47 -> 85, m 95 -> 131 of 150. A minimum, not a factor: in sentences it runs 83-98 ms already, and longer is heard f.
+        { static const VoiceKnob kVStartMin("EN_V_START_MIN_MS", 95.0f);
+          if (s.ph[k] == Ph::VV && w == 0 && i == 0) shape.ms = std::max(shape.ms, kVStartMin(synth_.female())); }
         synth_.shapeNext(shape);
         if (first) synth_.setWord(phrase_[w].source), lastSourceWord_ = phrase_[w].source;
         if (first) synth_.setPhraseLeft(static_cast<int>(phrase_.size() - w));  // (CSW agent32: CSW_FIRST's lookahead)

@@ -5178,7 +5178,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
                        kVAgInit = param("LINE_V_AG_INIT", -1.0f), kVAgFinal = param("LINE_V_AG_FINAL", -1.0f);
     const bool vFinal = !next || *next == Ph::Stop;
     const float fm = prevWasPause_ ? kVFricInit : vFinal ? kVFricFinal : kVFricMed;
-    const float am = prevWasPause_ ? kVAcInit : vFinal ? kVAcFinal : kVAcMed;
+    static const VoiceKnob kVAcStart("LINE_EN_V_AC_START", 0.7f);  // English, after a pause (< 0: LINE_V_AC_INIT); see EN_V_START_MIN_MS
+    const float am = prevWasPause_ ? (english_ && kVAcStart(female_) >= 0 ? kVAcStart(female_) : kVAcInit) : vFinal ? kVAcFinal : kVAcMed;
     if (fm != 1.0f && e.lineFricMul > 0) e.lineFricMul *= fm;
     // LINE_V_FRIC_AFTER_FRIC (< 0: off): the v's hiss gain right after another fricative ("is very": its event starts
     // while the z's slit and flow are still there, and the v's louder hiss (LINE_V_FRIC 8, LINE_V_RE_SCALE 2.5) came
