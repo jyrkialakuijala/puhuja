@@ -10758,7 +10758,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // words right +76 (+78, +87) of 542, words1000 unchanged.
   // 2026-12-29: LINE_VL_K_X 0.56 (0.612 before), the closure further back: 80 unseen kɹ words, k right f 63 -> 76, m 29 -> 34 of 80.
   static const float kVlKX = param("LINE_VL_K_X", 0.56f), kVlGX = param("LINE_VL_G_X", -1.0f);
-  const bool vlInit = tract_ == Tract::Line && (tok.ph == Ph::K || tok.ph == Ph::G) && tok.wordStart && next &&
+  // LINE_G_LIQ_MEDIAL (0: off; 1: before l, 2: before ɹ, 3: both): a g inside a word ("negley", "lagrange") as the word-initial one.
+  // 2026-12-29: his 3, hers 2 (tuned_defaults.h): unseen words, g right before ɹ m 12 -> 26, f 12 -> 19 of 32, before l m 9 -> 14 of 22.
+  static const VoiceKnob kGLiqMedial("LINE_G_LIQ_MEDIAL", 3.0f);
+  const bool gLiqMedial = tok.ph == Ph::G && tok.shape.gctx == 3 && next && (static_cast<int>(kGLiqMedial(female_)) & (*next == Ph::L ? 1 : 2));
+  const bool vlInit = tract_ == Tract::Line && (tok.ph == Ph::K || tok.ph == Ph::G) && (tok.wordStart || gLiqMedial) && next &&
                       (*next == Ph::L || *next == Ph::RR);
   const bool vlK = vlInit && tok.ph == Ph::K, vlG = vlInit && tok.ph == Ph::G;
   vlInitPrev_ = vlInit;
@@ -10853,8 +10857,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LINE_GI_X_AE, LINE_GI_X_EY (< 0: LINE_G_X; @m / @f): a word-initial g's place before æ and before eɪ. Her g had one
   // place for all vowels: before æ a little further back, before eɪ further forward (owner 2026-12-26: "later is better").
   static const VoiceKnob kGiXAe("LINE_GI_X_AE", 0.635f), kGiXEy("LINE_GI_X_EY", -1.0f), kGiXEh("LINE_GI_X_EH", -1.0f);
+  static const VoiceKnob kGmX("LINE_GM_X", -1.0f);  // the place of a g inside a word before a vowel (share of the line; < 0: LINE_G_X); hers in tuned_defaults.h
   const float giX = tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 1 && next
-                        ? (*next == Ph::AE ? kGiXAe(female_) : *next == Ph::E ? kGiXEy(female_) : *next == Ph::EH ? kGiXEh(female_) : -1.0f) : -1.0f;
+                        ? (*next == Ph::AE ? kGiXAe(female_) : *next == Ph::E ? kGiXEy(female_) : *next == Ph::EH ? kGiXEh(female_) : -1.0f)
+                        : tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 2 ? kGmX(female_) : -1.0f;
   const float kPlaceTok = tok.shape.place >= 0 ? tok.shape.place : giX >= 0 ? giX : pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
   PlosiveInfo pi = plosiveInfo(tok.ph);
   // English b not between vowels ("I said bat", "big"): a mostly devoiced

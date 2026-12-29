@@ -4488,8 +4488,9 @@ void EnglishReader::sayPhrase(char end) {
         // its word, 2 before s z, 3 at the word's end after a nasal or l, 4 at the word's end after a vowel, 5 before
         // ɹ, 6 at the word's start before a vowel, 7 between l and an unstressed vowel ("builder"). EN_FLAP_D 1: a d in context 1 is a tap (kFlapMs, as kFlapping 1
         // but the t keeps its full closure: the t / d contrast is then tap against stop).
-        // The g's context for the line's initial-g knobs (G-INITIAL agent14 round M): 1 at the word's start before a vowel.
-        if (baseName(tokens[i]) == "G" && i == 0 && i + 1 < tokens.size() && isVowelToken(tokens[i + 1])) shape.gctx = 1;
+        // The g's context for the line's initial-g knobs (G-INITIAL agent14 round M): 1 at the word's start before a vowel, 2 inside a word before a vowel, 3 inside a word before l ɹ.
+        if (baseName(tokens[i]) == "G" && i + 1 < tokens.size() && isVowelToken(tokens[i + 1])) shape.gctx = i == 0 ? 1 : 2;
+        if (baseName(tokens[i]) == "G" && i > 0 && i + 1 < tokens.size() && (baseName(tokens[i + 1]) == "L" || baseName(tokens[i + 1]) == "R")) shape.gctx = 3;
         // A b d g after a primary-stressed vowel right before the word's final z (Shape::bzFinal; BDG-Z agent20 round R,
         // the line's LINE_BZ_* knobs): "tubes", "besides"; not "episodes", "methods" (the lab: their -ədz / -ɪdz lost
         // with the knobs, 14-23 more errors over ~40 such words on one draw).

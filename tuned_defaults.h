@@ -108,6 +108,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_FLAP_AC@f", 0.01f},  // 2026-12-29: her tapped d ("loader") was heard as l; 200 unseen words, d right 117 -> 134 of 227
     {"EN_FLAP_D_MS@f", 25.0f},  // with it: her d tap 25 ms (the male's 15)
     {"LINE_K_REL_FRIC@f", 0.08f},  // 2026-12-29: her k was heard as t; 130 unseen words, k before a front vowel right 81 -> 96 of 141 (male 0.286, puhuja.cc)
+    {"LINE_G_LIQ_MEDIAL@f", 2.0f},  // 2026-12-29: before l the word-initial recipe made her words worse (+3.08 +- 4.38 %)
+    {"LINE_GM_X@f", 0.71f},  // 2026-12-29: her g inside a word before a vowel was heard as d; 200 unseen words, g right 104 -> 124 of 211
     {"LINE_AE_APH@m", 1.3f},  // 2026-12-29: his æ was heard as a; with LINE_AE_DXC, 200 unseen words -0.97 +- 1.03 points, æ right 156 -> 167 of 201
     {"LINE_AE_DXC@m", 0.05f},  // (the female gains from neither)
     {"LINE_AA_MIX_A@f", 0.45f},  // 2026-12-29: her ɑ was heard as ɔ; 200 unseen words 12.00 -> 10.48 % (+-0.86), ɑ right 112 -> 147 of 209 (male 0.197, puhuja.cc)

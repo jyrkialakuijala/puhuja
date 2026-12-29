@@ -564,7 +564,7 @@ class Synth {
     bool bzFinal = false;  // a b d g right before its word's final z ("tubes", "sides", "dogs"; english.cc, BDG-Z agent20
                            // round R: the line's LINE_BZ_* knobs; not the medial ɪgz of "example")
     unsigned char gctx = 0;  // the line's initial-g knobs (english.cc, G-INITIAL agent14 round M): 1 a word-initial g
-                             // before a vowel (LINE_GI_*)
+                             // before a vowel (LINE_GI_*), 2 a g inside a word before a vowel (LINE_GM_X), 3 before l ɹ (LINE_G_LIQ_MEDIAL)
     unsigned char axctx = 0;  // an unstressed ə before a nasal of its word, not word-initial (english.cc, AX-NASAL agent14
                               // round M): 1 always; 2 it is the word's first vowel after one consonant ("Commands"),
                               // 4 after t or d ("Sutton", "Garden"), 8 after a vowel ("Lions", "Ian")
