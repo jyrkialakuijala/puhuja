@@ -5941,6 +5941,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (kRStopAph != 1.0f) sh.aPharynx *= kRStopAph;
         if (kRStopLipA != 1.0f) sh.aLip *= kRStopLipA;
         if (kRStopAor != 1.0f) sh.aOral *= kRStopAor;
+        // ... and its lips after a t d k g inside a word ("retreat", "tawdry") x LINE_R_STOP_MED_LIPA (1: off). 2026-12-29: 0.5,
+        // rounder: words with one -2.27 +- 1.06 points of error. Not after b p (ɹ after b less often right), nor after an s
+        // ("spring" +1.52 +- 1.39; "street" is right as it is), nor at a word's start (the t of "train" suffers).
+        static const float kRStopMedLipA = param("LINE_R_STOP_MED_LIPA", 0.5f);
+        if (tdkgMedialPrev_) sh.aLip *= kRStopMedLipA;
       }
       // (R agent 2026-11-10) the female onset ɹ sat at F2 ~1400 (the reference's female 900-1050): female-only pharynx / lip area x these,
       // constriction place set to this (-1: the row's); only before a vowel and not after one (onset and cluster ɹ)
@@ -6556,9 +6561,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // LINE_AE_AC, mixed toward ɑ by LINE_AE_MIX_AA: the word test heard æ as ɛ 118 times (combo22); the male æ's mid F1/F2
       // 673 / 1446 Hz against a male reference voice 565 / 1744, a reference reading 725 / 1670 (before a nasal 883 / 1978). AE lab (300 commonest
       // æ words; base 20 errors of 612): MIX_AA 0.2 34, AC 1.2 22, DXC -0.1 28 (F2 does not rise): æ is fine in common words.
-      static const float kAeDxc = param("LINE_AE_DXC", 0.0f), kAeAc = param("LINE_AE_AC", 0.98195876f),
-                         kAeAa = param("LINE_AE_MIX_AA", 0.0f);
+      static const VoiceKnob kAeDxcOf("LINE_AE_DXC", 0.0f);
+      const float kAeDxc = kAeDxcOf(female_);
+      static const float kAeAc = param("LINE_AE_AC", 0.98195876f),
+                         kAeAa = param("LINE_AE_MIX_AA", 0.0f), kAeEh = param("LINE_AE_MIX_EH", 0.0f);
+      static const VoiceKnob kAeAph("LINE_AE_APH", 1.0f);  // (its pharynx x this, per voice; 1: off)
       TractShape o;
+      if (kAeEh > 0 && lineShapeOf(Ph::EH, &o)) sh = lineShapeMix(sh, o, kAeEh);  // (toward ɛ; 0: off)
+      if (kAeAph(female_) != 1.0f) sh.aPharynx *= kAeAph(female_);
       if (kAeAa > 0 && lineShapeOf(Ph::AA, &o)) sh = lineShapeMix(sh, o, kAeAa);
       if (kAeDxc != 0.0f) sh.xc += kAeDxc;
       if (kAeAc != 1.0f) sh.ac *= kAeAc;
@@ -10765,6 +10775,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const bool trInit = tract_ == Tract::Line && (tok.ph == Ph::T || tok.ph == Ph::D) && tok.wordStart && next && *next == Ph::RR;
   const bool twInit = tract_ == Tract::Line && (tok.ph == Ph::T || tok.ph == Ph::K) && tok.wordStart && next && *next == Ph::W;
   trInitPrev_ = trInit;
+  tdkgMedialPrev_ = !tok.wordStart && lastPh_ != Ph::S && (tok.ph == Ph::T || tok.ph == Ph::D || tok.ph == Ph::K || tok.ph == Ph::G);
   twInitPrev_ = twInit;
   // (PK-INITIAL agent19 round Q, lab; every LINE_PV_* / LINE_KV_* knob's default is off) a word-initial p / k before a
   // vowel (pvInit / kvInit): the dictionary (combo14) heard such a k as p 81, t 21 or not at all 19 times (#_V stressed,
