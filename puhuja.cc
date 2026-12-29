@@ -12792,7 +12792,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // (CL-INIT agent20 round R, lab; < 0: as before) a word-initial kl kɹ (vlK): its own release hiss LINE_VL_K_REL_FRIC (the
   // kl burst two-peaked, 0.5-1 and 3-4.5 kHz at -3 / -5 dB of the total, male; the reference's compact at 1-2 kHz, 3-4.5 at -17).
   static const float kVlKRelFric = param("LINE_VL_K_REL_FRIC", 0.15298332f);
-  const float kRelFricNf = vlK && kVlKRelFric >= 0 ? kVlKRelFric : kvInit && kKvRelFric >= 0 ? kKvRelFric : tok.wordStart && kKInitRelFric >= 0 ? kKInitRelFric : english_ ? kLineKRelFric(female_) : 0.28579373f;
+  // A spoken English word-initial k before ɑ, aʊ, aɪ, not in connected speech: its own release hiss (< 0: as the others).
+  static const VoiceKnob kKOpenRelFric("LINE_EN_K_OPEN_REL_FRIC", -1.0f);
+  const bool kOpen = kvInit && english_ && !sungPhrase_ && !csSpeech_ && (*next == Ph::AA || *next == Ph::A) && kKOpenRelFric(female_) >= 0;
+  const float kRelFricNf = kOpen ? kKOpenRelFric(female_) : vlK && kVlKRelFric >= 0 ? kVlKRelFric : kvInit && kKvRelFric >= 0 ? kKvRelFric : tok.wordStart && kKInitRelFric >= 0 ? kKInitRelFric : english_ ? kLineKRelFric(female_) : 0.28579373f;
   // (POST-L-STOP agent22 round T, lab; 1: as before) the release hiss of a t / k after a coda liquid (pl2Ctx) x
   // LINE_PL2_REL_FRIC_T / _K (the t after ɹ: burst -15.7 dB re the word peak, a male reference voice -20; the k -25, the reference -21).
   static const float kPl2RelFricT = param("LINE_PL2_REL_FRIC_T", 0.9311134f), kPl2RelFricK = param("LINE_PL2_REL_FRIC_K", 1.0f);
@@ -13190,6 +13193,14 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (dInit && kDiBurstA >= 0) slit.ac = kDiBurstA;  // (LINE_DI_BURST_A)
     if (dMed && kDmBurstA >= 0) slit.ac = kDmBurstA;  // (LINE_DM_BURST_A)
     if (kFrontV && kKBurstAFront >= 0) slit.ac = kKBurstAFront;
+    // A spoken English word-initial k before ɑ, aʊ, aɪ (< 0: as above): its slit area, _CS in connected speech (csSpeech_).
+    // The wide slits (0.23; 0.36 / 0.61 m / f in connected speech) were heard as p: "Cars are loud" began with a k in 2 of 32
+    // for the male, with 0.12 in 30; inside a sentence m 16 -> 32, f 22 -> 31; 150 unseen words, his k 115 -> 143, the words
+    // 10.22 -> 8.95 % (+- 1.49). The female's single words gain from more hiss instead (LINE_EN_K_OPEN_REL_FRIC). Not inside
+    // a word: after an s ("scowled") the narrow slit was heard as an l.
+    static const VoiceKnob kKOpenBurstA("LINE_EN_K_OPEN_BURST_A", -1.0f), kKOpenBurstACs("LINE_EN_K_OPEN_BURST_A_CS", 0.12f);
+    const float kOpenA = csSpeech_ ? kKOpenBurstACs(female_) : kKOpenBurstA(female_);
+    if (kvInit && english_ && !sungPhrase_ && (*next == Ph::AA || *next == Ph::A) && kOpenA >= 0) slit.ac = kOpenA;
     slit.acMs = 3;
     { static const float kPtkSlitAcMs = param("LINE_PTK_SLIT_AC_MS", 6.0054124f);  // (BLEND agent28: k's, above)
       if (tok.ph == Ph::K && kPtkSlitAcMs >= 0) slit.acMs = kPtkSlitAcMs; }
