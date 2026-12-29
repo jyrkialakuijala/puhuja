@@ -6515,7 +6515,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
       }
       // (EH-AE-2 agent23 round U, lab; 0: off) every ɛ's tongue place + LINE_EH_DXC (the nasal context's lever everywhere;
       // round I: the male ɛ's F2 sits 200-250 Hz over ten reference voices').
-      static const float kEhDxc = param("LINE_EH_DXC", 0.0f);
+      // 2026-12-29: 0.05, the tongue a little further forward; words with a stressed ɛ, error 12.71 -> 10.92 %, 200 unseen ones 12.73 -> 11.85 %.
+      static const float kEhDxc = param("LINE_EH_DXC", 0.05f);
       // (EH-3 agent27 round Y, lab; < -50: as LINE_EH_DXC) the female voice's value: the male ɛ before an oral consonant
       // sits at mid F1/F2 587 / 1783 Hz (a male reference voice 559 / 1664, a reference reading 491-501 / 1624-1705), the female's at 679 /
       // 1988 (a reference reading 621 / 2057). Lab: LINE_EH_DXC 0.08 with LINE_EH_NASAL_DXC -0.02 (the nasal context unchanged):
