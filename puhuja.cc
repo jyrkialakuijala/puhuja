@@ -4496,7 +4496,9 @@ bool rCodaScope(Ph prev) {
   return kRCodaScope <= 0 || frontVowel(prev);
 }
 void rCodaShape(TractShape* sh) {
-  static const float kRCodaAph = param("LINE_R_CODA_APH", 0.74258106f), kRCodaLipA = param("LINE_R_CODA_LIPA", 1.73235724f),
+  // 2026-12-29: a narrower pharynx, the ɹ's second constriction (0.743 before), and a smaller lip opening (1.732): a word-final ɹ
+  // was heard as l; 170 unseen words, final ɹ right f 9 -> 11, m 10 -> 18 of 22, the words 11.85 -> 11.02 % (+- 0.91).
+  static const float kRCodaAph = param("LINE_R_CODA_APH", 0.35f), kRCodaLipA = param("LINE_R_CODA_LIPA", 1.1f),
                      kRCodaAc = param("LINE_R_CODA_AC", 1.0025773f), kRCodaX = param("LINE_R_CODA_X", 0.754717f),
                      kRCodaMix = param("LINE_R_CODA_MIX", 0.0f), kRCodaAor = param("LINE_R_CODA_AOR", 1.0167526f);
   static const int kRCodaRow = param("LINE_R_CODA_ROW", static_cast<int>(Ph::IH));
