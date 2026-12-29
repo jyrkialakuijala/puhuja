@@ -4479,7 +4479,7 @@ void EnglishReader::sayPhrase(char end) {
             shape.ms *= kPl2VLen;
         }
         if (phrase_[w].syllabicN && i + 1 == tokens.size()) shape.ms *= kSyllabicNLength;
-        if (phrase_[w].syllabicL && i + 1 == tokens.size()) shape.ms *= kSyllabicLLength;
+        if (phrase_[w].syllabicL && i + 1 == tokens.size()) shape.ms *= kSyllabicLLength, shape.longL = true;
         if (i < 32 && (phrase_[w].flaps >> i & 1)) {
           shape.flap = true;
           shape.ms = kFlapMs;

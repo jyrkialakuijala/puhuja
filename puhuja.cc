@@ -6667,7 +6667,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
       TractShape o;
       if (mix > 0 && lineShapeOf(static_cast<Ph>(coda ? kLCoRow : kLOnRow), &o)) sh = lineShapeMix(sh, o, mix);
       sh.aLip *= coda ? kLCoALip : kLOnALip;
-      sh.lLip *= coda ? kLCoLLip : kLOnLLip;
+      static const float kLSylLLip = param("LINE_L_SYL_LLIP", 1.0f);  // the long l of "trouble" (< 0: as the others)
+      sh.lLip *= tok.shape.longL && kLSylLLip >= 0 ? kLSylLLip : coda ? kLCoLLip : kLOnLLip;
       sh.aPharynx *= coda ? kLCoAph : kLOnAph;
       // (AA-AO agent25 round W, lab; 0: off) an onset l before an ɑ mixed toward the open front a by LINE_L_PRE_AA_MIX (its
       // dark back tongue lowers the ɑ's F2 start: "Lon" -> lawn, "Las" -> loss); a coda l after an ɑ toward ə by
@@ -11857,7 +11858,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kLRelOwn = param("LINE_L_REL_OWN", 1.0f);
   if (tract_ == Tract::Line && kLRelOwn > 0 && next && *next == Ph::L) {
     static const float kLRelStopAc = param("LINE_L_STOP_AC", 1.1121525f);
-    rel.ac = lineSlit(Ph::L, rel.ac) * kLRelStopAc;
+    // The long l of "trouble" x LINE_L_SYL_REL_AC instead (< 0: as the others), its lips' length x LINE_L_SYL_LLIP.
+    // 2026-12-29: 2.2, its first resonance was too low (432 / 337 Hz f / m, natural readings 674 / 425); 150 unseen words, error 21.76 -> 20.06 %.
+    static const float kLSylRelAc = param("LINE_L_SYL_REL_AC", 2.2f);
+    rel.ac = lineSlit(Ph::L, rel.ac) * (nextShape2_.longL && kLSylRelAc >= 0 ? kLSylRelAc : kLRelStopAc);
     static const float kLRelX = param("LINE_L_REL_X", 0.89489437f);  // the released l's place (< 0: the l's own; a little back lowers F3)
     rel.lineX = kLRelX >= 0 ? kLRelX : linePlaceOf(Ph::L);
   }
