@@ -12983,14 +12983,16 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // is puhuja's t cue before its ɹ); SLIT_X 0.78 14 -> 12.5 (noise). The d's own place LINE_TR_D_SLIT_X 0.83 with
   // LINE_TR_D_FRIC 3 and LINE_TR_D_PRESS 1: dɹ 15.5 -> 5.5 (reference-like 2.8-3.6 kHz burst) but its onset snaps (clip
   // snap on 10 dɹ words m 8.1 -> 19.9, f 12.6 -> 26.7; the reference 5.4 / 5.2).
-  static const float kTrSlitX = param("LINE_TR_SLIT_X", -1.0f), kTrSlitMs = param("LINE_TR_SLIT_MS", -1.0f),
+  // 2026-12-29: the t's slit at the ridge, LINE_TR_SLIT_X 0.83 (with LINE_TR_FRIC 2): at the ɹ's place its burst had a 0.3-0.9 kHz
+  // thump ~25 dB over natural readings, a k's; unseen words: t heard as k 4 -> 0, ɹ heard 104 -> 116 of 120.
+  static const float kTrSlitX = param("LINE_TR_SLIT_X", 0.83f), kTrSlitMs = param("LINE_TR_SLIT_MS", -1.0f),
                      kTrSlitA = param("LINE_TR_SLIT_A", -1.0f), kTrFric = param("LINE_TR_FRIC", 2.0f),
                      kTrJetD = param("LINE_TR_JET_D", -1.0f), kTwSlitX = param("LINE_TW_SLIT_X", -1.0f),
                      kTwSlitA = param("LINE_TW_SLIT_A", -1.0f),  // (twInit's t slit area, cm^2)
                      kTrSlitAcMs = param("LINE_TR_SLIT_AC_MS", -1.0f),  // (trInit / twInit: the slit's opening time, ms; < 0: 3)
                      kTrOpenMs = param("LINE_TR_OPEN_MS", -1.0f);  // (trInit: the slit's opening on to the ɹ, ms; < 0: the release's)
   static const VoiceKnob kTrDFricOn("LINE_TR_D_FRIC", -1.0f),  // (the d's own LINE_TR_FRIC; < 0: LINE_TR_FRIC; per voice)
-                         kTrDSlitXOn("LINE_TR_D_SLIT_X", -1.0f);  // (the d's own LINE_TR_SLIT_X; < 0: LINE_TR_SLIT_X)
+                         kTrDSlitXOn("LINE_TR_D_SLIT_X", -1.0f);  // (the d's slit place; < 0: the release's; LINE_TR_SLIT_X is the t's alone)
   // (by this voice, LINE_TR_D_SEX: a static chosen by the first voice to come here gave every voice of a process its values)
   const float kTrDFric = trDSexOn(female_) ? kTrDFricOn(female_) : -1.0f, kTrDSlitX = trDSexOn(female_) ? kTrDSlitXOn(female_) : -1.0f;
   // (PTK-PLACE-2 agent26, lab; < 0: as before) tvInit's slit: length LINE_TV_SLIT_MS, area LINE_TV_SLIT_A (cm^2), place
@@ -13115,7 +13117,6 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (trInit && kTrFric >= 0) slit.lineFricMul = kTrFric;
     if (trInit && kTrDFric >= 0) slit.lineFricMul = kTrDFric;
     if (trInit && kTrJetD >= 0) slit.lineJetD = kTrJetD, slit.lineJetMix = 1.0f;
-    if (trInit && kTrSlitX >= 0) slit.lineX = kTrSlitX, slit.lineXClosure = true;
     if (trInit && kTrDSlitX >= 0) slit.lineX = kTrDSlitX, slit.lineXClosure = true;
     if (trInit && kTrSlitAcMs >= 0) slit.acMs = kTrSlitAcMs;
     if (kSlitLiq && kKSlitLiqA >= 0) slit.ac = kKSlitLiqA;
@@ -13195,7 +13196,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (drSlit && kDrX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
     if (trInit && kTrJetD >= 0) open.lineJetD = 0.0f;
     if (trInit && (kTrFric >= 0 || kTrDFric >= 0)) open.lineFricMul = rel.lineFricMul >= 0 ? rel.lineFricMul : 1.0f;
-    if (trInit && (kTrSlitX >= 0 || kTrDSlitX >= 0)) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
+    if (trInit && kTrDSlitX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
     if (trInit && kTrOpenMs >= 0) open.acMs = kTrOpenMs;
     if (gdFinSlit && gdSlitX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;  // (LINE_GD_FIN_SLIT_X_*)
     if (gdFinSlit && kGdFinFric >= 0) open.lineFricMul = rel.lineFricMul >= 0 ? rel.lineFricMul : 1.0f;  // (LINE_GD_FIN_FRIC)
