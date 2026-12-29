@@ -6749,6 +6749,17 @@ void Synth::emit(const Token& tok, const Ph* next) {
       if (kDEndAc != 1.0f) sh.ac *= kDEndAc;
     }
     if (have && tok.ph == Ph::IH && lastPh_ != Ph::E && lastPh_ != Ph::A && lastPh_ != Ph::AO) ihShape(&sh, tok.shape.ihctx, female_);
+    // An English stressed ɪ by the next sound: a share of iː's shape before a fricative, a plosive, a nasal (0: off). 200
+    // words: hers right 22 of 46 before a fricative, 44 of 68 before a plosive, 48 of 75 before a nasal (heard ɛ), his 31, 57, 60.
+    // 0.25 before a fricative, with the shorter ɪ of EN_IH_END_LEN (english.cc): without it the clearer ɪ was heard eɪ. Before
+    // a plosive or a nasal the ɪ is clearer too, but the words gain nothing.
+    if (have && english_ && tok.ph == Ph::IH && (tok.shape.ihctx & 1) && next && lastPh_ != Ph::E && lastPh_ != Ph::A && lastPh_ != Ph::AO) {
+      static const VoiceKnob kIhPreF("LINE_EN_IH_PREF_I", 0.25f), kIhPreP("LINE_EN_IH_PREP_I", 0.0f), kIhPreN("LINE_EN_IH_PREN_I", 0.0f);
+      const Cls nc = info(*next).cls;
+      const float mix = nc == Cls::Fricative ? kIhPreF(female_) : nc == Cls::Plosive ? kIhPreP(female_) : nc == Cls::Nasal ? kIhPreN(female_) : 0.0f;
+      TractShape o;
+      if (mix != 0.0f && lineShapeOf(Ph::I, &o)) sh = lineShapeMix(sh, o, mix);
+    }
     // (L-VOWEL agent19 round Q, lab; 0 / 0 / 0 / 0 / 1 / 0 / 1: off) a front vowel beside a liquid. Before ɹ (NEAR) the
     // standalone ɪ mixed toward iː by LINE_LV_IHR_MIX_I: a reference reading's ɪ ɹ runs at F1 / F2 305-420 / 1880-2060 Hz (male),
     // the reference's "peer", "fear" start at ~320 / 2100-2300 (an iː), puhuja's ɪ sat at 420-450 / 1760-1860 with its

@@ -719,6 +719,16 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
         // vowels run 16-25 % under their primaries, puhuja's 5-7 % over.
         { static const float kSecLen = param("EN_SEC_VOWEL_LEN", 0.55f);
           if (kSecLen != 1.0f && phrase_[w].accent && name[strlen(name) - 1] == '2' && !phraseFinal) whole *= kSecLen; }
+        // A stressed ɪ before a fricative or l in the phrase's last word x EN_IH_END_LEN (1: as before): the lengthening at a
+        // phrase's end drew it out, and it was heard ɛ or eɪ. With LINE_EN_IH_PREF_I
+        // 0.25, word error before a fricative -3.8 / -3.3 % (female / male, +- 3.2 / 2.2, 96 words), before l -2.5 / -5.6 %
+        // (+- 2.4 / 2.5, 60 words); before a nasal or a plosive nothing. Not inside a phrase: 24 sentences gained nothing.
+        { static const VoiceKnob kIhEndLen("EN_IH_END_LEN", 0.65f);
+          if (b == "IH" && name[strlen(name) - 1] != '0' && static_cast<int>(w) == lastWordWithVowel && i + 1 < tok.size()) {
+            const std::string n = baseName(tok[i + 1]);
+            if (n == "L" || n == "S" || n == "Z" || n == "F" || n == "V" || n == "TH" || n == "DH" || n == "SH" || n == "ZH")
+              whole *= kIhEndLen(synth_.female());
+          } }
         // (1: as before) the whole duration x EN_FUNC_STR_LEN for a stressed vowel of an unaccented word inside the phrase,
         // x EN_PINIT_VOWEL_LEN for the phrase's first vowel (a phrase of 2+ vowels), x EN_SCHWA_LEN for an unstressed ʌ / ɝ
         // (schwa, ɚ). With the rest held (OLS over Kennedy, both sides CTC-aligned, 2026-12-14), against comparable vowels:
