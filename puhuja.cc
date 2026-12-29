@@ -6035,11 +6035,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // (CL-INIT agent20 round R, lab; 1 / 0: as before) the ɹ after a word-initial t / d: its lip area x LINE_TR_R_LIPA
     // (less rounding: the rounded ɹ's low F2 locus right at the burst said "p": "Tray" -> prey), its share of the ɜ row
     // LINE_TR_R_ER (0: none). 2026-12-29: 0.25 after a d (LINE_DR_R_LIPA), its lips rounded: with them so open the ɹ was no ɹ
-    // ("drive": an ʊ or nothing; heard in 16 of 120 unseen words, now 77). After a t the same helps the ɹ but turns the t into a k or p. Earlier lab (251 cluster words, the initial stop's errors, two draws): LIPA 1.5 tɹ 14 -> 6.5 and
+    // ("drive": an ʊ or nothing; heard in 16 of 120 unseen words, now 77). 0.5 after a t: alone it turned
+    // the t into a k or p, with a burst twice as strong (LINE_TR_FRIC 2) and a puff 0.7 as long (LINE_TR_VOT) both sounds are clearer. Earlier lab (251 cluster words, the initial stop's errors, two draws): LIPA 1.5 tɹ 14 -> 6.5 and
     // 11.5 -> 5 (seed 1001), 2.0 11.5 -> 4.5; the burst and F2 barely move ("Tray" m F2 at the voice onset 1189 -> 1243,
     // the reference 1198); R_ER 0.5 no gain.
     if (have && tok.ph == Ph::RR && prevWasPlosive_ && trInitPrev_) {
-      static const float kTrRLipA = param("LINE_TR_R_LIPA", 2.0f), kTrREr = param("LINE_TR_R_ER", 0.0f);
+      static const float kTrRLipA = param("LINE_TR_R_LIPA", 0.5f), kTrREr = param("LINE_TR_R_ER", 0.0f);
       // ... after a d x LINE_DR_R_LIPA (< 0: as after a t).
       static const float kDrRLipA = param("LINE_DR_R_LIPA", 0.25f);
       const float lipA = lastPh_ == Ph::D && kDrRLipA >= 0 ? kDrRLipA : kTrRLipA;
@@ -12162,7 +12163,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       if (tLiq) rel.lineAspMul *= kLineTLiqAsp;
       // (CL-INIT agent20 round R, lab; 1: as before) trInit / twInit: the puff noise x LINE_TR_ASP / LINE_TW_ASP, its hold
       // x LINE_TR_VOT / LINE_TW_VOT (below).
-      static const float kTrAsp = param("LINE_TR_ASP", 1.0f), kTwAsp = param("LINE_TW_ASP", 1.0f), kTrVot = param("LINE_TR_VOT", 1.0f),
+      static const float kTrAsp = param("LINE_TR_ASP", 1.0f), kTwAsp = param("LINE_TW_ASP", 1.0f), kTrVot = param("LINE_TR_VOT", 0.7f),
                          kTwVot = param("LINE_TW_VOT", 1.0f);
       if (trInit && kTrAsp != 1.0f) rel.lineAspMul *= kTrAsp;
       if (twInit && kTwAsp != 1.0f) rel.lineAspMul *= kTwAsp;
@@ -12983,7 +12984,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LINE_TR_D_FRIC 3 and LINE_TR_D_PRESS 1: dɹ 15.5 -> 5.5 (reference-like 2.8-3.6 kHz burst) but its onset snaps (clip
   // snap on 10 dɹ words m 8.1 -> 19.9, f 12.6 -> 26.7; the reference 5.4 / 5.2).
   static const float kTrSlitX = param("LINE_TR_SLIT_X", -1.0f), kTrSlitMs = param("LINE_TR_SLIT_MS", -1.0f),
-                     kTrSlitA = param("LINE_TR_SLIT_A", -1.0f), kTrFric = param("LINE_TR_FRIC", -1.0f),
+                     kTrSlitA = param("LINE_TR_SLIT_A", -1.0f), kTrFric = param("LINE_TR_FRIC", 2.0f),
                      kTrJetD = param("LINE_TR_JET_D", -1.0f), kTwSlitX = param("LINE_TW_SLIT_X", -1.0f),
                      kTwSlitA = param("LINE_TW_SLIT_A", -1.0f),  // (twInit's t slit area, cm^2)
                      kTrSlitAcMs = param("LINE_TR_SLIT_AC_MS", -1.0f),  // (trInit / twInit: the slit's opening time, ms; < 0: 3)
