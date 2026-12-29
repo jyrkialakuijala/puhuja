@@ -931,7 +931,7 @@ void VocalTractLine::setFemale(bool female) {
   // the reference readings at 3-4 kHz. LINE_PIRIFORM_V: the volume (cm^3, both sides), _A the neck area, _Q the loss.
   // (pajupilli's copy, CHANGES.md 2026-12-13: a trained singer's throat moves them to its larynx tube's top,
   // setSingTract; at 1.5 cm, inside the singer's narrow tube, they took the singers' 2-3.5 kHz down 8-11 dB, their ring)
-  static const float pfAt = param("LINE_PIRIFORM_AT", 1.5f);
+  static const float pfAt = param("LINE_PIRIFORM_AT", 2.4f);  // (1.5 until 2026-12-29: inside the narrow larynx tube (LINE_LARYNX_LEN), where they took 8-12 dB too much out at 4 kHz)
   // ... and the oral walls' damping per voice (LINE_WALL_B x LINE_ORAL_WALL_X; _F the female's, < 0: the male's):
   // round AA's LINE_WALL_B x1.3 brought both voices' timbre closer, but for every line and both voices at once.
   static const float wallX = param("LINE_ORAL_WALL_X", 0.9622642f), wallXF = param("LINE_ORAL_WALL_X_F", -1.0f);
