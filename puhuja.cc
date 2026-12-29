@@ -6034,12 +6034,16 @@ void Synth::emit(const Token& tok, const Ph* next) {
     }
     // (CL-INIT agent20 round R, lab; 1 / 0: as before) the ɹ after a word-initial t / d: its lip area x LINE_TR_R_LIPA
     // (less rounding: the rounded ɹ's low F2 locus right at the burst said "p": "Tray" -> prey), its share of the ɜ row
-    // LINE_TR_R_ER (0: none). Lab (251 cluster words, the initial stop's errors, two draws): LIPA 1.5 tɹ 14 -> 6.5 and
+    // LINE_TR_R_ER (0: none). 2026-12-29: 0.25 after a d (LINE_DR_R_LIPA), its lips rounded: with them so open the ɹ was no ɹ
+    // ("drive": an ʊ or nothing; heard in 16 of 120 unseen words, now 77). After a t the same helps the ɹ but turns the t into a k or p. Earlier lab (251 cluster words, the initial stop's errors, two draws): LIPA 1.5 tɹ 14 -> 6.5 and
     // 11.5 -> 5 (seed 1001), 2.0 11.5 -> 4.5; the burst and F2 barely move ("Tray" m F2 at the voice onset 1189 -> 1243,
     // the reference 1198); R_ER 0.5 no gain.
     if (have && tok.ph == Ph::RR && prevWasPlosive_ && trInitPrev_) {
       static const float kTrRLipA = param("LINE_TR_R_LIPA", 2.0f), kTrREr = param("LINE_TR_R_ER", 0.0f);
-      if (kTrRLipA != 1.0f) sh.aLip *= kTrRLipA;
+      // ... after a d x LINE_DR_R_LIPA (< 0: as after a t).
+      static const float kDrRLipA = param("LINE_DR_R_LIPA", 0.25f);
+      const float lipA = lastPh_ == Ph::D && kDrRLipA >= 0 ? kDrRLipA : kTrRLipA;
+      if (lipA != 1.0f) sh.aLip *= lipA;
       TractShape er;
       if (kTrREr > 0 && lineShapeOf(Ph::ER, &er)) sh = lineShapeMix(sh, er, kTrREr);
     }
