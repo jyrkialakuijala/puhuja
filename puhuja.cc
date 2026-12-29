@@ -6295,10 +6295,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // dictionary's ɔ as oʊ (219 of 848 errors: "Paul" -> "pole", "author" -> "over", "sort" -> "sword") and ɑ (116):
     // male 479/920 Hz against the reference's 520/1035 (two male voices: "law, talk, dog, all"), F1 -1.4 and F2 -2 semitones.
     if (have && tok.ph == Ph::AO && !(next && *next == Ph::IH)) {
-      static const float kAoAaMix = param("LINE_AO_AA_MIX", 0.25373284f), kAoAph = param("LINE_AO_APH", 0.9974227f),
+      static const float kAoAaMix = param("LINE_AO_AA_MIX", 0.25373284f),
                          kAoXc = param("LINE_AO_XC", 1.011598f), kAoAc = param("LINE_AO_AC", 1.0090206f), kAoAor = param("LINE_AO_AOR", 0.9974227f),
                          kAoLipA = param("LINE_AO_LIPA", 1.011598f), kAoLipL = param("LINE_AO_LIPL", 1.0f), kAoR = param("LINE_AO_R", 1.0f),
                          kAoFLipA = param("LINE_AO_F_LIPA", 1.0090206f);
+      static const VoiceKnob kAoAphV("LINE_AO_APH", 0.9974227f);  // (the female's: tuned_defaults.h)
+      const float kAoAph = kAoAphV(female_);
       // (AO agent 8, round I, lab; 15 / 1: as before) LINE_AO_CTX: which ɔ these knobs shape, by what follows in the
       // stream: 1 an l, 2 a voiceless obstruent (p t k ʧ f θ s ʃ), 4 a pause (word-final before silence), 8 anything
       // else (the dictionary: 30 % / 31-67 % / 60 % / 15-41 % wrong). LINE_AO_SHLEN: the tract length x (< 1 raises every
