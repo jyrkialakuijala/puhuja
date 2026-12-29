@@ -7450,7 +7450,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // With EN_JI_LEN / EN_J_NF_LEN 1.3 and LINE_JI_SCOPE 2: W 2 24 / 402, NF_W 3 32 / 390 (words1000 1570 -> 1579).
             static const float kJiW = param("LINE_JI_W", 0.99871134f), kJiTo = param("LINE_JI_TO", -1.0f), kJiLeadMs = param("LINE_JI_LEAD_MS", 0.0f),
                                kJiVKey = param("LINE_JI_VKEY", -1.0f);
-            if (jIni && kJiW != 1.0f) ws *= kJiW;
+            // 2026-12-29: an English j after a pause: its shape is asked for more firmly, x LINE_EN_JI_W, and held to LINE_EN_JI_TO
+            // of it (< 0: LINE_JI_W, LINE_JI_TO): the tongue left for the vowel too early.
+            // 150 unseen words, j right f 75 -> 124, m 131 -> 146 of 150; the words m -2.33 +- 1.64, f +0.22 +- 2.15 %.
+            static const VoiceKnob kEnJiW("LINE_EN_JI_W", 2.0f), kEnJiTo("LINE_EN_JI_TO", 1.0f);
+            const bool jEn = jIni && aspirate_ && prevWasPause_;
+            const float jiW = jEn && kEnJiW(female_) >= 0 ? kEnJiW(female_) : kJiW, jiTo = jEn && kEnJiTo(female_) >= 0 ? kEnJiTo(female_) : kJiTo;
+            if (jIni && jiW != 1.0f) ws *= jiW;
             // ... and x LINE_JI_NF_W more when it follows a sound, not a pause (LINE_JI_SCOPE 1 / 2: "few", "menu"; the
             // phrase-initial j's onset brightened into a 2-8 kHz jump with LINE_JI_W 3: "Year" m 4.9 -> 12.6 dB snap.py).
             static const float kJiNfW = param("LINE_JI_NF_W", 2.6003156f);
@@ -7487,7 +7493,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
             const double wKeyTo = (wStop || wS) && kWStopKeyTo >= 0 ? kWStopKeyTo : kLineWKeyTo;
             double dFrom = er ? kLineErFrom : tok.ph == Ph::RR && kLineRKeyFrom >= 0 ? kLineRKeyFrom : vFrom >= 0 ? vFrom : vowelFrom,
                    dTo = er ? kLineErTo : tok.ph == Ph::W ? wKeyTo : tok.ph == Ph::RR && kLineRKeyTo >= 0 ? kLineRKeyTo : vTo >= 0 ? vTo :
-                         jIni && kJiTo >= 0 ? kJiTo : 0.7;
+                         jIni && jiTo >= 0 ? jiTo : 0.7;
             float dW = er ? ws * kLineErW : iy || uhD || uwD || ahD || aoD || swD ? ws * vW : ws;
             // (ER-INITIAL agent13 round L, lab; -1 / 1 / 0: as before) the ə and the ɹ of a word-initial ER0 said ə + ɹ
             // (Shape::erctx 1 / 2, english.cc EN_ER_INIT): their demand windows (shares of the sound) LINE_ERI_FROM /
