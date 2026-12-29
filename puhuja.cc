@@ -10811,7 +10811,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const bool tvInit = tract_ == Tract::Line && tok.ph == Ph::T && tok.wordStart && next && isVowel(*next);
   const bool kvEr = kvInit && *next == Ph::ER;
   static const float kTvX = param("LINE_TV_X", -1.0f), kKvXEr = param("LINE_KV_X_ER", 0.61103105f);
-  const float vlX = vlK ? kVlKX : vlG ? kVlGX : -1.0f;
+  // 2026-12-29: a word-initial g before ɹ closes further back, LINE_GR_X (share of the line; < 0: LINE_VL_G_X): 80 unseen gɹ
+  // words, g right f 28 -> 41, m 68 -> 68 of 80. Before l the same place gains nothing.
+  static const float kGrX = param("LINE_GR_X", 0.62f);
+  const float vlX = vlK ? kVlKX : vlG ? (*next == Ph::RR && kGrX >= 0 ? kGrX : kVlGX) : -1.0f;
   // (FINAL-T agent18 round P, lab; < 0: as before) a word-final t's closure place LINE_T_FINAL_X (share of the line;
   // LINE_T_X 0.87): its release resonated at 3-3.5 kHz (centroid 3.7 kHz male, 4.7 female); the reference's at 3.5-5 kHz
   // (a male voice) and 5-8 kHz (a female voice). 0.92 moves it to 5.2 / 6.2 kHz, but the word test hears the bright release as s / z
@@ -12427,7 +12430,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     const bool kTrDOn = kTrDSex == 0 || (kTrDSex == 1) == female_;  // (this voice's; a static was the first voice's)
     static const VoiceKnob kTrDPressOn("LINE_TR_D_PRESS", -1.0f);  // (per voice: a duet's voices each their own)
     const float kTrDPress = kTrDOn ? kTrDPressOn(female_) : -1.0f;
-    const float kVstopPress = trInit && tok.ph == Ph::D && kTrDPress >= 0 ? kTrDPress : vlG && kVlGPress >= 0 ? kVlGPress : tok.ph == Ph::G && tok.shape.gctx == 1 && kGiPress >= 0 ? kGiPress : dInit && kDiPress >= 0 ? kDiPress : dMed && kDmPress >= 0 ? kDmPress : tok.ph == Ph::G && kGPress >= 0 ? kGPress : kVstopPress0;  // (LINE_GI_PRESS)
+    static const float kGlPress = param("LINE_GL_PRESS", 1.0f);  // (a word-initial g before l; < 0: LINE_VL_G_PRESS)
+    const float kVstopPress = trInit && tok.ph == Ph::D && kTrDPress >= 0 ? kTrDPress : vlG && *next == Ph::L && kGlPress >= 0 ? kGlPress : vlG && kVlGPress >= 0 ? kVlGPress : tok.ph == Ph::G && tok.shape.gctx == 1 && kGiPress >= 0 ? kGiPress : dInit && kDiPress >= 0 ? kDiPress : dMed && kDmPress >= 0 ? kDmPress : tok.ph == Ph::G && kGPress >= 0 ? kGPress : kVstopPress0;  // (LINE_GI_PRESS)
     if (tract_ == Tract::Line && kVstopPress != 1.0f && pi.voiced && tok.ph != Ph::JH && !unreleased && next && !nextIsPause &&
         info(*next).cls != Cls::Fricative && rel.press < 0) {
       Event ease{std::max(release - kVstopPressLeadMs * ms, t_ + 1.0)};
@@ -12825,7 +12829,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // Lab: the k's 25 ms -51 (P 56 -> 22; with LINE_VL_K_JET_D 0.4 P 9); the g's +66 (heard b 156, p 86): G_VEL_MS 0.
   static const float kVlVelMs = param("LINE_VL_VEL_MS", 25.0f), kVlGVelMs = param("LINE_VL_G_VEL_MS", 0.0f),
                      kVlVelA = param("LINE_VL_VEL_A", -1.0f);
-  const float vlVelMs = vlG && kVlGVelMs >= 0 ? kVlGVelMs : vlInit ? kVlVelMs : 0.0f;
+  // 2026-12-29: LINE_GL_VEL_MS: the g's before l only (< 0: LINE_VL_G_VEL_MS), with a full release pressure (LINE_GL_PRESS):
+  // 80 unseen gl words, g right f 17 -> 46, m 6 -> 73 of 80 (heard b before). Before ɹ the same hold loses the g.
+  static const float kGlVelMs = param("LINE_GL_VEL_MS", 40.0f);
+  const float vlVelMs = vlG && *next == Ph::L && kGlVelMs >= 0 ? kGlVelMs : vlG && kVlGVelMs >= 0 ? kVlGVelMs : vlInit ? kVlVelMs : 0.0f;
   const bool kLiqVel = tract_ == Tract::Line && ((tok.ph == Ph::K && kKLiqVelMs > 0 && next && (*next == Ph::L || *next == Ph::RR)) || vlVelMs > 0) &&
                        !unreleased && rel.lineX >= 0;
   Event kLiqOpen{release + (vlVelMs > 0 ? vlVelMs : kKLiqVelMs) * ms};
