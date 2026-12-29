@@ -748,8 +748,8 @@ const float kLineFinalNasalOpen = param("LINE_FINAL_NASAL_MS", 100.0f);  // a pa
 const float kLineNasalLeadMs = param("LINE_NASAL_LEAD_MS", 20.0f);   // a phrase-initial nasal's gesture starts this long before it, in the pause (<= 0: the vowel's soft onset instead)
 const float kLineNasalOnsetMs = param("LINE_NASAL_ONSET_MS", 31.0f);  // ... and its voicing adducts over this long
 const float kLineNasalRelMs = param("LINE_NASAL_REL_MS", 44.0f);       // a nasal's release into a vowel: the mouth opens over this long
-const float kLineNasalVelMs = param("LINE_NASAL_VEL_MS", 75.0f);       // ... the velum closes over this long
-const float kLineNasalVelLagMs = param("LINE_NASAL_VEL_LAG_MS", 39.927835f); // ... starting this long after the release
+const float kLineNasalVelMs = param("LINE_NASAL_VEL_MS", 55.0f);  // (2026-12-29: was 75; with the lag 25, was 40: 200 unseen words with a nasal 9.22 -> 8.76 %, +- 0.40) ... the velum closes over this long
+const float kLineNasalVelLagMs = param("LINE_NASAL_VEL_LAG_MS", 25.0f); // ... starting this long after the release
 // The same for n (and ŋ) alone; < 0: as for m. A word test on the n-initial
 // words (2026-11-04, 40 variants): n wants a longer lead and no velum lag
 // (19-20 of 34 heard starting with n, 10 before), m the opposite.
