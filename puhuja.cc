@@ -11546,7 +11546,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // sealing, the voice runs through it (the reference's "mortal": a 20 ms dip of
   // 15-28 dB, no burst); a full seal gave a 50 dB gap and two clicks.
   {
-    static const float flapAc = param("LINE_FLAP_AC", 0.04648329f);
+    static const VoiceKnob flapAcV("LINE_FLAP_AC", 0.04648329f);  // (the female's: tuned_defaults.h; at 0.01 the male's taps click)
+    const float flapAc = flapAcV(female_);
     if (tract_ == Tract::Line && tok.shape.flap && flapAc > 0) {
       close.ac = flapAc;
       close.lineFricFade = 0.2f;  // no hiss through the touch (its 0.05 cm^2 is a fricative's slit)

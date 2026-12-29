@@ -4526,7 +4526,9 @@ void EnglishReader::sayPhrase(char end) {
           }
         }
         if (baseName(tokens[i]) == "D") {
-          static const float kFlapD = param("EN_FLAP_D", 1.0f), kFlapDMs = param("EN_FLAP_D_MS", -1.0f);
+          static const float kFlapD = param("EN_FLAP_D", 1.0f);
+          static const VoiceKnob kFlapDMsV("EN_FLAP_D_MS", -1.0f);  // (the female's: tuned_defaults.h)
+          const float kFlapDMs = kFlapDMsV(synth_.female());
           const bool pv = i > 0 && isVowelToken(tokens[i - 1]), nv = i + 1 < tokens.size() && isVowelToken(tokens[i + 1]);
           const std::string pb = i > 0 ? baseName(tokens[i - 1]) : "", nb = i + 1 < tokens.size() ? baseName(tokens[i + 1]) : "";
           if (pv && nv && kEnglishTokens[tokens[i + 1] - 0x80][strlen(kEnglishTokens[tokens[i + 1] - 0x80]) - 1] == '0') shape.dctx = 1;
