@@ -81,7 +81,7 @@ const float kCollision = param("STRING_COLLISION", 2.9585448f);  // collision st
 // ~0.8 dB weaker (their P1 no longer helps hold the glottis open) and the
 // vowels after t s ~0.5 dB less aspirated.
 const float kP1Sup = param("STRING_P1SUP", 0.0f), kP1SupHz = param("STRING_P1SUP_HZ", 10.0f);
-const float kKappa = param("STRING_KAPPA", 0.4002035f) /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 2.24987, then 15 % back toward the earlier 3 (Jyrki: the more trained voice) */;
+const float kKappa = param("STRING_KAPPA", 0.6f) /* 0.4002035 until 2026-12-29: with STRING_ROUND 0.00006 and STRING_KV_SHEAR 0.05 a cleaner and brighter voice, by ear; before that */ /* cost 852 composite 23.90/26.04 92b-cheap9 */ /* 2026-11-04 LF fit (tools/lf_fit.py, ref/lf/fit2) 2.24987, then 15 % back toward the earlier 3 (Jyrki: the more trained voice) */;
 // The cords' own sound: surface area times lateral velocity, both folds.
 const float kSurface = param("STRING_SURFACE", 0.08939978f) /* cost 5.3123456789012345 schwa-run2-dB */;
 // The abduction rest area scaled for this model's own amplitude.
@@ -105,7 +105,7 @@ const float kRhoOver2Cd2 = 0.5f * kRho / (kDischarge * kDischarge);  // rho / (2
 // slow process ... or closing happens over a longer distance, i.e. the
 // frequencies are smeared"; with the line tract the step-like cut-off left
 // soft phrase ends as pure tones).
-const float kRound = param("STRING_ROUND", 0.00012336226f) /* cost 852 composite 23.90/26.04 92b-cheap9 */;  // (0.0005 until 2026-11-07, see kInertance)
+const float kRound = param("STRING_ROUND", 0.00006f) /* 0.00012336226 until 2026-12-29, see STRING_KAPPA */ /* cost 852 composite 23.90/26.04 92b-cheap9 */;  // (0.0005 until 2026-11-07, see kInertance)
 const float kRoundInv = kRound > 0 ? 1.0f / kRound : 0.0f;
 
 // Shift softplus to zero at closure. Fade its offset away with a cubic
@@ -141,7 +141,7 @@ const bool kPhysFsi = paramFlag("STRING_PHYS_FSI", kPhysUpgrade);
 const float kPoiseuille = paramPhys("STRING_POISEUILLE", 1.0f, 0.0f, 2.0f);       // laminar Poiseuille viscous drag scale
 const float kPelorsonSep = paramPhys("STRING_PELORSON_SEP", 1.15f, 1.01f, 2.0f);  // Pelorson A_sep / A_min separation ratio
 const float kHertzRef = paramPhys("STRING_HERTZ_REF", 0.001f, 0.0002f, 0.02f);    // C^1 contact toe scale (cm)
-const float kKvShear = paramPhys("STRING_KV_SHEAR", 0.02f, 0.0f, 0.5f);           // Kelvin-Voigt longitudinal shear damping
+const float kKvShear = paramPhys("STRING_KV_SHEAR", 0.05f, 0.0f, 0.5f);           // Kelvin-Voigt longitudinal shear damping (0.02 until 2026-12-29, see STRING_KAPPA)
 constexpr float kMuAir = 1.86e-4f;                                                // air dynamic viscosity (poise)
 
 // The share of the way a value moves toward its target in one step of h

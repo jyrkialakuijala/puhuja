@@ -3,6 +3,7 @@
 #include "line.h"
 
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <algorithm>
 #include <cmath>
@@ -63,6 +64,11 @@ constexpr float kTensionJitter = 0.4f, kRestJitter = 0.12f, kPressureShimmer = 1
 // 2026-12-28 (Jyrki's ear): 0.00636 -> 0.002 and shimmer 0.028 -> 0.008 for a steadier, more instrument-like male voice: the random level
 // of each cycle made most of its roughness above 2 kHz (harmonics to noise -6..-8 -> 0 dB). The female has her own values below.
 const float kCycleJitter = param("LARYNX_CYCLE_JITTER", 0.002f), kCycleShimmer = param("LARYNX_CYCLE_SHIMMER", 0.008f);
+// The string folds' vibration as the line tract receives it (dB): the flow's movement above LARYNX_SRC_GAIN_HZ only, so the
+// steady flow that makes the hiss and the bursts stays. The stiffer cover with more friction (STRING_KAPPA 0.6, 2026-12-29) swings
+// 4 dB more, which left the consonants 4 dB weaker beside their vowels.
+const float kSrcGain = std::pow(10.0f, param("LARYNX_SRC_GAIN_DB", -4.4f) / 20.0f), kSrcGainHz = param("LARYNX_SRC_GAIN_HZ", 20.0f);
+const float kSrcGainInv = 1.0f / kSrcGain;
 // The slow micro-variation x this (1: as before).
 const float kMicroX = param("LARYNX_MICRO_X", 1.0f);
 // Round Z (VQ agent28): a first-order high shelf on the folds' flow as the line tract receives it (dB above
@@ -121,6 +127,8 @@ void FoldLarynx::init(float fs, float baseF0, Rng* rng) {
   rng_ = rng;
   kVibTrack_ = static_cast<float>(-std::expm1(-1.0 / msToSamples(10, fs_)));
   foldAcHp2_.highPass(250.0f, fs_);
+  // (0: not used; the other fold models keep their level)
+  if (std::strcmp(name_, "2x16 string") == 0) kSrcGainLp_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * kSrcGainHz / (kFoldOversample * fs_)));
   kPitchRelax_ = static_cast<float>(-std::expm1(-1.0 / msToSamples(200, fs_)));
   kBreathyCompFollow_ = static_cast<float>(-std::expm1(-1.0 / msToSamples(8.0f, fs_)));
   kMicroSmooth_ = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * kMicroHz / fs_));
@@ -339,12 +347,22 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
     if (line_) {
       in.p1 = p1_;
       in.ps = line_->subglottalPressure();
+      if (kSrcGainLp_ > 0) {  // the folds feel the pressures of their unscaled flow (LARYNX_SRC_GAIN_DB)
+        p1LpG_ += kSrcGainLp_ * (in.p1 - p1LpG_);
+        psLpG_ += kSrcGainLp_ * (in.ps - psLpG_);
+        in.p1 = p1LpG_ + kSrcGainInv * (in.p1 - p1LpG_);
+        in.ps = psLpG_ + kSrcGainInv * (in.ps - psLpG_);
+      }
       in.tractZ = kSchurGlottis ? line_->glottalImpedance() : 0.0f;
       line_->setGlottalArea(core_->area());
     }
     const float raw = core_->step(1.0f / (kFoldOversample * fs_), in);
     // (pajupilli, singing: LarynxControl::tiltDb) y + (G - 1) (y - lp(y)); the low-pass keeps running at 0 dB.
     const auto tilt = [&](float y) {
+      if (kSrcGainLp_ > 0) {
+        srcLpG_ += kSrcGainLp_ * (y - srcLpG_);
+        y = srcLpG_ + kSrcGain * (y - srcLpG_);
+      }
       if (std::isfinite(c.tiltHz) && !(c.tiltHz == mTA_.in))
         mTA_.in = c.tiltHz, mTA_.out = static_cast<float>(-std::expm1(-2.0 * 3.14159265358979323846 * c.tiltHz / (kFoldOversample * fs_)));
       srcLpT_ += mTA_.out * (y - srcLpT_);

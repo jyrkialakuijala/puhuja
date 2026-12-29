@@ -14452,8 +14452,8 @@ float Synth::tick() {
     // phonems change too abruptly and create a lot of events": the events are the glottal pulses themselves. Within one
     // pitch period puhuja's 4-7 kHz energy swings 27 dB (1-4 kHz 22), the reference's 12 (15); the reference's high band is filled
     // between the pulses by noise (its 3-6 kHz harmonic-to-noise ratio -3.4 dB against puhuja's -0.3), a lax voice's breath.
-    static const float kLineAspVoiced = param("LINE_ASP_VOICED", 1.0365374f);
-    static const float kLineAspVoicedF = param("LINE_ASP_VOICED_F", 0.1392711f);  // the female voice's (< 0: LINE_ASP_VOICED; round Z VQ)
+    static const float kLineAspVoiced = param("LINE_ASP_VOICED", 0.6246f);  // (1.0365374 until 2026-12-29: x LARYNX_SRC_GAIN_DB, as the voice it is heard with)
+    static const float kLineAspVoicedF = param("LINE_ASP_VOICED_F", 0.0839f);  // (0.1392711 likewise) the female voice's (< 0: LINE_ASP_VOICED; round Z VQ)
     float aspV = female_ && kLineAspVoicedF >= 0 ? kLineAspVoicedF : kLineAspVoiced;
     // Round AA (VQ2 agent29): extra voiced aspiration only where the tract is open (ac fading in from half of
     // LINE_ASP_VOWEL_AC to it): breath in the vowels' high band, the consonants as before. 0: none.
