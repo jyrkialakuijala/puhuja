@@ -6070,7 +6070,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (have && jIni) {
       static const float kJiAph = param("LINE_JI_APH", 1.0f), kJiLipA = param("LINE_JI_LIPA", 1.0012887f), kJiAor = param("LINE_JI_AOR", 1.0f),
                          kJiAc = param("LINE_JI_AC", 1.0051546f), kJiXc = param("LINE_JI_XC", 0.0f);
-      if (kJiAph != 1.0f) sh.aPharynx *= kJiAph;
+      // 2026-12-29: an English j after a pause: a wider pharynx (the tongue's root moves forward), LINE_EN_JI_APH, and a slower
+      // onset, LINE_EN_J_ONSET_MS (below): it was heard as l or as an i of its own; 150 unseen words 18.93 -> 10.91 %, j right 81 -> 206 of 300.
+      static const float kEnJiAph = param("LINE_EN_JI_APH", 2.0f);
+      const float jiAph = aspirate_ && prevWasPause_ && kEnJiAph >= 0 ? kEnJiAph : kJiAph;
+      if (jiAph != 1.0f) sh.aPharynx *= jiAph;
       if (kJiLipA != 1.0f) sh.aLip *= kJiLipA;
       if (kJiAor != 1.0f) sh.aOral *= kJiAor;
       if (kJiAc != 1.0f) sh.ac *= kJiAc;
@@ -9466,10 +9470,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // the word test heard as d or b ("at" -> "Dad", "is" -> "Dave"); the reference's male voice
       // starts 10 dB down and rises over 100-200 ms.
       const bool nasalOnset = in.cls == Cls::Nasal && nasalKnob(tok.ph, kLineNasalLeadMs, kLineNLeadMs) > 0;
-      const SonorantOnset son = nasalOnset ? SonorantOnset{nasalKnob(tok.ph, kLineNasalLeadMs, kLineNLeadMs),
+      SonorantOnset son = nasalOnset ? SonorantOnset{nasalKnob(tok.ph, kLineNasalLeadMs, kLineNLeadMs),
                                                            nasalKnob(tok.ph, kLineNasalVoiceLagMs, kLineNVoiceLagMs),
                                                            kLineNasalOnsetMs}
                                            : sonorantOnset(tok.ph);
+      static const float kEnJOnsetMs = param("LINE_EN_J_ONSET_MS", 50.0f);  // (< 0: LINE_J_ONSET_MS)
+      if (aspirate_ && tok.ph == Ph::J && kEnJOnsetMs >= 0) son.onsetMs = kEnJOnsetMs;
       if (nasalOnset || son.onsetMs >= 0) {
         // A phrase-initial nasal: closed mouth, open velum and voicing are
         // set up at the end of the pause, so the murmur sounds from its
