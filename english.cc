@@ -415,6 +415,7 @@ EnglishReader::EnglishReader(Synth& synth) : synth_(synth) {
   // (Formant ranges, setFormantRanges(true): even narrow F2/F3 bands cost
   // intelligibility, 13.5% -> 18.2% in the round trip; off.)
   synth_.setAspiration(true);
+  synth_.setEnglish(true);
   // English h and aspiration are breathier than Finnish h. With the default
   // gain a phrase-initial h was 22 dB under its vowel (0.5-4 kHz; real ~12)
   // and "He" was heard as "They" (tools/roundtrip.py); aspiration x4 puts

@@ -634,7 +634,8 @@ class Synth {
   void setDarkL(bool on) { darkL_ = on; }
   // English: voiceless plosives before a vowel or approximant are
   // aspirated (the glottis closes slowly after the release), except after s.
-  void setAspiration(bool on) { aspirate_ = on; }
+  void setAspiration(bool on) { aspirate_ = on, english_ = false; }  // (every reader calls it: the English one then calls setEnglish)
+  void setEnglish(bool on) { english_ = on; }  // the sounds tuned for English only (LINE_EN_*); aspiration is on in other languages too
   // h between voiced sounds: extra breath noise (x the h gain).
   void setVoicedHNoise(float g, float ag = 0.125f) { voicedHNoise_ = g; voicedHAg_ = ag; }
   // h takes the next vowel's formants early (the vowel whispered).
@@ -1125,6 +1126,7 @@ class Synth {
   float fricationGain_ = 1;
   bool darkL_ = false;
   bool aspirate_ = false;
+  bool english_ = false;
   float voicedHNoise_ = 1, voicedHAg_ = 0.125f;  // h between voiced sounds: noise, glottis
   bool hTakesVowel_ = false;
   bool formantRanges_ = false;
