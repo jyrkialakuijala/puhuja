@@ -5294,7 +5294,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // Z-FINAL agent13 round L (lab; 1: off): a final z's lung pressure x LINE_FINAL_Z_PRESS over LINE_FINAL_Z_PRESS_MS
   // (back to 1 after the pause): the breath eases off at the phrase's end, the hiss weakens, the folds keep going longer.
   {
-    static const float kFinalZPress = param("LINE_FINAL_Z_PRESS", 1.0f), kFinalZPressMs = param("LINE_FINAL_Z_PRESS_MS", 30.0f);
+    // 2026-12-29: English speech (not sung): LINE_EN_FINAL_Z_PRESS 1.25 and LINE_EN_FINAL_Z_RE 2.2 (below; < 0: the general ones):
+    // 150 unseen words 15.24 -> 12.30 % (+- 1.30), a final z right f 102 -> 112, m 92 -> 119 of 150.
+    static const float kFinalZPress0 = param("LINE_FINAL_Z_PRESS", 1.0f), kFinalZPressMs = param("LINE_FINAL_Z_PRESS_MS", 30.0f),
+                       kEnFinalZPress = param("LINE_EN_FINAL_Z_PRESS", 1.25f);
+    const float kFinalZPress = english_ && !sungPhrase_ && kEnFinalZPress >= 0 ? kEnFinalZPress : kFinalZPress0;
     if (tract_ == Tract::Line && kFinalZPress != 1.0f && tok.ph == Ph::Z && (!next || *next == Ph::Stop)) {
       e.press = kFinalZPress;
       e.pressMs = kFinalZPressMs;
@@ -5330,7 +5334,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
   if (tract_ == Tract::Line && kLineZReScale != 1.0f) e.lineFricReMul = tok.ph == Ph::Z || (tok.ph == Ph::Stop && zBeforePause_) ? kLineZReScale : 1.0f;  // (kept into the pause while the slit is still narrow)
   // Z-FINAL agent13 round L (lab; 1: off): the same for a phrase-final z alone (and its pause), x LINE_FINAL_Z_RE: the
   // hiss starts earlier under the voice while the folds still run (the reference's final z: 20-40 ms of overlap, puhuja 0-10).
-  static const float kLineFinalZRe = param("LINE_FINAL_Z_RE", 1.0f);
+  static const float kLineFinalZRe0 = param("LINE_FINAL_Z_RE", 1.0f), kEnFinalZRe = param("LINE_EN_FINAL_Z_RE", 2.2f);
+  const float kLineFinalZRe = english_ && !sungPhrase_ && kEnFinalZRe >= 0 ? kEnFinalZRe : kLineFinalZRe0;
   if (tract_ == Tract::Line && kLineFinalZRe != 1.0f) {
     const bool fz = tok.ph == Ph::Z && (!next || *next == Ph::Stop);
     e.lineFricReMul = fz || (tok.ph == Ph::Stop && zBeforePause_) ? kLineFinalZRe * kLineZReScale : tok.ph == Ph::Z ? kLineZReScale : 1.0f;
