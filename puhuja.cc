@@ -6491,7 +6491,19 @@ void Synth::emit(const Token& tok, const Ph* next) {
       const float mixE = kEhE + (next && info(*next).cls == Cls::Nasal ? kEhNasE + (ehLiq ? kEhLnE : 0.0f) : 0.0f);
       TractShape o;
       if (mixE > 0 && lineShapeOf(Ph::E, &o)) sh = lineShapeMix(sh, o, mixE);
-      if (english_ && kEhIh > 0 && lineShapeOf(Ph::IH, &o)) sh = lineShapeMix(sh, o, kEhIh);
+      // By neighbour (0 / < 0: off), English: more of ɪ and the tongue further back (share of the length) after m n
+      // (LINE_EH_POSTN_*) and before a fricative (LINE_EH_PREF_*); before l its own share of ɪ (LINE_EH_L_IH). 180 words:
+      // ɛ right 15 of 48 after m n and 34 of 68 before a fricative (heard æ), the male's before l 20 of 42 (heard ɪ).
+      // 2026-12-29: PREF_IH 0.2, before a fricative 114 -> 148 of 188 right in unseen words (0.4: heard ɪ); after m n more
+      // ɪ did not help the words. LINE_EH_L_DXC 0.1 (below; 0 before): before l 93 -> 111 of 188.
+      static const float kEhPostNIh = param("LINE_EH_POSTN_IH", 0.0f), kEhPostNDxc = param("LINE_EH_POSTN_DXC", 0.0f),
+                         kEhPreFIh = param("LINE_EH_PREF_IH", 0.2f), kEhPreFDxc = param("LINE_EH_PREF_DXC", 0.0f),
+                         kEhLIh = param("LINE_EH_L_IH", -1.0f);
+      const bool ehPostN = english_ && info(lastPh_).cls == Cls::Nasal, ehPreF = english_ && next && info(*next).cls == Cls::Fricative;
+      const float ehIh = !english_ ? 0.0f : (next && *next == Ph::L && kEhLIh >= 0 ? kEhLIh : kEhIh) + (ehPostN ? kEhPostNIh : 0.0f) + (ehPreF ? kEhPreFIh : 0.0f);
+      if (ehIh > 0 && lineShapeOf(Ph::IH, &o)) sh = lineShapeMix(sh, o, ehIh);
+      if (ehPostN) sh.xc += kEhPostNDxc;
+      if (ehPreF) sh.xc += kEhPreFDxc;
       if (kEhAc != 1.0f) sh.ac *= kEhAc;
       // (EH-AE-2 agent23 round U, lab; 0 / 1 / 1: off) before a nasal only: toward ɪ by LINE_EH_NASAL_MIX_IH, the opening
       // x LINE_EH_NASAL_AC, the pharynx x LINE_EH_NASAL_APH. The word test heard ɛ before a nasal as æ 313 times (combo18;
@@ -6530,7 +6542,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       }
       // (EH-AE-2 agent23 round U, lab; 0: off) every ɛ's tongue place + LINE_EH_DXC (the nasal context's lever everywhere;
       // round I: the male ɛ's F2 sits 200-250 Hz over ten reference voices').
-      // 2026-12-29: 0.05, the tongue a little further forward; words with a stressed ɛ, error 12.71 -> 10.92 %, 200 unseen ones 12.73 -> 11.85 %.
+      // 2026-12-29: 0.05, the tongue a little further back; words with a stressed ɛ, error 12.71 -> 10.92 %, 200 unseen ones 12.73 -> 11.85 %.
       static const float kEhDxc = param("LINE_EH_DXC", 0.05f);
       // (EH-3 agent27 round Y, lab; < -50: as LINE_EH_DXC) the female voice's value: the male ɛ before an oral consonant
       // sits at mid F1/F2 587 / 1783 Hz (a male reference voice 559 / 1664, a reference reading 491-501 / 1624-1705), the female's at 679 /
@@ -6548,7 +6560,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       static const float kEhLlip = param("LINE_EH_LLIP", 1.0f), kEhAlip = param("LINE_EH_ALIP", 1.0051546f),
                          kEhLenD = param("LINE_EH_LEN_D", 0.0f), kEhDha = param("LINE_EH_DHA", 0.0f),
                          kEhAph = param("LINE_EH_APH", 0.9638417f), kEhFAc = param("LINE_EH_F_AC", 1.0f),
-                         kEhLDxc = param("LINE_EH_L_DXC", 0.0f);
+                         kEhLDxc = param("LINE_EH_L_DXC", 0.1f);
       if (kEhLlip != 1.0f) sh.lLip *= kEhLlip;
       if (kEhAlip != 1.0f) sh.aLip *= kEhAlip;
       if (kEhLenD != 0.0f) sh.length += kEhLenD;
@@ -6557,7 +6569,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       const float ehAph = female_ && kEhAphF >= 0 ? kEhAphF : kEhAph;
       if (ehAph != 1.0f) sh.aPharynx *= ehAph;
       if (female_ && kEhFAc != 1.0f) sh.ac *= kEhFAc;
-      if (kEhLDxc != 0.0f && next && *next == Ph::L) sh.xc += kEhLDxc;
+      if (english_ && kEhLDxc != 0.0f && next && *next == Ph::L) sh.xc += kEhLDxc;
       // (EH-3 agent27 round Y, lab; 0: off) a word-initial ɛ toward e by LINE_EH_INIT_MIX_E: "End" ->
       // and, "Ends" -> ants, "Ent" -> and (#_N: 15 of 52 draws heard æ). Lab: 0.3 -7 / 0 / -19 on three seeds (noise alone; with
       // EN_EH_MONO_LEN 0.8 -20 / -28).
