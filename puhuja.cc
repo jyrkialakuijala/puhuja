@@ -10914,6 +10914,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // and the breath after it dies away over 70 ms; his had no pop, and the breath, 20 dB too strong at 500-1500 Hz, grew until
   // the voice came: a kh ("plan" as "khlan", "price" as "krice"). So: lips apart in LINE_EN_PL_START_LIP_MS to _LIP_A (cm^2),
   // their hiss x _POP, the breath x _ASP (for LINE_P_LIQ_ASP), held x _VOT (for LINE_PL_VOT).
+  // Not hers: nearer to natural readings, but heard as kl, tl, tɹ (right 14 -> 9 of 16).
   static const VoiceKnob kEnPlStart("LINE_EN_PL_START", 0.0f);
   static const float kEnPlPop = param("LINE_EN_PL_START_POP", 40.0f), kEnPlAsp = param("LINE_EN_PL_START_ASP", 0.6f), kEnPlVot = param("LINE_EN_PL_START_VOT", 1.5f),
                      kEnPlLipMs = param("LINE_EN_PL_START_LIP_MS", 5.0f), kEnPlLipA = param("LINE_EN_PL_START_LIP_A", 1.0f);
@@ -12409,6 +12410,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kKLiqVot = param("LINE_K_LIQ_VOT", 0.9351394f), kKLiqAsp = param("LINE_K_LIQ_ASP", 0.91718764f),
                          kKVotUnstrInit = param("LINE_K_VOT_UNSTR_INIT", 1.0f);
       const bool kLiq = tok.ph == Ph::K && !isVowel(*next);
+      // A spoken English k before l at the start of a phrase: its breath held x this (for LINE_K_LIQ_VOT; < 0: as that). His only. In natural readings the
+      // voice comes 70-80 ms after the release and the breath dies away before it; here it came after 40 ms, the breath still
+      // growing ("clean"). The release's spectrum over its last 80 ms, rms distance to natural readings: 18 -> 8 dB. Not before ɹ:
+      // as near to natural readings by that measure, but the ɹ drowned in the breath ("crowd" as "proud", 16 -> 8 of 16 right).
+      static const VoiceKnob kEnKLiqStartVot("LINE_EN_K_LIQ_START_VOT", -1.0f);
+      const bool enKLiqStart = kLiq && english_ && !sungPhrase_ && tok.wordStart && prevWasPause_ && *next == Ph::L && kEnKLiqStartVot(female_) > 0;
       if (kLiq) rel.lineAspMul *= kKLiqAsp;
       // (K-INITIAL agent 13 round L, lab; 1: as before) a word-initial stressed k's puff: its hold x LINE_K_INIT_VOT, its
       // noise x LINE_K_INIT_ASP. puhuja's VOT is 40-47 ms in every context, the reference's 55-91 before stressed vowels and l ɹ
@@ -12456,7 +12463,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kEnPStartFull = param("LINE_EN_P_START_FULL", 1.0f);
       const bool enPStart = kEnPStartFull > 0 && tok.ph == Ph::P && english_ && !sungPhrase_ && tok.wordStart && prevWasPause_;
       const float pVotHold = csSpeech_ && !enPStart && kPVotHoldCs >= 0 && (!female_ || kPVotCsFemale > 0.5f) ? kPVotHoldCs : kLinePVotHoldMs;
-      Event adductLine{release + (tok.ph == Ph::P && pVotHold >= 0 ? pVotHold : tok.ph == Ph::K && kLineKVotHoldMs >= 0 ? kLineKVotHoldMs : tok.ph == Ph::T && kLineTVotHoldMs >= 0 ? kLineTVotHoldMs : kLineVotHoldMs) * (curStress_ ? 1.0f : unstrHold) * (pLiq ? kLinePLiqVot : 1.0f) * (tLiq ? kLineTLiqVot : 1.0f) * (kLiq ? kKLiqVot : 1.0f) * (kInitStr ? kKInitVot : 1.0f) * (vlK ? kVlKVot : 1.0f) * (lastPh_ == Ph::S ? kLineSkAsp : 1.0f) * (wNext ? kWVot : 1.0f) * (plInit ? (enPlStart ? kEnPlVot : kPlVot) : 1.0f) * ms};
+      Event adductLine{release + (tok.ph == Ph::P && pVotHold >= 0 ? pVotHold : tok.ph == Ph::K && kLineKVotHoldMs >= 0 ? kLineKVotHoldMs : tok.ph == Ph::T && kLineTVotHoldMs >= 0 ? kLineTVotHoldMs : kLineVotHoldMs) * (curStress_ ? 1.0f : unstrHold) * (pLiq ? kLinePLiqVot : 1.0f) * (tLiq ? kLineTLiqVot : 1.0f) * (enKLiqStart ? kEnKLiqStartVot(female_) : kLiq ? kKLiqVot : 1.0f) * (kInitStr ? kKInitVot : 1.0f) * (vlK ? kVlKVot : 1.0f) * (lastPh_ == Ph::S ? kLineSkAsp : 1.0f) * (wNext ? kWVot : 1.0f) * (plInit ? (enPlStart ? kEnPlVot : kPlVot) : 1.0f) * ms};
       if (stopJ && kJVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kJVot;
       if (enPvStart) adductLine.t = release + (adductLine.t - release) * kEnPvVot;
       else if (pvInit && kPvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kPvVot;  // (LINE_PV_VOT)
