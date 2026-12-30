@@ -12704,19 +12704,25 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const float kGRelAg = param("LINE_G_REL_AG", -1.0f), kGRelAgMs = param("LINE_G_REL_AG_MS", 20.0f),
                        kGRelAsp = param("LINE_G_REL_ASP", -1.0f);
     static const int kGRelAgWhere = param("LINE_G_REL_AG_WHERE", 0);
-    const bool gRelAg = tract_ == Tract::Line && kGRelAg >= 0 && tok.ph == Ph::G && pi.voiced && !unreleased && next &&
+    // An English ɡ that begins a word after a vowel, in connected speech (dgAfterVowel; < 0: as above): the same with
+    // LINE_EN_VG_REL_AG and _REL_ASP. Its release hiss has nothing in 1.2-2.5 kHz, where natural readings have the burst at
+    // -12..-20 dB; the breath fills the cavity before the tongue. Parted to 0.2 cm^2 it is heard as k ("coat"), at 0.1 as ɡ.
+    static const VoiceKnob kEnVgRelAg("LINE_EN_VG_REL_AG", -1.0f), kEnVgRelAsp("LINE_EN_VG_REL_ASP", 120.0f);
+    const bool vgRelAg = dgAfterVowel && tok.ph == Ph::G && kEnVgRelAg(female_) >= 0;
+    const float gRelAgArea = vgRelAg ? kEnVgRelAg(female_) : kGRelAg, gRelAsp = vgRelAg ? kEnVgRelAsp(female_) : kGRelAsp;
+    const bool gRelAg = tract_ == Tract::Line && gRelAgArea >= 0 && tok.ph == Ph::G && pi.voiced && !unreleased && next &&
                         !prevWasVowel_ && !hasPendingKick_ && !hasPendingAspEnd_ &&
                         ((liq && kGRelAgWhere != 2) || (isVowel(*next) && kGRelAgWhere != 1));
     if (gRelAg) {
-      rel.ag = kGRelAg;
+      rel.ag = gRelAgArea;
       rel.agMs = 5;
       Event back{release + kGRelAgMs * ms};
       back.ag = nextAero.ag;
       back.agMs = 10;
       pendingKick_ = back;
       hasPendingKick_ = true;
-      if (kGRelAsp >= 0) {
-        rel.lineAspMul = kGRelAsp;
+      if (gRelAsp >= 0) {
+        rel.lineAspMul = gRelAsp;
         pendingAspEnd_ = Event{back.t + 10.0 * ms};
         pendingAspEnd_.lineAspMul = 1.0f;
         hasPendingAspEnd_ = true;
