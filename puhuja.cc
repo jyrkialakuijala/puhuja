@@ -5866,6 +5866,15 @@ void Synth::emit(const Token& tok, const Ph* next) {
       }
       if (enThWord && enThWordFric(female_) > 0 && e.lineFricMul != 0) e.lineFricMul = enThWordFric(female_);
       if (tract_ == Tract::Line) e.hissFill = weakFricGain(tok.ph);
+      // An English θ that ends a word before a vowel ("the bath is"), in sentences: its own hiss gain LINE_EN_TH_LINK_FRIC (in place
+      // of LINE_TH_FRIC and the connected-speech gains), place _X and breath _ASP (above).
+      // < 0: as other θ. Its hiss stood ~20 dB (4.5-9 kHz) to 30 dB (1.2-4.5 kHz) under natural readings': heard as f, t, p. A
+      // louder hiss at the f's place stays f; at 0.92 a loud one, or one spread evenly over the bands, is heard as s.
+      static const VoiceKnob kThLinkFric("LINE_EN_TH_LINK_FRIC", -1.0f), kThLinkX("LINE_EN_TH_LINK_X", -1.0f);
+      if (tract_ == Tract::Line && tok.ph == Ph::TH && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next)) {
+        if (kThLinkFric(female_) >= 0 && e.lineFricMul != 0) e.lineFricMul = kThLinkFric(female_);
+        if (kThLinkX(female_) > 0) e.lineX = kThLinkX(female_);
+      }
     }
     // A pause leaves the groove as it is: snapping ʃ's 2.5 cm groove to a
     // 1 cm one while the hiss still ran put a +14 dB blip at the end of
@@ -8284,7 +8293,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // θ's glottal hiss x LINE_TH_ASP (TH agent7, round H; 1: off): a broadband breath noise under the dental slit's
   // narrow band (puhuja's θ 0.5-2 kHz 12-15 dB under its 2-8 kHz, the reference's ~8: flatter). Reset at the next sound.
   { static const float kLineThAsp = param("LINE_TH_ASP", 1.0025773f);
-    if (tract_ == Tract::Line && tok.ph == Ph::TH && kLineThAsp != 1.0f) { e.lineAspMul = kLineThAsp; lineHAsp_ = true; } }
+    // (LINE_EN_TH_LINK_ASP: the same for an English θ that ends a word before a vowel, in sentences; < 0: as other θ)
+    static const VoiceKnob kThLinkAsp("LINE_EN_TH_LINK_ASP", -1.0f);
+    const bool thLink = tok.ph == Ph::TH && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next);
+    const float thAsp = thLink && kThLinkAsp(female_) >= 0 ? kThLinkAsp(female_) : kLineThAsp;
+    if (tract_ == Tract::Line && tok.ph == Ph::TH && thAsp != 1.0f) { e.lineAspMul = thAsp; lineHAsp_ = true; } }
   // (F-INIT agent26, lab; 1: off) the word-initial f's glottal hiss x LINE_FI_ASP (as θ's above): the reference's initial f
   // carries more below 1 kHz (0.3-1 kHz -19 dB re its total, a male reference voice; puhuja -26) - breath under the lip slit's band.
   { static const float kFiAsp = param("LINE_FI_ASP", 1.011598f);
