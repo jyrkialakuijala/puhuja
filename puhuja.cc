@@ -3949,6 +3949,7 @@ static uint64_t eventFields(const Event& e) {
   bit(e.lineJetD >= 0); bit(e.lineX >= 0); bit(e.aspBurst); bit(e.creak >= 0); bit(e.expand >= 0);
   bit(e.inhaleMs > 0); bit(e.speech >= 0); bit(e.lineFricReSmooth >= 0); bit(e.lineHumpNorm > -1.5f);
   bit(e.lineExpandLp > -1.5f);
+  bit(e.lineExpandRad >= 0);
   bit(e.lineExpOffFric >= 0);
   bit(e.lineNoiseLp >= 0);
   bit(e.gapOn > 0);
@@ -11167,6 +11168,20 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   if (englishGD && !sungPhrase_ && tok.ph == Ph::G && tok.shape.gctx == 1 && kGiStartDevoice(female_) >= 0) pi.closureAg = kAgVoice + kGiStartDevoice(female_) * (kAgOpen - kAgVoice);
   const bool dInit = tract_ == Tract::Line && tok.ph == Ph::D && tok.shape.dctx == 6;  // (LINE_DI_*: a word-initial d before a vowel)
   const bool dMed = tract_ == Tract::Line && tok.ph == Ph::D && tok.shape.dctx == 1 && !tok.shape.flap;  // (LINE_DM_*, above)
+  // An English d or g that begins a word after a vowel, in connected speech ("the dig", "the goat"; < 0: as above):
+  // LINE_EN_VD_REL_RE / _VG_REL_RE and _BURST: the Re scale and the frication gain of its release. (Hers stood ~45 dB under
+  // natural readings above 4.5 kHz, for LINE_D_REL_RE_CS_F replaced the word-initial d's own: "dig" heard "nig". prevWasVowel_
+  // is cleared at a word's start, so the last sound itself is asked.)
+  static const VoiceKnob kVdRelRe("LINE_EN_VD_REL_RE", -1.0f),
+                         kVgRelRe("LINE_EN_VG_REL_RE", -1.0f), kEnVdBurst("LINE_EN_VD_BURST", -1.0f), kEnVgBurst("LINE_EN_VG_BURST", -1.0f);
+  const bool dgAfterVowel = tract_ == Tract::Line && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_ &&
+                            !tok.shape.flap && (tok.ph == Ph::D || tok.ph == Ph::G) && next && isVowel(*next);
+  const float vdgRelRe = !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kVdRelRe(female_) : kVgRelRe(female_);
+  // LINE_EN_VD_RADIATE: how much of the flow into the yielding wall behind a d's closure is heard through the cheeks and the neck.
+  // With none his voice bar stood 30 dB under natural readings while the folds swung, "dad" heard "tad"; hers with it is heard as n.
+  static const VoiceKnob kVdRadiate("LINE_EN_VD_RADIATE", 0.0f);
+  const float vdRadiate = dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
+  const float vdgBurst = !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kEnVdBurst(female_) : kEnVgBurst(female_);
   // A spoken English word-initial d before a vowel (< 0: LINE_DI_DEVOICE / LINE_DI_REL_RE): the opening of the folds in its closure
   // (0 voice .. 1 open), and the Re scale of its release. The female's 0.6 and 8: her voicing before the release was heard as an n or
   // ð at the start of a sentence (d right 3 -> 13 of 16 unseen words; single unseen words 96 -> 141 of 150).
@@ -11899,6 +11914,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const float kBdgFinExp[3] = {param("LINE_BDG_FIN_EXP_B", -1.0f), param("LINE_BDG_FIN_EXP_D", -1.0f),
                                         param("LINE_BDG_FIN_EXP_G", -1.0f)};
     if (bdgFin && kBdgFinExp[bdgIdx] >= 0) close.lineExpand = std::max(kBdgFinExp[bdgIdx], 1e-3f);
+    if (vdRadiate > 0) close.lineExpandRad = vdRadiate;
   }
   close.acMs = sealMs;
   close.an = nasalVel ? -1.0f : 0.0f;  // (LINE_NASAL_STOP_VEL_MS: the velum stays open, closed below)
@@ -12116,6 +12132,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   rel.expandMs = kVoicedExpansionReleaseMs;
   { static const float kBzExpandLp2 = param("LINE_BZ_EXPAND_LP", -1.0f);  // (BDG-Z agent20) back to LINE_EXPAND_LP
     if (bzCtx && kBzExpandLp2 >= 0) rel.lineExpandLp = -1.0f; }
+  if (vdRadiate > 0) rel.lineExpandRad = 0.0f;
   {  // (D agent9 round J lab knob; <= 1: off) the cavity walls' expansion sink through a z after a d, from the d's release
     static const float kDzZExpand2 = param("LINE_DZ_Z_EXPAND", 0.0f);
     if (tract_ == Tract::Line && tok.ph == Ph::D && next && *next == Ph::Z && kDzZExpand2 > 1.0f) { rel.expand = kDzZExpand2; rel.expandMs = 10; }
@@ -12951,6 +12968,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                      ((tok.ph == Ph::D && kDRelReCsF >= 0) || (tok.ph == Ph::B && kBRelReCsF >= 0));
   if (dbReF) rel.lineFricReMul = tok.ph == Ph::D ? kDRelReCsF : kBRelReCsF;
   if (enNdRe) rel.lineFricReMul = kEnNdRelRe(female_);
+  if (vdgRelRe >= 0 && !unreleased) rel.lineFricReMul = vdgRelRe;
   // (STOP agent31 round AC, lab; < 0: as above) LINE_D_BURST_CS / LINE_G_BURST_CS: the d's / g's release frication gain in
   // connected speech (word 2+ of a phrase): the reference readings' d bursts peak 9 dB over the vowels' 2-8 kHz level, puhuja's -4.
   static const float kDBurstCs = param("LINE_D_BURST_CS", 1.0481881f), kGBurstCs = param("LINE_G_BURST_CS", 0.92489826f);
@@ -12976,6 +12994,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   if (vstopBurst && vNextNas && kVstopBurstNas >= 0) rel.lineFricMul = kVstopBurstNas;
   if (vstopBurst && tok.ph == Ph::G && tok.shape.gctx == 1 && kGiBurst >= 0) rel.lineFricMul = kGiBurst;  // (LINE_GI_BURST)
   if (vstopBurst && dInit && kDiBurst >= 0) rel.lineFricMul = kDiBurst;  // (LINE_DI_BURST)
+  if (vstopBurst && vdgBurst >= 0) rel.lineFricMul = vdgBurst;
   if (vstopBurst && dMed && kDmBurst >= 0) rel.lineFricMul = kDmBurst;  // (LINE_DM_BURST)
   // (BDG-PLACE agent17 round O, lab; < 0: off) the release frication gain of a b d g after a vowel by context: word-final
   // LINE_BDG_FIN_FRIC, before a vowel LINE_BDG_VV_FRIC (LINE_G_BURST / _D_ / _B_ set both today). The reference's / a reference reading's
@@ -13235,7 +13254,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     open.acMs = rel.acMs;
     addEventAt(open);
   }
-  if (gRelRe || kRelRe || vlRe || plRe || diRe || dbReF || enNdRe) {  // (LINE_G_REL_RE, LINE_K_REL_RE, LINE_VL_RE, LINE_PL_RE, LINE_DI_REL_RE, LINE_D_REL_RE_CS_F, above)
+  if (gRelRe || kRelRe || vlRe || plRe || diRe || dbReF || enNdRe || (vdgRelRe >= 0 && !unreleased)) {  // (LINE_G_REL_RE, LINE_K_REL_RE, LINE_VL_RE, LINE_PL_RE, LINE_DI_REL_RE, LINE_D_REL_RE_CS_F, above)
     Event back{release + (gRelRe && tok.shape.gctx == 1 && kGiRelReMs >= 0 ? kGiRelReMs : diRe ? kDiRelReMs : kGRelReMs) * ms};  // (LINE_GI_REL_RE_MS, LINE_DI_REL_RE_MS)
     back.lineFricReMul = 1.0f;
     addEventAt(back);
@@ -14207,6 +14226,7 @@ float Synth::tick() {
     if (e.linePuffLpr >= 0) line_.setPuffLpRatio(e.linePuffLpr);
     if (e.lineHumpNorm > -1.5f) line_.setHumpNorm(e.lineHumpNorm);
     if (e.lineExpandLp > -1.5f) line_.setExpandLp(e.lineExpandLp);
+    if (e.lineExpandRad >= 0) line_.setExpandRadiate(e.lineExpandRad);
     if (e.lineExpOffFric >= 0) line_.setExpandOffAllowed(e.lineExpOffFric > 0);
     if (e.lineGlotFc >= 0) line_.setGlotFcScale(e.lineGlotFc);
     if (e.liqShelf >= 0) {

@@ -2223,7 +2223,11 @@ float VocalTractLine::substep(float u0) {
   // The yielding wall behind a voiced closure (LINE_EXPAND_PHYS) is the cheeks and the neck: what flows into it moves
   // them, and that is the voice bar's sound. LINE_EXPAND_RADIATE: its flow radiated like the walls' (0: silent).
   static const float kExpRadiate = param("LINE_EXPAND_RADIATE", 0.0f);
-  if (kExpRadiate != 0) wall += kExpRadiate * expU_;
+  if (expandRad_ != expandRadNow_) {
+    expandRadNow_ += (expandRad_ - expandRadNow_) * std::min(1.0f, dt_ / 0.005f);
+    if (std::fabs(expandRad_ - expandRadNow_) < 1e-4f) expandRadNow_ = expandRad_;
+  }
+  if (kExpRadiate != 0 || expandRadNow_ != 0) wall += (kExpRadiate + expandRadNow_) * expU_;
   // ... and the tissue around the other airways (Jyrki 2026-11-05: "some
   // sound leaks through facial tissue directly, through throat, through
   // cheeks, through chest, forehead"): the trachea's walls through the neck

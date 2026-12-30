@@ -300,6 +300,7 @@ class VocalTractLine {
   // the rounding of ʃ. Set before setShape.
   void setConstriction(float halfWidth, float lipCap) { humpHw_ = halfWidth; lipCap_ = lipCap; }
   void setHumpNorm(float k) { humpNorm_ = k; }
+  void setExpandRadiate(float gain) { expandRad_ = gain; }  // added to LINE_EXPAND_RADIATE (eased over 5 ms)
   void setExpandLp(float hz) { expandLpHz_ = hz; }  // LINE_EXPAND_LP for now (< 0: LINE_EXPAND_LP; BDG-Z agent20, LINE_BZ_EXPAND_LP)  // LINE_HUMP_NORM's power for now (< 0: LINE_HUMP_NORM; P agent 10, LINE_P_LIQ_NORM)
   // The frication jet's thickness for its Strouhal noise corner (cm; 0: the
   // slit's height, area / LINE_SLIT_W). f's air leaks through a few wider
@@ -418,6 +419,7 @@ class VocalTractLine {
   float humpHw_ = 1.0f, lipCap_ = -1.0f;
   float lipCapLn_ = 2.9957323f;  // (LINE_LIP_CAP_GLIDE_MS: the rounding now, ln cm^2; ln 20: none)
   float humpNorm_ = -1.0f;  // (setHumpNorm)
+  float expandRad_ = 0.0f, expandRadNow_ = 0.0f;  // (setExpandRadiate)
   float expandLpHz_ = -1.0f;  // (setExpandLp)
   float jetD_ = 0, jetMix_ = 1, slitScale_ = 1, jetSmoothMs_ = -1, jetFcMin_ = 0, jetFcMax_ = 0;
   float fricLpr_ = 0;
