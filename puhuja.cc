@@ -11108,7 +11108,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const float giX = tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 1 && next
                         ? (*next == Ph::AE ? kGiXAe(female_) : *next == Ph::E ? kGiXEy(female_) : *next == Ph::EH ? kGiXEh(female_) : giBack && !sungPhrase_ ? kGiXBack(female_) : -1.0f)
                         : tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 2 ? kGmX(female_) : -1.0f;
-  const float kPlaceTok = tok.shape.place >= 0 ? tok.shape.place : giX >= 0 ? giX : pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : enKfX >= 0 ? enKfX : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
+  // An English ɡ that begins a word after a vowel, in connected speech, before i ɪ ɛ (< 0: as above): further forward, as the vowel
+  // draws it: "the gift" was heard "lift", "the guild" with a b.
+  static const VoiceKnob kEnVgXFront("LINE_EN_VG_X_FRONT", -1.0f);
+  const bool vgFront = tract_ == Tract::Line && tok.ph == Ph::G && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_ &&
+                       giX < 0 && next && (*next == Ph::I || *next == Ph::IH || *next == Ph::EH) && kEnVgXFront(female_) >= 0;
+  const float kPlaceTok = tok.shape.place >= 0 ? tok.shape.place : vgFront ? kEnVgXFront(female_) : giX >= 0 ? giX : pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : enKfX >= 0 ? enKfX : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
   PlosiveInfo pi = plosiveInfo(tok.ph);
   // English b not between vowels ("I said bat", "big"): a mostly devoiced
   // closure and a clear release. Fully voiced with almost no burst it was
