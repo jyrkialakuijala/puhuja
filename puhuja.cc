@@ -4582,6 +4582,8 @@ void rCodaShape(TractShape* sh, bool english) {
 }  // namespace
 
 void Synth::emit(const Token& tok, const Ph* next) {
+  if (tok.wordStart) wordStressed_ = false;
+  if (tok.stress) wordStressed_ = true;
   if (capture_) {  // (ipaSounds)
     if (tok.ph != Ph::Stop) capture_->push_back(Sound{tok.ph, tok.shape, tok.isLong, tok.stress, tok.wordStart});
     return;
@@ -10291,15 +10293,22 @@ void Synth::emit(const Token& tok, const Ph* next) {
   {
     static const VoiceKnob kLagMs("LINE_EN_VZ_LAG_MS", 0.0f), kLagAg("LINE_EN_VZ_LAG_AG", 0.12f), kLateAg("LINE_EN_VZ_AG", 0.152f),
                            kFric("LINE_EN_VZ_FRIC", 1.0f), kLateFric("LINE_EN_VZ_LATE_FRIC", 1.0f);
-    if (tract_ == Tract::Line && tok.ph == Ph::Z && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_ &&
-        next && isVowel(*next) && e.ag >= 0 && kLagMs(female_) > 0) {
-      Event late{e.t + kLagMs(female_) * ms};
-      late.ag = kLateAg(female_);
+    // ... and of one that ends a word before a vowel ("the nose is"): the same with LINE_EN_Z_LINK_*. Hers 33 -> 46 of 58 words;
+    // held longer (50 ms) some are heard as l; his is right without it. Not in "is", "was", "has": hers is
+    // right there, and with it some are heard as l.
+    static const VoiceKnob kEndLagMs("LINE_EN_Z_LINK_LAG_MS", 0.0f), kEndLagAg("LINE_EN_Z_LINK_LAG_AG", 0.12f), kEndLateAg("LINE_EN_Z_LINK_AG", 0.152f),
+                           kEndFric("LINE_EN_Z_LINK_FRIC", 1.0f), kEndLateFric("LINE_EN_Z_LINK_LATE_FRIC", 1.0f);
+    const bool zEnd = !tok.wordStart && nextWordStart_ && wordStressed_;
+    const float zLagMs = (zEnd ? kEndLagMs : kLagMs)(female_);
+    if (tract_ == Tract::Line && tok.ph == Ph::Z && english_ && !sungPhrase_ && csSpeech_ && (tok.wordStart || zEnd) && isVowel(lastPh_) && !prevWasPause_ &&
+        next && isVowel(*next) && e.ag >= 0 && zLagMs > 0) {
+      Event late{e.t + zLagMs * ms};
+      late.ag = (zEnd ? kEndLateAg : kLateAg)(female_);
       late.agMs = e.agMs;
-      e.ag = kLagAg(female_);
+      e.ag = (zEnd ? kEndLagAg : kLagAg)(female_);
       if (e.lineFricMul > 0) {
-        late.lineFricMul = e.lineFricMul * kLateFric(female_);
-        e.lineFricMul *= kFric(female_);
+        late.lineFricMul = e.lineFricMul * (zEnd ? kEndLateFric : kLateFric)(female_);
+        e.lineFricMul *= (zEnd ? kEndFric : kFric)(female_);
       }
       addEventAt(late);
     }
