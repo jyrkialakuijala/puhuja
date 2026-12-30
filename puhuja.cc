@@ -10243,6 +10243,26 @@ void Synth::emit(const Token& tok, const Ph* next) {
       addEventAt(late);
     }
   }
+  // An English z that begins a word after a vowel ("the zone"), in sentences; LINE_EN_VZ_LAG_MS 0: off. The glottis holds at
+  // LINE_EN_VZ_LAG_AG (cm^2) for this long, then opens to LINE_EN_VZ_AG; the hiss gain is x LINE_EN_VZ_FRIC while it holds and
+  // x LINE_EN_VZ_LATE_FRIC from there. In natural readings her voice fades through the z (-8 to -24 dB) under a level hiss; a
+  // steady glottis gave an s (wide) or an l (narrow). Right with the fading voice: hers 5 -> 16, his 16 -> 18 of 18 words.
+  {
+    static const VoiceKnob kLagMs("LINE_EN_VZ_LAG_MS", 0.0f), kLagAg("LINE_EN_VZ_LAG_AG", 0.12f), kLateAg("LINE_EN_VZ_AG", 0.152f),
+                           kFric("LINE_EN_VZ_FRIC", 1.0f), kLateFric("LINE_EN_VZ_LATE_FRIC", 1.0f);
+    if (tract_ == Tract::Line && tok.ph == Ph::Z && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_ &&
+        next && isVowel(*next) && e.ag >= 0 && kLagMs(female_) > 0) {
+      Event late{e.t + kLagMs(female_) * ms};
+      late.ag = kLateAg(female_);
+      late.agMs = e.agMs;
+      e.ag = kLagAg(female_);
+      if (e.lineFricMul > 0) {
+        late.lineFricMul = e.lineFricMul * kLateFric(female_);
+        e.lineFricMul *= kFric(female_);
+      }
+      addEventAt(late);
+    }
+  }
   // (MED-Z agent24 round V, lab; 0: off) the same lag for a z / v between two vowels of a word: LINE_VM_Z_LAG_MS /
   // LINE_VM_V_LAG_MS, the glottis held at LINE_VM_Z_LAG_AG (< 0: the vowel's) until then (the voice runs on under the hiss).
   {
