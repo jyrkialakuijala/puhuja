@@ -6521,7 +6521,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
       if (kOwlAo > 0 && lineShapeOf(Ph::AO, &ao)) sh = lineShapeMix(sh, ao, kOwlAo);
     }
     static const float kAwOffUCs = param("LINE_AW_OFF_U_CS", 0.0f), kAwEndAoCs = param("LINE_AW_END_AO_CS", 0.0f);
-    const float awOffU = csv(kLineAwOffU, kAwOffUCs), awEndAo = csv(kLineAwEndAo, kAwEndAoCs);
+    // Hers in English sentences goes further toward ɔ (LINE_EN_AW_F_END_AO_CS): "mouth", "cow" were heard as "muth", "kuh".
+    static const float kEnAwFEndAoCs = param("LINE_EN_AW_F_END_AO_CS", 0.4f);
+    const float awEndAoCs = english_ && !sungPhrase_ && female_ && kEnAwFEndAoCs >= 0 ? kEnAwFEndAoCs : kAwEndAoCs;
+    const float awOffU = csv(kLineAwOffU, kAwOffUCs), awEndAo = csv(kLineAwEndAo, awEndAoCs);
     if (have && tok.ph == Ph::UH && lastPh_ == Ph::A && shapePh == Ph::O && awOffU > 0) {
       TractShape u;  // aʊ's end: toward u (see kLineAwOffU)
       if (lineShapeOf(Ph::U, &u)) sh = lineShapeMix(sh, u, awOffU);

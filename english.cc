@@ -4350,7 +4350,9 @@ void EnglishReader::sayPhrase(char end) {
                                kCsEy = param("DUR_CS_EY_SHARE", 0.48662344f), kCsAy = param("DUR_CS_AY_SHARE", -1.0f);
             if (s.n == 2 && phrase_.size() > 1 && (kCsAw > 0 || kCsOw > 0 || kCsEy > 0 || kCsAy > 0)) {
               const bool aw = s.ph[0] == Ph::A && s.ph[1] == Ph::UH, ay = s.ph[0] == Ph::A && s.ph[1] == Ph::IH;
-              const float want = aw ? kCsAw : ow ? kCsOw : ey ? kCsEy : ay ? kCsAy : -1.0f;
+              // Her aʊ holds the open part longer (DUR_CS_AW_SHARE_F).
+              static const float kCsAwF = param("DUR_CS_AW_SHARE_F", 0.6f);
+              const float want = aw ? (synth_.female() ? kCsAwF : kCsAw) : ow ? kCsOw : ey ? kCsEy : ay ? kCsAy : -1.0f;
               float have = firstShare;
               if (ow) {
                 const float sh0 = (shape.owctx & 4) ? kOwlShare : (shape.owctx & 8) ? kOwhShare : kOwShare;
