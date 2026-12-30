@@ -10852,6 +10852,17 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // the reference 2.5-3.1 kHz, 51-72 ms); LINE_KV_X_BACK / LINE_KV_X / LINE_KV_REL_FRIC / the pinch / the p's knobs no gain or worse.
   static const float kKvX = param("LINE_KV_X", -1.0f), kKvXBack = param("LINE_KV_X_BACK", -1.0f), kKvXFront = param("LINE_KV_X_FRONT", 0.73452011f);
   const bool kvFront = kvInit && (*next == Ph::I || *next == Ph::IH || *next == Ph::E || *next == Ph::EH || *next == Ph::AE);
+  // A spoken English word-initial k before i ɪ e ɛ æ (each < 0: as above): its closure's place, its slit's place and area. _CS: in
+  // connected speech (csSpeech_), before all five; LINE_EN_K_AE_*: elsewhere, before æ only.
+  // The closure at 0.735 with the burst at 0.85 of the line and a slit of 0.36 / 0.61 (m / f) were heard as p, a narrower slit alone as
+  // t; all three together: sentences with 16 new words ("cabin", "kidney"), k right m 1 -> 53, f 27 -> 38 of 64; 150 unseen
+  // words with k before æ, m 35 -> 124, f 95 -> 139. Single words gain only before æ. (The female's values: tuned_defaults.h.)
+  static const VoiceKnob kEnKaeX("LINE_EN_K_AE_X", 0.66f), kEnKaeSlitX("LINE_EN_K_AE_SLIT_X", 0.7f), kEnKaeA("LINE_EN_K_AE_BURST_A", 0.12f),
+      kEnKfXCs("LINE_EN_K_FRONT_X_CS", 0.66f), kEnKfSlitXCs("LINE_EN_K_FRONT_SLIT_X_CS", 0.7f), kEnKfACs("LINE_EN_K_FRONT_BURST_A_CS", 0.12f);
+  const bool enKf = kvFront && english_ && !sungPhrase_ && (csSpeech_ || *next == Ph::AE);
+  const float enKfX = !enKf ? -1.0f : csSpeech_ ? kEnKfXCs(female_) : kEnKaeX(female_);
+  const float enKfSlitX = !enKf ? -1.0f : csSpeech_ ? kEnKfSlitXCs(female_) : kEnKaeSlitX(female_);
+  const float enKfA = !enKf ? -1.0f : csSpeech_ ? kEnKfACs(female_) : kEnKaeA(female_);
   // (PTK-PLACE-2 agent26 round X, lab; every LINE_TV_* / LINE_KV_*_ER knob's default is off) a word-initial t before a
   // vowel (tvInit) and a word-initial k before ɜ (kvEr). The dictionary (combo21) heard the initial k as p 45 of 1988
   // ("Keys" -> peace, "Curl" -> pearl, "Kirby" -> perby), the initial t as p 23 of 652 ("Tiles" -> piles, "Tool" ->
@@ -10909,7 +10920,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const float giX = tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 1 && next
                         ? (*next == Ph::AE ? kGiXAe(female_) : *next == Ph::E ? kGiXEy(female_) : *next == Ph::EH ? kGiXEh(female_) : -1.0f)
                         : tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 2 ? kGmX(female_) : -1.0f;
-  const float kPlaceTok = tok.shape.place >= 0 ? tok.shape.place : giX >= 0 ? giX : pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
+  const float kPlaceTok = tok.shape.place >= 0 ? tok.shape.place : giX >= 0 ? giX : pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : enKfX >= 0 ? enKfX : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
   PlosiveInfo pi = plosiveInfo(tok.ph);
   // English b not between vowels ("I said bat", "big"): a mostly devoiced
   // closure and a clear release. Fully voiced with almost no burst it was
@@ -13170,7 +13181,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                      kKSlitXFront = param("LINE_K_SLIT_X_FRONT", -1.0f), kKBurstMsFront = param("LINE_K_BURST_MS_FRONT", -1.0f);
   // (PK-INITIAL agent19, lab; < 0: LINE_K_SLIT_X_FRONT) the same slit place for a word-initial k only.
   static const float kKvSlitXFront = param("LINE_KV_SLIT_X_FRONT", 0.8519072f);
-  const float kSlitXFrontK = kvInit && kKvSlitXFront >= 0 ? kKvSlitXFront : kKSlitXFront;
+  const float kSlitXFrontK = enKfSlitX >= 0 ? enKfSlitX : kvInit && kKvSlitXFront >= 0 ? kKvSlitXFront : kKSlitXFront;
   // (PTK-PLACE-2 agent26, lab; < 0: as before) kvEr's slit place (share of the line; the closure's, LINE_KV_X_ER / LINE_K_X).
   static const float kKvSlitXEr = param("LINE_KV_SLIT_X_ER", -1.0f);
   const float slitMsK = kBurst && kFrontV && kKBurstMsFront >= 0 && !kSlitLiq && !kSlitFinal ? kKBurstMsFront : slitMs;
@@ -13193,6 +13204,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (dInit && kDiBurstA >= 0) slit.ac = kDiBurstA;  // (LINE_DI_BURST_A)
     if (dMed && kDmBurstA >= 0) slit.ac = kDmBurstA;  // (LINE_DM_BURST_A)
     if (kFrontV && kKBurstAFront >= 0) slit.ac = kKBurstAFront;
+    if (enKfA >= 0) slit.ac = enKfA;
     // A spoken English word-initial k before ɑ, aʊ, aɪ (< 0: as above): its slit area, _CS in connected speech (csSpeech_).
     // The wide slits (0.23; 0.36 / 0.61 m / f in connected speech) were heard as p: "Cars are loud" began with a k in 2 of 32
     // for the male, with 0.12 in 30; inside a sentence m 16 -> 32, f 22 -> 31; 150 unseen words, his k 115 -> 143, the words

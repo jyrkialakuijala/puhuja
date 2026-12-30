@@ -112,6 +112,12 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_GM_X@f", 0.71f},  // 2026-12-29: her g inside a word before a vowel was heard as d; 200 unseen words, g right 104 -> 124 of 211
     {"LINE_EN_K_OPEN_BURST_A@m", 0.12f},  // 2026-12-30: k before ɑ, aʊ, aɪ (see puhuja.cc)
     {"LINE_EN_K_OPEN_REL_FRIC@f", 0.3f},  // likewise: her k right 134 -> 140 of 150 unseen words
+    {"LINE_EN_K_AE_X@f", 0.7f},  // 2026-12-30: her k before æ, and in connected speech before i ɪ e ɛ æ (see puhuja.cc)
+    {"LINE_EN_K_AE_SLIT_X@f", 0.75f},
+    {"LINE_EN_K_AE_BURST_A@f", 0.2f},
+    {"LINE_EN_K_FRONT_X_CS@f", 0.7f},
+    {"LINE_EN_K_FRONT_SLIT_X_CS@f", 0.75f},
+    {"LINE_EN_K_FRONT_BURST_A_CS@f", 0.2f},
     {"LINE_AE_APH@m", 1.3f},  // 2026-12-29: his æ was heard as a; with LINE_AE_DXC, 200 unseen words -0.97 +- 1.03 points, æ right 156 -> 167 of 201
     {"LINE_AE_DXC@m", 0.05f},  // (the female gains from neither)
     {"LINE_AA_MIX_A@f", 0.45f},  // 2026-12-29: her ɑ was heard as ɔ; 200 unseen words 12.00 -> 10.48 % (+-0.86), ɑ right 112 -> 147 of 209 (male 0.197, puhuja.cc)
