@@ -13297,6 +13297,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // a word: after an s ("scowled") the narrow slit was heard as an l.
     static const VoiceKnob kKOpenBurstA("LINE_EN_K_OPEN_BURST_A", -1.0f), kKOpenBurstACs("LINE_EN_K_OPEN_BURST_A_CS", 0.12f);
     const float kOpenA = csSpeech_ ? kKOpenBurstACs(female_) : kKOpenBurstA(female_);
+    // ... and before every other sound, when the k begins a phrase in connected speech (LINE_EN_K_START_BURST_A_CS; < 0: as above):
+    // "cut", "cool", "come" were heard as w, p, h; his k right in 20 -> 28 of 32 words. Hers is right with her wide slit.
+    static const VoiceKnob kKStartBurstACs("LINE_EN_K_START_BURST_A_CS", -1.0f);
+    if (tok.ph == Ph::K && csSpeech_ && english_ && !sungPhrase_ && tok.wordStart && prevWasPause_ && enKfA < 0 && kKStartBurstACs(female_) >= 0)
+      slit.ac = kKStartBurstACs(female_);
     if (kvInit && english_ && !sungPhrase_ && (*next == Ph::AA || *next == Ph::A) && kOpenA >= 0) slit.ac = kOpenA;
     slit.acMs = 3;
     { static const float kPtkSlitAcMs = param("LINE_PTK_SLIT_AC_MS", 6.0054124f);  // (BLEND agent28: k's, above)
