@@ -6461,6 +6461,15 @@ void Synth::emit(const Token& tok, const Ph* next) {
       TractShape mid;
       if (lineShapeOf(Ph::AH, &mid)) sh = lineShapeMix(sh, mid, ahMix);
       owStartShape(&sh);
+      // LINE_EN_OW_START_AA_CS / _APH_CS (per voice; 0 / 1: off): the English o's start in connected speech mixed toward ɑ, and
+      // its pharynx area: F1 stood flat at 425 Hz (his; natural readings 525 falling to 340) and "tone" was heard as "toon".
+      static const VoiceKnob kEnOwAa("LINE_EN_OW_START_AA_CS", 0.6f), kEnOwAph("LINE_EN_OW_START_APH_CS", 1.0f);
+      if (english_ && !sungPhrase_) {
+        const float aa = csv(0.0f, kEnOwAa(female_)), aph = csv(1.0f, kEnOwAph(female_));
+        TractShape open;
+        if (aa > 0 && lineShapeOf(Ph::AA, &open)) sh = lineShapeMix(sh, open, aa);
+        if (aph != 1.0f) sh.aPharynx *= aph;
+      }
       if (owl && kOwlStartLip != 1.0f) sh.aLip *= kOwlStartLip;
     }
     // (OW-2 agent26, lab; 0 / 1: off) the female ʊ end mixed toward ɔ by LINE_OW_F_END_AO more, its lip area x

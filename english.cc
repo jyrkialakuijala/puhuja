@@ -4344,8 +4344,9 @@ void EnglishReader::sayPhrase(char end) {
           // (DUR agent33 round AE, lab knobs; < 0: off) in connected speech (phrases of 2+ words) the first part's share
           // of aʊ / oʊ / eɪ / aɪ: DUR_CS_AW_SHARE, DUR_CS_OW_SHARE, DUR_CS_EY_SHARE, DUR_CS_AY_SHARE (against the reference readings
           // Kennedy, deployed167 male: the first parts a / o / e ran +0 / +26 / +56 cents too long, the ʊ -88).
+          // oʊ's 0.412 was too little of the open part: "tone", "coat" were heard as "toon", "cot" (2026-12-30: 0.65).
           {
-            static const float kCsAw = param("DUR_CS_AW_SHARE", 0.45069586f), kCsOw = param("DUR_CS_OW_SHARE", 0.412f),
+            static const float kCsAw = param("DUR_CS_AW_SHARE", 0.45069586f), kCsOw = param("DUR_CS_OW_SHARE", 0.65f),
                                kCsEy = param("DUR_CS_EY_SHARE", 0.48662344f), kCsAy = param("DUR_CS_AY_SHARE", -1.0f);
             if (s.n == 2 && phrase_.size() > 1 && (kCsAw > 0 || kCsOw > 0 || kCsEy > 0 || kCsAy > 0)) {
               const bool aw = s.ph[0] == Ph::A && s.ph[1] == Ph::UH, ay = s.ph[0] == Ph::A && s.ph[1] == Ph::IH;
@@ -4356,6 +4357,10 @@ void EnglishReader::sayPhrase(char end) {
                 if (sh0 > 0 && sh0 < 1) have = sh0;
               }
               if (want > 0 && want < 1) shape.ms *= (k == 0 ? want : 1.0f - want) / (k == 0 ? have : 1.0f - have);
+              // A stressed oʊ's whole length there before a consonant of its word other than l (EN_OW_CS_LEN): before a stop it
+              // lasted 0.115 s, 0.16 s in natural readings; word-final, weak and pre-l ones are long enough.
+              static const float kCsOwLen = param("EN_OW_CS_LEN", 1.25f);
+              if (ow && !(shape.owctx & (4 | 8 | 16 | 32))) shape.ms *= kCsOwLen;
             }
           }
         }
