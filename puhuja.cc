@@ -12555,6 +12555,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // under natural readings, with a dip before the vowel: "the cape" heard "klep".
       static const VoiceKnob kKWordAspCs("LINE_EN_K_WORD_ASP_CS", 1.0f);
       if (kvInit && csSpeech_ && english_ && !sungPhrase_ && tok.wordStart && !prevWasPause_) rel.lineAspMul *= kKWordAspCs(female_);
+      // ... of one that ends a word before a vowel ("the rock is"), in sentences: x LINE_EN_K_LINK_ASP, its slit LINE_EN_K_LINK_BURST_A
+      // (cm^2; < 0: as every k's; below). Its burst stood 14 dB (1.2-2.5 kHz) and 28 dB (2.5-4.5 kHz) under natural readings': heard as p.
+      // A slit narrower than hers of 0.61 is heard as kl; with the breath under ~30 the k stays a p.
+      static const VoiceKnob kKLinkAsp("LINE_EN_K_LINK_ASP", 1.0f);
+      if (tok.ph == Ph::K && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && isVowel(*next)) rel.lineAspMul *= kKLinkAsp(female_);
       // (PTK-PLACE-2 agent26, lab; 1 / < 0: as before) tvInit: the puff noise x LINE_TV_ASP, its hold x LINE_TV_VOT, the
       // adduction into voice over LINE_TV_ADDUCT_MS, an unstressed one's hold LINE_TV_VOT_UNSTR (x LINE_VOT_HOLD_MS).
       static const float kTvAsp = param("LINE_TV_ASP", 1.003866f), kTvVot = param("LINE_TV_VOT", 1.0f), kTvAdductMs = param("LINE_TV_ADDUCT_MS", -1.0f),
@@ -13564,6 +13569,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const VoiceKnob kKWordBurstACs("LINE_EN_K_WORD_BURST_A_CS", -1.0f);
     if (tok.ph == Ph::K && csSpeech_ && english_ && !sungPhrase_ && tok.wordStart && !prevWasPause_ && enKfA < 0 && next && isVowel(*next) && kKWordBurstACs(female_) >= 0)
       slit.ac = kKWordBurstACs(female_);
+    static const VoiceKnob kKLinkBurstA("LINE_EN_K_LINK_BURST_A", -1.0f);  // (LINE_EN_K_LINK_ASP, above)
+    if (tok.ph == Ph::K && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next) && kKLinkBurstA(female_) >= 0)
+      slit.ac = kKLinkBurstA(female_);
     if (kvInit && english_ && !sungPhrase_ && (*next == Ph::AA || *next == Ph::A) && kOpenA >= 0) slit.ac = kOpenA;
     slit.acMs = 3;
     { static const float kPtkSlitAcMs = param("LINE_PTK_SLIT_AC_MS", 6.0054124f);  // (BLEND agent28: k's, above)
