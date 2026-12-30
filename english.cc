@@ -4286,7 +4286,7 @@ void EnglishReader::sayPhrase(char end) {
         static const float kEyClosedLen = param("EN_EY_CLOSED_LEN", 1.0f), kEyClosedShare = param("EN_EY_CLOSED_SHARE", -1.0f),
                            kEyInitLen = param("EN_EY_INIT_LEN", 0.99974227f);
         const bool eyClosed = ey && i + 1 < tokens.size() && !isVowelToken(tokens[i + 1]);
-        if (ey) shape.eyctx = (eyClosed ? 1 : 0) | (eyClosed && isNasal(baseName(tokens[i + 1])) ? 2 : 0) | (i == 0 ? 4 : 0);
+        if (ey) shape.eyctx = (eyClosed ? 1 : 0) | (eyClosed && isNasal(baseName(tokens[i + 1])) ? 2 : 0) | (i == 0 ? 4 : 0) | (eyClosed && baseName(tokens[i + 1]) == "L" ? 8 : 0);
         // ɜ+ɹ: the vowel's share (EN_ER_SHARE), the whole ɜ x EN_ER_LEN, a stressed one x EN_ER_LONG_LEN as well (ER agent
         // 2026-11-11 lab knobs; 0.8 / 1 / 1 as before).
         static const float kErShare = param("EN_ER_SHARE", 0.735048504f), kErLen = param("EN_ER_LEN", 1.0f), kErLongLen = param("EN_ER_LONG_LEN", 1.0f);

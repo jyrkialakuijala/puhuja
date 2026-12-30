@@ -4269,7 +4269,11 @@ void eyEndShape(TractShape* sh, bool female, unsigned ctx) {
                      kEyClEndE = param("LINE_EY_CL_END_E", 0.0f), kEyFOffDx = param("LINE_EY_F_OFF_DX", 0.0f);
   // Her glide in connected speech goes all the way to i (LINE_EY_F_OFF_IH_CS; < 0: as in single words): "bait" was heard as "bet".
   static const float kEyFOffIhCs = param("LINE_EY_F_OFF_IH_CS", 0.0f);
-  const float fOffIh = kEyFOffIhCs >= 0 ? csv(kEyFOffIh, kEyFOffIhCs) : kEyFOffIh;
+  // Before an l (ctx 8) only to ɪ (LINE_EY_F_OFF_IH_L; < 0: as elsewhere): from i the tongue has too far to go back, "nail"
+  // was "nyool".
+  static const float kEyFOffIhL = param("LINE_EY_F_OFF_IH_L", 1.0f);
+  const float fOffIhCs = (ctx & 8) && kEyFOffIhL >= 0 ? kEyFOffIhL : kEyFOffIhCs;
+  const float fOffIh = fOffIhCs >= 0 ? csv(kEyFOffIh, fOffIhCs) : kEyFOffIh;
   const float offIh = (ctx & 1) && kEyClOffIh >= 0 ? kEyClOffIh : female && fOffIh >= 0 ? fOffIh : kEyOffIh;
   TractShape ih;
   if (offIh > 0 && lineShapeOf(Ph::IH, &ih)) *sh = lineShapeMix(*sh, ih, offIh);
