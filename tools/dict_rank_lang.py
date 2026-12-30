@@ -96,11 +96,23 @@ def render(binary, lang, lines, sex, procs, tmp):
         with open(txt) as f:
             subprocess.run(cmd, stdin=f, check=True, stdout=subprocess.DEVNULL, env=env)
         x, rate = read_puhuja_wav(wav)
-        sp = [(float(r.split("\t")[0]), float(r.split("\t")[1])) for r in open(spans) if r.strip()]
+        rows = [r.split("\t") for r in open(spans) if r.strip()]
+        sp = [(float(r[0]), float(r[1])) for r in rows]
         if len(sp) != b - a:
-            raise RuntimeError(f"shard {sex}{k}: {len(sp)} spans for {b - a} words")
+            # A word the reader has no sounds for (German "ts") has no span: it is silent, so never heard right. The
+            # third column is the word's number, which must still end at the last word or the lines do not match.
+            at = {int(r[2]): t for r, t in zip(rows, sp)}
+            if len(at) != len(sp) or max(at) != b - a:
+                raise RuntimeError(f"shard {sex}{k}: {len(sp)} spans for {b - a} words")
+            silent = [lines[a + i] for i in range(b - a) if i + 1 not in at]
+            print(f"shard {sex}{k}: no sounds for {' '.join(silent)}", flush=True)
+            sp = [at.get(i + 1) for i in range(b - a)]
         clips = []
-        for s0, s1 in sp:
+        for span in sp:
+            if span is None:
+                clips.append(np.zeros(int(0.15 * 16000), np.float32))
+                continue
+            s0, s1 = span
             i, j = max(0, int((s0 - 0.05) * rate)), int((s1 + 0.10) * rate)
             c = to16k(x[i:j], rate)
             p = np.abs(c).max() if len(c) else 0

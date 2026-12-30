@@ -29,11 +29,15 @@ long as optimum improves, and again reducing 50 % of the dimensions in future st
 `tuned_defaults.h` (`NAME@f` / `NAME@m` first) > the default in the code. The voice comes from `-female` on the
 command line (`paramVoiceFemale()`), because many knobs are read at static initialisation, before `main()`.
 
+The tools named here are in the owner's working copy; git has only bench.py, chunktest.sh, dict_rank_lang.py, knob_dims.py,
+knob_line.py, knob_search.py, knob_sim.py, lang_build.py, sound_length_train.py, syllable_melody_train.py, test_cli.py,
+test_english.py and zimt_words.py. From a clone alone the searches and gates cannot be run again.
+
 ## The score of a candidate
 
 For each voice and each seed (`PUHUJA_SEED`):
 
-1. **Kennedy recognition:** kennedy.txt rendered with `-words`, cut into its 41 sentences, each sentence heard by
+1. **Kennedy recognition:** kennedy.txt rendered with `-words`, cut into its 19 sentences, each sentence heard by
    the recognizer (one model kept loaded), word errors summed. One seed: male ~58, female ~52 errors, sd ~3.5.
 2. **Guard words** (`--words ref/survey/guard-ksB.txt`, since 2026-11-17): the 466 dictionary words the first search
    lost, rendered one per line as the gate does and heard in one batched pass; their wrong words are added to the

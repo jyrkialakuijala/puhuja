@@ -174,7 +174,7 @@ Update the section areas every substep instead of every 4th sample: removes the 
 
 - **Dual:** The areas already move every substep: `TransmissionLine::setAreas` glides each section geometrically (the 16th root, `kGlide` = 16 substeps), so the 12 kHz line comes from what still steps every 4th sample. The dual question is "what does `VocalTractLine::setShapeAreas` still write as a step": the length (`setLength`), the velum port, the noise injection index `noiseK_`/`noiseKc_` (whole-section jumps) and `setSectionLoss`. The kinks between one call's glide and the next are a much weaker residue.
 - **Listener:** The remaining effect is faint 12 kHz tone bursts in voiceless stops and f, mostly in the female voice. Medium on headphones, low on speakers. There is no risk to the vowels if each fix is a glide of something that now steps.
-- **Implementation:** Audit `setShapeAreas` (line.cc ~513-640) for every member it assigns, and give each stepped one a substep glide. The patterns already exist: `dxLeft_`/`dxStep_` and `anLeft_`/`anStep_`. Make the noise injection fractional, split between `noiseK_` and `noiseK_+1` by the remainder, behind a new `LINE_NOISE_K_FRAC` (default 0). Judge with ref/ping/tools/tonal.py (lone 12 kHz tones per minute, Kennedy text, both voices, several seeds), `make test` (chunk invariance) and tools/snap.py.
+- **Implementation:** Audit `setShapeAreas` (line.cc ~513-640) for every member it assigns, and give each stepped one a substep glide. The patterns already exist: `dxLeft_`/`dxStep_` and `anT_`/`anStep_`. Make the noise injection fractional, split between `noiseK_` and `noiseK_+1` by the remainder, behind a new `LINE_NOISE_K_FRAC` (default 0). Judge with ref/ping/tools/tonal.py (lone 12 kHz tones per minute, Kennedy text, both voices, several seeds), `make test` (chunk invariance) and tools/snap.py.
 - **Verdict:** do-soon. Areas are done; finish the residue after ideas 3 and 4.
 
 #### P2. Interpolate areas linearly across the substeps [skip]
@@ -1403,7 +1403,7 @@ Aspiration after p t k: noise at the glottis, filtered by the opening tract — 
 
 - **Dual:** If the colour is wrong, fix the timing (how fast the mouth opens while the glottis adducts) rather than the filter. The tract shape during the puff is the colour.
 - **Listener:** The aspiration "breath" takes on the next vowel's colour as in human speech ("power to", "time"). Medium.
-- **Implementation:** The source is `addFlowDrive(1, ...)` at the glottis, high-passed by `LINE_ASP_HP_POLES` and coloured by the opening tract, so it is physically right in principle. Measure the puff spectra (0.3-2.5 kHz vs 2.5-12 kHz, as in the line.cc comment) against human readings with tools/phoneme_spectrum.py over several seeds. Adjust timing knobs (`kAspiratedAdductMs`, `LINE_ASP_MS`) before filter knobs.
+- **Implementation:** The source is `addFlowDrive(1, ...)` at the glottis, high-passed by `LINE_ASP_HP_POLES` and coloured by the opening tract, so it is physically right in principle. Measure the puff spectra (0.3-2.5 kHz vs 2.5-12 kHz, as in the line.cc comment) against human readings with tools/phoneme_spectrum.py over several seeds. Adjust timing knobs (`LINE_VOT_HOLD_MS`, `LINE_T_VOT_HOLD_MS`, `kAspiratedAdductMs`, `kAspiratedUnstressedMs`; not `LINE_ASP_MS`, which is the ʰ of the Hindi and Bantu readers) before filter knobs.
 - **Verdict:** do-soon; a cheap measurement that may show a clear miss.
 
 #### R165
@@ -1473,7 +1473,7 @@ Flapping of t/d between vowels (butter, water) as the reference does.
 
 Model glottal reinforcement of final t ("that", "it").
 
-- **Dual:** The project already does the opposite cue: `LINE_TM_AG_LEAD_MS` ends the vowel breathy before a closure (puhuja.cc ~10798). Speakers do both: final t is glottalized, final d keeps voicing. The two cues together give a cleaner t/d contrast than either.
+- **Dual:** The opposite cue, a vowel ending breathy before the closure, exists only as an experiment: `LINE_TM_AG_LEAD_MS` is off (0) and acts on a t between vowels alone, never on a final t. Speakers do both: final t is glottalized, final d keeps voicing. The two cues together give a cleaner t/d contrast than either.
 - **Listener:** Medium-high: "that", "it", "what", "but" end crisply as in American speech; helps the known final t -> d confusions (238 in the dictionary). Risk: creak before every final t sounds pressed if overdone; female voice may glitch at low pressure.
 - **Implementation:** At a word-final t's closure event (stop path in puhuja.cc), add a glottal adduction a few ms before the oral closure: `Event.ag` near 0 with `agMs` short plus a short `creak` pulse, new knob `EN_T_GLOTTAL` (0: off), applied only to coda t before a consonant or pause. All state travels on the event, so chunk invariance holds. Test: dictionary words with final t / d, tools/closure_pops.py (adduction must not pop), snaptest; owner pairs "that man", "it was", "but not".
 - **Verdict:** do-soon: helps a measured confusion with event-only code.
@@ -1591,7 +1591,7 @@ Glide the velum port every substep (LINE_VELUM_GLIDE) and re-measure nasal onset
 
 - **Dual:** The port flow's staircase comes from the step in area times a pressurised mouth. The dual fix lowers the pressure difference across the port at those moments, by opening the velum slightly before or after the oral pressure peaks. That is a planning change, and the glide makes it unnecessary.
 - **Listener:** It removes the remaining 12 kHz bursts at nasal-stop and nasal-fricative joins ("can't", "dense"). With LEN_GLIDE, none remain in the Kennedy text. Medium. Nasal onsets may soften by a fraction of a millisecond: listen to "man", "need".
-- **Implementation:** The knob exists (`LINE_VELUM_GLIDE`, `anLeft_`/`anStep_` in `VocalTractLine::substep`). Test it together with idea 3 as one base/new pair, plus a nasal word list (m/n onsets and n+t/s codas), tools/closure_pops.py and tests/pops.tsv. The nasal onset re-measure is the word test on nasal-initial words, 2 seeds.
+- **Implementation:** The knob exists (`LINE_VELUM_GLIDE`, `anT_`/`anStep_` in `VocalTractLine::substep`). Test it together with idea 3 as one base/new pair, plus a nasal word list (m/n onsets and n+t/s codas), tools/closure_pops.py and tests/pops.tsv. The nasal onset re-measure is the word test on nasal-initial words, 2 seeds.
 - **Verdict:** do-now. Ship it together with LEN_GLIDE as one change.
 
 #### P76. The velum on its own slow time constant [do-soon]
@@ -1692,14 +1692,14 @@ Model the nasal murmur's antiresonance from the closed oral cavity accurately (i
 
 Nasals: murmur level and antiformant fit to the reference.
 
-#### P77. ŋ's oral cavity against m / n [do-soon]
+#### P77. ŋ's oral cavity against m / n [refuted]
 
 Check ŋ's oral cavity length against m / n spacing.
 
-- **Dual:** Check the homorganic stops instead: `LINE_NG_X` 0.60 while `LINE_K_X` 0.68 and `LINE_G_X` 0.71. "nk" / "ng" jump about 1.5 cm at the join, which may itself be a chirp or click source.
+- **Dual:** Check the homorganic stops instead: `LINE_NG_X` 0.64, `LINE_K_X` 0.65 and `LINE_G_X` 0.67, so "nk" / "ng" move 0.2-0.5 cm at the join (2026-12-30; when this was written 0.60, 0.68 and 0.71, about 1.5 cm).
 - **Listener:** ŋ less like n, smoother "thinking", "long". Low to medium.
-- **Implementation:** With the port at 0.55 and ŋ at 0.60, the oral branch is under 1 cm, and the hump's half-width may cover `velumK_` (the port inside the closure). Verify in the shape trace (`PUHUJA_LINE_TRACE`), and consider a new rule that puts the port at least one section behind the hump's upstream edge. Measure with 75's tool, chirptest on "ŋk" joins.
-- **Verdict:** do-soon; a possible geometric bug, cheap to check.
+- **Implementation:** With the port at 0.55 and ŋ at 0.64, the oral branch is about 1.6 cm (0.60 and under 1 cm when this was written), and the hump's half-width may cover `velumK_` (the port inside the closure). Verify in the shape trace (`PUHUJA_LINE_TRACE`), and consider a new rule that puts the port at least one section behind the hump's upstream edge. Measure with 75's tool, chirptest on "ŋk" joins.
+- **Verdict:** refuted (IDEAS_TRIAGE.md): measured, the port is not shut and there is no geometric bug. (Was: do-soon.) What is left is the female's final ŋ, 71 % of words right against 86 %.
 
 #### R188
 

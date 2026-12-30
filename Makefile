@@ -11,6 +11,10 @@ ASAN_OBJS = $(SRCS:%.cc=obj-asan/%.o)
 # Tests and measurements hear the voice alone, without the default room (main.cc, ROOM_LEVEL).
 export ROOM_LEVEL ?= 0
 
+# Most checks and the English table's builder run on tools that only the owner's working copy has (.gitignore lets a few
+# into git); in a clone without them the target stops with a word about it. $(call local,FILE)
+local = @test -e $(1) || { echo "make $@: $(1) is not in git, only in the owner's working copy; nothing was checked or made"; exit 1; }
+
 puhuja: $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $@.new $(OBJS) && mv $@.new $@  # atomic: a running search keeps the old binary
 
@@ -30,6 +34,7 @@ linefit: linefit.cc line.cc line.h tract.cc tract.h string.cc string.h fastmath.
 
 # Regenerate the English pronunciation tables from CMUdict.
 english:
+	$(call local,tools/english_build.py)
 	python3 -I tools/english_build.py
 
 clean:
@@ -50,14 +55,17 @@ chunktest: puhuja
 
 # How close the string folds' glottal airflow is to the LF model in relaxed speech (a report).
 lftest: puhuja
+	$(call local,tools/test_lf.py)
 	python3 -I tools/test_lf.py
 
 # Snappiness of the transients at the places in tests/snaps.tsv (tools/snap.py; Jyrki 2026-11-10). A ratchet against
 # tests/snaps_base.tsv: fails when a location goes over its limit or an already-over one gets > 1 dB worse.
 # `make snapbase` accepts the current values as the new base (after a deploy).
 snaptest: puhuja
+	$(call local,tools/snap.py)
 	tools/venv/bin/python -I tools/snap.py --check
 snapbase: puhuja
+	$(call local,tools/snap.py)
 	tools/venv/bin/python -I tools/snap.py --update
 
 # Chirps, slurps and pings at known places (tests/chirps.tsv; tools/chirps.py): a ratchet against tests/chirps_base.tsv,
@@ -65,18 +73,22 @@ snapbase: puhuja
 # sections, pitch jump 2 semitones, sweeps 5 of 11). Each place is the median of 21 seeds: one render's values swing
 # with the seed (a 12 kHz line 9..35 dB). chirpbase accepts the current values. ~1 min.
 chirptest: puhuja
+	$(call local,tools/chirps.py)
 	tools/venv/bin/python -I tools/chirps.py --check
 chirpbase: puhuja
+	$(call local,tools/chirps.py)
 	tools/venv/bin/python -I tools/chirps.py --update
 
 # Low thumps in silent closures at the places in tests/pops.tsv (tools/closure_pops.py): fails when a place's step is
 # over its allowed maximum.
 poptest: puhuja
+	$(call local,tools/closure_pops.py)
 	tools/venv/bin/python -I tools/closure_pops.py --check
 
 # Alternate glottal cycles that differ (a rough voice) and the click at an m's lip closure (tools/fold_guard.py; both went
 # through every other test in December 2026).
 foldtest: puhuja
+	$(call local,tools/fold_guard.py)
 	tools/venv/bin/python -I tools/fold_guard.py --check
 
 # Are the samples those of a reference binary (default: the newest ref/opt/blend/puhuja-deployedNN)? For changes meant
@@ -84,6 +96,7 @@ foldtest: puhuja
 # Kennedy and a Finnish line, both voices, default parameters. make bitcheck BITREF=path/to/other/puhuja
 BITREF ?= $(shell ls ref/opt/blend/puhuja-deployed[0-9]* 2>/dev/null | sort -V | tail -1)
 bitcheck: puhuja
+	$(call local,tools/bitcheck.sh)
 	@tools/bitcheck.sh "$(BITREF)"
 
 # CPU time against a reference binary, in alternating pairs (tools/bench.py): make bench BITREF=path/to/other/puhuja
@@ -118,6 +131,8 @@ asan: puhuja-asan
 # bitcheck only when BITREF names the binary to compare with: after an accepted sound change an old one always differs.
 GIVEN_BITCHECK = $(if $(filter command environment,$(firstword $(origin BITREF))),bitcheck)
 quick: puhuja
+	$(call local,tools/check.sh)
 	@tools/check.sh test linetest $(GIVEN_BITCHECK)
 check: puhuja
+	$(call local,tools/check.sh)
 	@tools/check.sh test linetest $(GIVEN_BITCHECK) snaptest chirptest poptest foldtest asan

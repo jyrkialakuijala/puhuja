@@ -39,7 +39,7 @@ spelling; `tools/gate_paired.py --homophones` also counts a homophone (the same 
     voices. Target and heard pronunciations are aligned by edit distance, which gives per-phoneme error rates and
     confusions. Excess = puhuja's error rate minus the references' (even the references get short isolated words
     wrong often).
-  - The Kennedy sentence test (`tools/knob_search.py`): kennedy.txt cut into its 41 sentences, word errors per
+  - The Kennedy sentence test (`tools/knob_search.py`): kennedy.txt cut into its 19 sentences, word errors per
     voice (one seed: male about 58, female about 52, sd about 3.5), plus guard words (ref/survey/guard-ksB.txt).
   - The round-trip WER of the Kennedy reading (`tools/roundtrip.py`).
 
@@ -151,6 +151,26 @@ the trill everywhere (DE_R_TRILL 1: 41.2 % with the rest) and the approximant v 
 with ɐ fully toward a (LANG_SCHWA_A_MIX 1, LANG_NONSYL_LEN 1) and ü toward i (DE_Y_I_MIX 0.35) 49.6 % of the frequent
 words (male 52.8 %, female 46.4 %; lenient 50.1 %) and 27.6 % of the rarer ones. The variant runs here compare the
 2000 frequent words only (`--rare 0`); knobs reach the renders through GRID_PARAMS (the tool drops PUHUJA_PARAMS). After the merge with French, the coda ʁ as French's lowered ʁ̞ (DE_R_LOWERED 1) took the 2000 frequent words from 47.8 to 50.4 % (4032/8000 draws, every voice and patch size up, about 2 sd).
+
+Settings checked again on frequent and rarer words, 2026-12-30, on d0492a8: `dict_rank_lang.py --lang xx --top 2000 --rare 1000
+--seed 1` and `--seed 2` (--procs 4; the setting through GRID_PARAMS), so 16000 draws of frequent and 8000 of rarer words for
+each variant. Arabic: `--words` with the 793 words of its two lists, seeds 1-4. The same words are compared with and without the
+setting; the error is one standard error over the words, as a word's draws are not independent. Difference in points:
+
+| Setting tried (default) | Frequent | Rarer |
+|---|---|---|
+| IT_ASPIRATE 0 (1) | +1.9 +- 0.5 | +2.6 +- 0.5 |
+| FR_ASPIRATE 1 (0) | -5.4 +- 0.4 | -3.7 +- 0.5 |
+| DE_R_TRILL 0 (2) | -2.8 +- 0.4 | -1.7 +- 0.4 |
+| DE_R_LOWERED 0 (1) | +0.9 +- 0.3 | +1.3 +- 0.3 |
+| AR_ASPIRATE 0 (1), both lists | +0.1 +- 0.2 | |
+
+So the recognizer no longer prefers an aspirated Italian p t k; the default waits for a listening test. Arabic keeps its aspirated
+t k for the phonetics, not for a score. The levels themselves have fallen since the 2026-12-08 figures in this file: German
+frequent / rarer 33.9 / 18.2 %, French 35.6 / 19.9 %, Arabic about 6 % (Italian 66.7 / 41.0 % has not). The binary of 2026-12-08
+still gets 50.7 % for German today, so it is the voice, not the test; German fell between 2026-12-10 (53.9 %) and 2026-12-19
+(15.5 %). The cause is not found yet, and comparisons of settings may change when it is. A word that the reader has no sounds for
+(German "ts") counts as not heard; before, it stopped the test.
 
 Spanish and Portuguese (`--lang es`, `--lang pt`; rule readers, lang_iberian.cc), 2026-12-08: there is no
 dict/freq list for them yet, so the test ran with `--words` on the 400 most frequent letter-only words of

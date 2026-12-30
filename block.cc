@@ -11,10 +11,10 @@
 #include "filters.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 
 namespace puhuja {
 namespace {
@@ -86,6 +86,10 @@ constexpr float kZetaCover[L] = {0.1f, 0.6f}, kZetaBody = 0.1f;
 // (3.0 and kKappa 0.5 together, 2026-10-31: closed 0.32-0.40 of the cycle, open area
 // to 0.09 cm^2, mean flow 60-90 cm^3/s on a sentence, as the grid; at the grid's
 // 0.43 and kappa 1 the closure was 0.15-0.25, the area 0.3-0.7, the flow 3 x.)
+// (Those are the hand-set values. The fitted ones below, measured 2026-12-30 with BLOCK_TRACE on three paragraphs of
+// Kennedy: closed 0.35 of the cycle in the male, 0.27 in the female; the open area's peak 0.20 and 0.08 cm^2 on the mean,
+// 0.56 and 0.29 at most; mean flow 200 and 99 cm^3/s. With kKappa 0.5 and the rest as fitted: closed 0.27 and 0.31, flow
+// 120 and 45. A stop's closure is the tract's, line.cc; the folds stand open in it, and this contact plays no part.)
 const float kZetaClosed = param("BLOCK_ZCLOSED", 1.061f) /* cost 0.0342462691864234 block8-w15-us5-mf */;
 constexpr float kCollision = 3.0f;  // collision stiffness / cover stiffness
 // The share of the air pressure on a cover's surface that drives it (1: the
@@ -164,14 +168,51 @@ void neighbourMean(const A& x, float (&mean)[D][L][N]) {
   zeroAnchors(mean);
 }
 
-__attribute__((noinline)) void traceLine(unsigned mask, float flow, float area) {
-  static FILE* trace = [] {
+// BLOCK_TRACE's file and, over the steps of one voice, the figures of its glottal cycles (closing to closing, 20 ms at
+// most, so that pauses and breaths do not count): the closed share, the peak open area and the mean flow.
+struct Trace {
+  FILE* file = nullptr;
+  std::mutex lock;
+  unsigned steps = 0;
+  bool open = false;
+  double time = 0, shut = 0, volume = 0, peak = 0;               // of the cycle under way (s, s, cm^3, cm^2)
+  double cycles = 0, closedSum = 0, peakSum = 0, peakMax = 0, voicedTime = 0, voicedVolume = 0;
+  Trace() {
     const char* f = std::getenv("BLOCK_TRACE");
-    return f ? std::fopen(f, "w") : nullptr;
-  }();
-  static std::atomic<int> traceCount{0};
-  if (trace && ((traceCount.fetch_add(1, std::memory_order_relaxed) + 1) & 3) == 0)
-    std::fprintf(trace, "%u\t%.1f\t%.5f\n", mask, flow, area);
+    file = f ? std::fopen(f, "w") : nullptr;
+  }
+  ~Trace() {
+    if (!file) return;
+    if (cycles > 0)
+      std::fprintf(file, "# %.0f cycles: closed %.3f of the cycle, open area's peak %.4f cm^2 on the mean and %.4f at most, mean flow %.1f cm^3/s\n",
+                   cycles, closedSum / cycles, peakSum / cycles, peakMax, voicedVolume / voicedTime);
+    std::fclose(file);
+  }
+  void step(unsigned mask, float flow, float area, float h) {
+    const std::lock_guard<std::mutex> hold(lock);
+    if ((++steps & 3) == 0) std::fprintf(file, "%u\t%.1f\t%.5f\n", mask, flow, area);
+    const bool now = area > 0;
+    if (open && !now) {
+      if (time > 0 && time < 0.02) {
+        ++cycles;
+        closedSum += shut / time;
+        peakSum += peak;
+        peakMax = std::max(peakMax, peak);
+        voicedTime += time;
+        voicedVolume += volume;
+      }
+      time = shut = volume = peak = 0;
+    }
+    open = now;
+    time += h;
+    if (!now) shut += h;
+    volume += flow * h;
+    peak = std::max(peak, static_cast<double>(area));
+  }
+};
+__attribute__((noinline)) void traceLine(unsigned mask, float flow, float area, float h) {
+  static Trace trace;
+  if (trace.file) trace.step(mask, flow, area, h);
 }
 
 }  // namespace
@@ -421,8 +462,8 @@ float BlockFolds::step(float h, const VocalFolds::Input& in) {
     aNew += std::max(aPost[i], 0.0f);
   }
   // Debug: BLOCK_TRACE=file writes, once per output sample (every 4th step),
-  // the open-segment mask, the flow and the membranous area.
-  traceLine(openMask_, uSum_, aNew);
+  // the open-segment mask, the flow and the membranous area, and at the end the figures of the glottal cycles.
+  traceLine(openMask_, uSum_, aNew, h);
   const bool open = aNew > 0;
   if (wasOpen_ && !open) {
     closedNow_ = true;
