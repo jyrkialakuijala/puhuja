@@ -1674,6 +1674,14 @@ void ayEndShape(TractShape* sh) {
 float enThWordX(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_X", 0.92f); return k(female); }
 float enThWordFric(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_FRIC", 0.4f); return k(female); }
 
+// The voiced hiss of a spoken English ʤ that begins a word inside a phrase: the glottis at its release (cm^2; < 0: LINE_JH_AG), the hiss
+// threshold (jet Re x) and the hiss gain (x) that a hiss under voiced folds needs, as for the z (LINE_EN_Z_AG). On for the male: his voice fell
+// 20-25 dB under a natural reading's in the closure and the hiss, heard as ʧ ("jet" as "chet"). After "say", 32 words, 16 of them
+// unseen: 22 -> 31. With the folds alone (no HISS) it was heard as dj; at 0.17 cm^2 the voice stops again. Hers was right already.
+float enJhWordAg(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_AG", -1.0f); return k(female); }
+float enJhWordRe(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_RE", 6.0f); return k(female); }
+float enJhWordHiss(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_HISS", 4.5f); return k(female); }
+
 // Where a consonant constricts the line (share of the tract's length).
 float linePlaceOf(Ph ph) {
   switch (ph) {
@@ -10560,6 +10568,7 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
   if (chInit_ && fs.ms > 0 && kChiFlen != 1.0f) fs.ms *= kChiFlen;
   const double tf0 = timeline_;
   emit(Token{fric, false, false, 0, false, kNoPitch, fs}, next);
+  if (tok.ph == Ph::JH && jhPos_ == 1 && english_ && !sungPhrase_ && tok.wordStart && enJhWordAg(female_) >= 0) fricCsRe_ = true;  // (the next sound takes the threshold back)
   // LINE_JH_*_ZAG (< 0: off): the glottis moves to this area LINE_JH_ZAG_AT of the way through the frication (the
   // release opened it to LINE_JH_AG for the whole ʒ part): the reference's medial and final ʤ voice again before the vowel.
   static const float kLineJhZagAt = param("LINE_JH_ZAG_AT", 0.5f);
@@ -12492,6 +12501,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (tract_ == Tract::Line && tok.ph == Ph::JH && kLineJhAg >= 0) {
       rel.ag = jhPos_ >= 0 && kLineJhPosAg[jhPos_] >= 0 ? kLineJhPosAg[jhPos_]
              : jhPos_ == 0 && kJhInitFricAg >= 0 ? kJhInitFricAg : kLineJhAg;  // (half-devoiced ʤ)
+      if (jhPos_ == 1 && english_ && !sungPhrase_ && tok.wordStart && enJhWordAg(female_) >= 0) rel.ag = enJhWordAg(female_);
     }
     // (LINE_JH_H_AG; < 0: as above) the male voice's glottis for the release of a j before an h: at LINE_JH_AG 0.40 its
     // hiss ran voiceless into the h ("huge horse": 80-1000 Hz at -31 dB under the hiss; before a vowel -8..-13, a reference reading
@@ -12876,6 +12886,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const float kJhHRelFric = param("LINE_JH_H_REL_FRIC", 7.0f);
     if (tok.ph == Ph::JH && !female_ && jhNextH_ && kJhHRelFric >= 0) rel.lineFricMul = kJhHRelFric;
     if (tok.ph == Ph::JH && jhPos_ >= 0) rel.lineFricMul *= kLineJhPosFric[jhPos_];  // (LINE_JH_INIT_FRIC ...)
+    if (tok.ph == Ph::JH && jhPos_ == 1 && english_ && !sungPhrase_ && tok.wordStart && enJhWordAg(female_) >= 0)
+      rel.lineFricMul *= enJhWordHiss(female_), rel.lineFricReMul = enJhWordRe(female_);
     if (tok.ph == Ph::JH && jhPos_ >= 0) jhRelFric_ = rel.lineFricMul;  // (LINE_JH_RAMP_MS, LINE_JH_DECAY)
     if (tok.ph == Ph::JH && jhPos_ >= 0 && kLineJhRampMs > 0) rel.lineFricMul *= kLineJhRamp0;
   }
