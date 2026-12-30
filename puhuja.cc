@@ -10945,8 +10945,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const bool pvInit = tract_ == Tract::Line && tok.ph == Ph::P && tok.wordStart && next && isVowel(*next);
   // ... and his before a vowel there (LINE_EN_PV_START 0: off): the lips' pop was 30 dB weaker than in natural readings and the voice
   // came 10-20 ms too soon ("pet"): the pop x _POP (for LINE_PV_REL_FRIC), the breath held x _VOT (for LINE_PV_VOT).
-  static const VoiceKnob kEnPvStart("LINE_EN_PV_START", 0.0f);
-  static const float kEnPvPop = param("LINE_EN_PV_START_POP", 60.0f), kEnPvVot = param("LINE_EN_PV_START_VOT", 1.1f);
+  // Hers with a softer pop (20): at 60 it was heard as a t.
+  static const VoiceKnob kEnPvStart("LINE_EN_PV_START", 0.0f), kEnPvPop("LINE_EN_PV_START_POP", 60.0f);
+  static const float kEnPvVot = param("LINE_EN_PV_START_VOT", 1.1f);
   const bool enPvStart = pvInit && english_ && !sungPhrase_ && prevWasPause_ && kEnPvStart(female_) > 0;
   const bool kvInit = tract_ == Tract::Line && tok.ph == Ph::K && tok.wordStart && next && isVowel(*next);
   const bool kvBack = kvInit && (*next == Ph::O || *next == Ph::U || *next == Ph::UH || *next == Ph::AO || *next == Ph::AH ||
@@ -12976,7 +12977,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kPl2RelFricT = param("LINE_PL2_REL_FRIC_T", 0.9311134f), kPl2RelFricK = param("LINE_PL2_REL_FRIC_K", 1.0f);
   const float pl2RelMul = !pl2Ctx ? 1.0f : tok.ph == Ph::T ? kPl2RelFricT : tok.ph == Ph::K ? kPl2RelFricK : 1.0f;
   const float relFric = pl2RelMul * (tok.ph == Ph::K ? ((!next || nextIsPause) && kLineKFinalRelFric >= 0 ? kLineKFinalRelFric : kRelFricNf)
-                        : tok.ph == Ph::P ? (enPlStart ? kEnPlPop : enPlPop ? kEnPlPopOnly(female_) : plInit && kPlRelFric >= 0 ? kPlRelFric : enPvStart ? kEnPvPop : pvInit && kPvRelFric >= 0 ? kPvRelFric : kLinePRelFric) : tok.ph == Ph::T ? ((!next || nextIsPause) && kLineTFinalRelFric >= 0 ? kLineTFinalRelFric : tvInit && kTvRelFric >= 0 ? kTvRelFric : kLineTRelFric) : 1.0f);
+                        : tok.ph == Ph::P ? (enPlStart ? kEnPlPop : enPlPop ? kEnPlPopOnly(female_) : plInit && kPlRelFric >= 0 ? kPlRelFric : enPvStart ? kEnPvPop(female_) : pvInit && kPvRelFric >= 0 ? kPvRelFric : kLinePRelFric) : tok.ph == Ph::T ? ((!next || nextIsPause) && kLineTFinalRelFric >= 0 ? kLineTFinalRelFric : tvInit && kTvRelFric >= 0 ? kTvRelFric : kLineTRelFric) : 1.0f);
   const bool relFricOn = tract_ == Tract::Line && relFric != 1.0f && !unreleased && !(next && info(*next).cls == Cls::Fricative);
   const bool nasalBurst = nasalVel && kNasalStopBurst != 1.0f && !relFricOn && !(next && info(*next).cls == Cls::Fricative);
   if (relFricOn) rel.lineFricMul = relFric;
