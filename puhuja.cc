@@ -7859,7 +7859,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
               };
               Ph lp = Ph::Count, ln = Ph::Count;
               TractShape o;
-              const float mp = prevWasPause_ ? 0.0f : kFullMix * kFullP * share(lastPh_, &lp), mn = next ? kFullMix * share(*next, &ln) : 0.0f;
+              // An English front vowel keeps its own shape before an l (LINE_EN_IY_L_COLOUR, LINE_EN_EH_L_COLOUR: the share of the
+              // colour left to iː / ɛ): half way into the l from its start, "deal" was "dool" (F1 / F2 400 / 1630, natural
+              // readings 270 / 2200) and "bell" "bowl".
+              static const float kIyLColour = param("LINE_EN_IY_L_COLOUR", 0.0f), kEhLColour = param("LINE_EN_EH_L_COLOUR", 0.0f);
+              const float frontL = !english_ || sungPhrase_ || !next || *next != Ph::L ? 1.0f : tok.ph == Ph::I ? kIyLColour : tok.ph == Ph::EH ? kEhLColour : 1.0f;
+              const float mp = prevWasPause_ ? 0.0f : kFullMix * kFullP * share(lastPh_, &lp), mn = next ? kFullMix * share(*next, &ln) * frontL : 0.0f;
               if (mp > 0 && lineShapeOf(lp, &o)) shD = lineShapeMix(shD, o, std::min(mp, 1.0f));
               if (mn > 0 && lineShapeOf(ln, &o)) shD = lineShapeMix(shD, o, std::min(mn / (1.0f + mp), 1.0f));
             }
@@ -7907,7 +7912,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
                 // TRANS_ANT_L: the l's locus (0: ɪ's shape, as before; 1: ʊ's, 2: o's, 3: none): the English coda l is dark (F2
                 // falls into it: a reference reading's vowel ends 34 cents off its middle before an l; toward ɪ puhuja's fell 21 -> 8).
                 static const int kAntL = static_cast<int>(param("TRANS_ANT_L", 1.0f));
-                const Ph locL = n != Ph::L || kAntL == 0 ? loc : kAntL == 1 ? Ph::UH : kAntL == 2 ? Ph::O : Ph::Count;
+                // An English front vowel before an l without that anticipation (LINE_EN_L_NO_ANT: 1 iː, 2 ɛ, 4 ɪ and eɪ's end, summed).
+                static const int kLNoAnt = static_cast<int>(param("LINE_EN_L_NO_ANT", 3.0f));
+                const int frontBit = tok.ph == Ph::I ? 1 : tok.ph == Ph::EH ? 2 : tok.ph == Ph::IH ? 4 : 0;
+                const bool noAnt = n == Ph::L && english_ && !sungPhrase_ && (kLNoAnt & frontBit);
+                const Ph locL = noAnt ? Ph::Count : n != Ph::L || kAntL == 0 ? loc : kAntL == 1 ? Ph::UH : kAntL == 2 ? Ph::O : Ph::Count;
                 const Ph loc2 = n == Ph::L ? locL : loc != Ph::Count ? loc : kAntGl > 0 && n == Ph::W ? Ph::O : kAntGl > 0 && n == Ph::J ? Ph::I
                                 : kAntVel > 0 && (n == Ph::K || n == Ph::G || n == Ph::NG) ? Ph::U : Ph::Count;
                 TractShape o;
