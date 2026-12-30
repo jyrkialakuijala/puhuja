@@ -5174,6 +5174,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
                     : tok.ph == Ph::W ? kWA : tok.ph == Ph::J ? kJA : 1.0f;
     if (m != 1.0f) e.ac *= m;
   }
+  // An English j that begins a word after a vowel ("the yacht"): its palatal gap x LINE_EN_VJ_AC. Hers dipped 10 dB under the vowels
+  // beside it (natural readings 5-7) and was heard as l or n: right in 1 -> 13 of 18 words with the gap three times as wide.
+  static const VoiceKnob kEnVjAc("LINE_EN_VJ_AC", 1.0f);
+  if (tract_ == Tract::Line && e.ac > 0 && tok.ph == Ph::J && english_ && !sungPhrase_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_) e.ac *= kEnVjAc(female_);
   // (LIQ agent31, lab; 0: off) the source shelf's dB x (1 + this) through an ɹ (LIQ_R_SHELF; coda LIQ_RC_SHELF, < 0: the
   // same) or l (LIQ_L_SHELF, coda LIQ_LC_SHELF): a reference reading's ɹ core is 5-10 dB brighter (2.5-6 kHz re 0-1 kHz, re its vowel).
   if (tract_ == Tract::Line) {
@@ -5251,6 +5255,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // rises; the reference voiced at -13..-18 from its first 10 ms), medial 16 %, final 27 %. LINE_V_FRIC_INIT / _MED / _FINAL
   // x the v's hiss gain, LINE_V_AC_INIT / _MED / _FINAL x its slit, LINE_V_AG_INIT / _FINAL its glottis (< 0: LINE_AG_V).
   vAfterFric_ = false;
+  static const VoiceKnob kEnVvAg("LINE_EN_VV_AG", -1.0f), kEnVvFric("LINE_EN_VV_FRIC", 3.3046407f), kEnVvRe("LINE_EN_VV_RE_SCALE", 30.0f);
+  const bool enVv = tract_ == Tract::Line && tok.ph == Ph::VV && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_ &&
+                    next && isVowel(*next) && kEnVvAg(female_) >= 0;
   if (tract_ == Tract::Line && tok.ph == Ph::VV) {
     static const float kVFricInit = param("LINE_V_FRIC_INIT", 0.62294864f), kVFricMed = param("LINE_V_FRIC_MED", 0.9448529f),
                        kVFricFinal = param("LINE_V_FRIC_FINAL", 0.5297017f), kVAcInit = param("LINE_V_AC_INIT", 0.93422099f),
@@ -5273,6 +5280,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (am != 1.0f && e.ac > 0) e.ac *= am;
     if (prevWasPause_ && kVAgInit >= 0) aero.ag = kVAgInit;
     else if (vFinal && kVAgFinal >= 0) aero.ag = kVAgFinal;
+    // An English v that begins a word after a vowel ("the vest"; < 0: off): its glottis LINE_EN_VV_AG (cm^2), the hiss gain
+    // LINE_EN_VV_FRIC and the Re scale LINE_EN_VV_RE_SCALE (below). Her folds, parted wider than the gap at the lip, stopped: heard f.
+    // Closer than 0.16 they swing as in natural readings, but the hiss is gone: heard m, l or b (0 of 10 words).
+    if (enVv) {
+      aero.ag = kEnVvAg(female_);
+      if (e.lineFricMul > 0) e.lineFricMul *= kEnVvFric(female_);
+    }
   }
   // (VFRIC-INITIAL agent17 round O, lab; 1: off) a phrase-initial z's hiss gain and slit, as LINE_V_FRIC_INIT / _AC_INIT.
   { static const float kZFricInit = param("LINE_Z_FRIC_INIT", 1.0f), kZAcInit = param("LINE_Z_AC_INIT", 1.0f);
@@ -5433,7 +5447,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // word's peak in every position (a male reference voice -14..-30), a hiss-less dip the word test hears as b (419 of 830 substitutions).
   static const float kLineVReScale = param("LINE_V_RE_SCALE", 2.3271442f);
   if (tract_ == Tract::Line && kLineVReScale != 1.0f) {
-    if (tok.ph == Ph::VV) e.lineFricReMul = vAfterFric_ ? 1.0f : kLineVReScale;
+    if (tok.ph == Ph::VV) e.lineFricReMul = vAfterFric_ ? 1.0f : enVv ? kEnVvRe(female_) : kLineVReScale;
     else if (lastPh_ == Ph::VV && e.lineFricReMul < 0) e.lineFricReMul = 1.0f;
   }
   // LINE_V_RE_SMOOTH (V agent, round F; 0: off; the envelope of LINE_NOISE_RE_ENV_MS, or LINE_V_RE_ENV_MS through the v alone):
