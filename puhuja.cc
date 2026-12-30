@@ -6733,7 +6733,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
       const LiqShape& q = female_ ? (tok.ph == Ph::RR ? (liqCoda ? kRCF : kRF) : tok.ph == Ph::L ? (liqCoda ? kLCF : kLF) : tok.ph == Ph::W ? kWF : kJF)
                                   : tok.ph == Ph::RR ? (liqCoda ? kRC : kR) : tok.ph == Ph::L ? (liqCoda ? kLC : kL) : tok.ph == Ph::W ? kW : kJ;
       TractShape o;
-      if (q.mix != 0.0f && lineShapeOf(static_cast<Ph>(q.row), &o)) sh = lineShapeMix(sh, o, q.mix);
+      // The spoken English w's mix (< 0: LIQ_W_MIX / LIQ_F_W_MIX): 0, as the female's. Half way toward ʊ the male's was heard as an l
+      // in sentences ("say way" -> lay): w right 11 -> 28 of 32.
+      static const VoiceKnob kEnWMix("LINE_EN_W_MIX", 0.0f);
+      const float mixQ = tok.ph == Ph::W && english_ && !sungPhrase_ && kEnWMix(female_) >= 0 ? kEnWMix(female_) : q.mix;
+      if (mixQ != 0.0f && lineShapeOf(static_cast<Ph>(q.row), &o)) sh = lineShapeMix(sh, o, mixQ);
       if (q.lipA != 1.0f) sh.aLip *= q.lipA;
       if (q.lipL != 1.0f) sh.lLip *= q.lipL;
       if (q.aph != 1.0f) sh.aPharynx *= q.aph;
@@ -10979,7 +10983,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   if (englishGD && tok.ph == Ph::G && tok.shape.gctx == 1 && kGiDevoice >= 0) pi.closureAg = kAgVoice + kGiDevoice * (kAgOpen - kAgVoice);  // (LINE_GI_DEVOICE)
   const bool dInit = tract_ == Tract::Line && tok.ph == Ph::D && tok.shape.dctx == 6;  // (LINE_DI_*: a word-initial d before a vowel)
   const bool dMed = tract_ == Tract::Line && tok.ph == Ph::D && tok.shape.dctx == 1 && !tok.shape.flap;  // (LINE_DM_*, above)
-  if (englishGD && dInit && kDiDevoice >= 0) pi.closureAg = kAgVoice + kDiDevoice * (kAgOpen - kAgVoice);  // (LINE_DI_DEVOICE)
+  // A spoken English word-initial d before a vowel (< 0: LINE_DI_DEVOICE / LINE_DI_REL_RE): the opening of the folds in its closure
+  // (0 voice .. 1 open), and the Re scale of its release. The female's 0.6 and 8: her voicing before the release was heard as an n or
+  // ð at the start of a sentence (d right 3 -> 13 of 16 unseen words; single unseen words 96 -> 141 of 150).
+  static const VoiceKnob kEnDiDevoice("LINE_EN_DI_DEVOICE", -1.0f), kEnDiRelRe("LINE_EN_DI_REL_RE", -1.0f);
+  const float diDevoice = english_ && !sungPhrase_ && kEnDiDevoice(female_) >= 0 ? kEnDiDevoice(female_) : kDiDevoice;
+  const float diRelRe = english_ && !sungPhrase_ && kEnDiRelRe(female_) >= 0 ? kEnDiRelRe(female_) : kDiRelRe;
+  if (englishGD && dInit && diDevoice >= 0) pi.closureAg = kAgVoice + diDevoice * (kAgOpen - kAgVoice);  // (LINE_DI_DEVOICE)
   static const float kVlGDevoice = param("LINE_VL_G_DEVOICE", -1.0f);  // (VELAR-L agent15 round N, lab; < 0: off) an initial gl gɹ's
   if (englishGD && vlG && kVlGDevoice >= 0) pi.closureAg = kAgVoice + kVlGDevoice * (kAgOpen - kAgVoice);
   // (CL-INIT agent20 round R, lab; < 0: off) a word-initial dɹ's closure glottis, as LINE_DI_DEVOICE (0: voiced, 1: open).
@@ -12705,8 +12715,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kPlRe = param("LINE_PL_RE", -1.0f);
   const bool plRe = plInit && kPlRe >= 0 && !unreleased;
   if (plRe) rel.lineFricReMul = kPlRe;
-  const bool diRe = ((dInit && kDiRelRe >= 0) || (dMed && kDmRelRe >= 0)) && !unreleased;  // (LINE_DI_REL_RE, LINE_DM_REL_RE)
-  if (diRe) rel.lineFricReMul = dInit ? kDiRelRe : kDmRelRe;
+  const bool diRe = ((dInit && diRelRe >= 0) || (dMed && kDmRelRe >= 0)) && !unreleased;  // (LINE_DI_REL_RE, LINE_DM_REL_RE)
+  if (diRe) rel.lineFricReMul = dInit ? diRelRe : kDmRelRe;
   // (FEM agent32 round AD, lab; < 0: off) LINE_D_REL_RE_CS_F / LINE_B_REL_RE_CS_F: the female's d / b release jet as if this x
   // faster for LINE_G_REL_RE_MS in connected speech (her d's release stays under the critical Reynolds number: the
   // frication gain LINE_D_BURST_CS moves nothing; a female voice's d bursts peak 16 dB over the vowels' 2-8 kHz, hers 0).
