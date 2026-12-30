@@ -8301,7 +8301,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
     static const VoiceKnob kThLinkAsp("LINE_EN_TH_LINK_ASP", -1.0f);
     const bool thLink = tok.ph == Ph::TH && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next);
     const float thAsp = thLink && kThLinkAsp(female_) >= 0 ? kThLinkAsp(female_) : kLineThAsp;
-    if (tract_ == Tract::Line && tok.ph == Ph::TH && thAsp != 1.0f) { e.lineAspMul = thAsp; lineHAsp_ = true; } }
+    if (tract_ == Tract::Line && tok.ph == Ph::TH && thAsp != 1.0f) { e.lineAspMul = thAsp; lineHAsp_ = true; }
+    // (LINE_EN_F_LINK_ASP: likewise for an English f that ends a word before a vowel, in sentences; < 0: as other f)
+    static const VoiceKnob kFLinkAsp("LINE_EN_F_LINK_ASP", -1.0f);
+    if (tract_ == Tract::Line && tok.ph == Ph::F && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next) &&
+        kFLinkAsp(female_) >= 0) { e.lineAspMul = kFLinkAsp(female_); lineHAsp_ = true; } }
   // (F-INIT agent26, lab; 1: off) the word-initial f's glottal hiss x LINE_FI_ASP (as θ's above): the reference's initial f
   // carries more below 1 kHz (0.3-1 kHz -19 dB re its total, a male reference voice; puhuja -26) - breath under the lip slit's band.
   { static const float kFiAsp = param("LINE_FI_ASP", 1.011598f);
@@ -10339,6 +10343,21 @@ void Synth::emit(const Token& tok, const Ph* next) {
       Event early{std::max(e.t - thAbLead * ms, phonemeStart_ + 1.0)};
       early.ag = e.ag;
       early.agMs = e.agMs;
+      e.ag = -1;
+      addEventAt(early);
+    }
+  }
+  // LINE_EN_F_LINK_AB_LEAD_MS (0: off): the same for an English f that ends a word before a vowel ("the leaf is"), in sentences:
+  // the lip shut before her folds opened, a silent dip of 40 ms between the vowel and the hiss: "leaf" heard "leatf", "roof" "roomf".
+  {
+    static const VoiceKnob kFLinkAbLead("LINE_EN_F_LINK_AB_LEAD_MS", 0.0f);
+    const float lead = tok.ph == Ph::F ? kFLinkAbLead(female_) : 0.0f;
+    if (tract_ == Tract::Line && lead > 0 && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next) &&
+        isVowel(lastPh_) && !prevWasPause_ && e.ag >= 0) {
+      Event early{std::max(e.t - lead * ms, phonemeStart_ + 1.0)};
+      early.ag = e.ag;
+      early.agMs = e.agMs;
+      if (e.lineAspMul >= 0) early.lineAspMul = e.lineAspMul;  // (LINE_EN_F_LINK_ASP: its breath fills the gap)
       e.ag = -1;
       addEventAt(early);
     }
