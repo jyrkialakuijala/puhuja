@@ -138,6 +138,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_JI_TO@f", 1.15f},
     {"LINE_EN_N_WORD_X@f", 0.87f},
     {"LINE_EN_PL_START@m", 1.0f},
+    {"LINE_EN_PL_START_POP_ONLY@f", 20.0f},
     {"LINE_EN_PV_START@m", 1.0f},
     {"LINE_EN_K_LIQ_START_VOT@m", 2.0f},
     {"LINE_GI_X_BACK@f", 0.60f},  // 2026-12-30: with the next two, her word-initial g on unseen words: after "say" 8 -> 16 of 16, after a sentence 12 -> 15
