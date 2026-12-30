@@ -164,6 +164,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_K_WORD_ASP_CS@m", 8.0f},
     {"LINE_EN_K_WORD_BURST_A_CS@f", 0.12f},
     {"LINE_EN_JH_WORD_AG@m", 0.15f},
+    {"LINE_EN_JH_WORD_FLEN@m", 0.8f},
+    {"LINE_EN_JH_WORD_HISS@m", 10.0f},
     {"LINE_EN_JI_TO@f", 1.15f},
     {"LINE_EN_N_WORD_X@f", 0.87f},
     {"LINE_EN_PL_START@m", 1.0f},
