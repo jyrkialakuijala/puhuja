@@ -747,6 +747,13 @@ const float kVelumScale = param("LINE_VELUM", 6.5493828f) /* cost 1814 run1-phon
 // perhaps 3 cm, than the mouth tract"); anatomical values 12-12.5 cm would
 // make it 4-4.6 cm longer.
 const float kNasalLength = param("LINE_NASAL_CM", 10.5f);
+// The jaw closes the teeth for the sibilants whose place is past these shares of the tract's length (nothing below the first, all above
+// the second).
+const float kSibTeethX0 = param("LINE_SIB_TEETH_X0", 0.80f), kSibTeethX1 = param("LINE_SIB_TEETH_X1", 0.845f);
+// The hiss at the glottis follows the air's own flow over the whole opening, the posterior chink included (setGlottalJet). 0: the
+// flow after the source's gain and shelves over the membranous opening alone, which hissed most while the folds were shut: the
+// gain leaves 0.4 x the mean flow there and the area is at its floor.
+const bool kAspJet = param("LINE_ASP_JET", 1.0f) > 0;
 const float kReynoldsCrit = param("LINE_RE_CRIT", 1400.0f);  // 1800 until 2026-11-06: the voiced z's jet (Re 800-1600) never hissed, "is" heard as "in"; 1400 with LINE_AG_Z 0.16, LINE_Z_AC 1 (zA): word test 801 -> 853, Jyrki "sounded good"
 const float kFricA0 = param("LINE_FRIC_A0", 0.10797145f);  // the frication source at full strength below this constriction area (cm^2; the widest slit, ð, is 0.084) ...
 const float kFricA1 = param("LINE_FRIC_A1", 0.2240549f) /* cost 1814 run1-phon_err */;  // ... and silent above this (the approximants: 0.25-0.35; at 0.3 the r after a vowel, 0.25 cm^2, still hissed +17 dB)
@@ -1108,7 +1115,7 @@ void VocalTractLine::init(float fs, float nasalScale) {
   hissFillNow_ = hissFill_;
   fricReMulNow_ = fricReMul_;
   expandShare_ = expandPc_ = expandLast_ = 0;
-  lpNoise_ = lpNoise2_ = noiseHp1_ = noiseHp2_ = aspHpState_ = 0;
+  lpNoise_ = lpNoise2_ = lpNoiseG_ = lpNoiseG2_ = noiseHp1_ = noiseHp2_ = aspHpState_ = 0;
   for (float& s : aspHpMore_) s = 0;
   for (float& s : stG_) s = 0;
   for (float& s : stF_) s = 0;
@@ -1377,7 +1384,7 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
       if (ch.x >= 0) {
         minAc = std::min(minAc, ch.ac);
         wAntTeeth = std::max(wAntTeeth, sstep(0.92f, 0.945f, ch.x) * (1.0f - sstep(0.15f, 0.50f, ch.ac)));
-        wSibTeeth = std::max(wSibTeeth, sstep(0.84f, 0.89f, ch.x) * (1.0f - sstep(0.915f, 0.94f, ch.x)) *
+        wSibTeeth = std::max(wSibTeeth, sstep(kSibTeethX0, kSibTeethX1, ch.x) * (1.0f - sstep(0.915f, 0.94f, ch.x)) *
                                             (1.0f - sstep(0.08f, 0.25f, ch.ac)) * (1.0f - 0.7f * rRound_));
       }
     }
@@ -1415,7 +1422,7 @@ void VocalTractLine::setShapeAreas(std::vector<float> a, float length, float x, 
     const float acH = humpAc_;
     const float depth = 1.0f - std::clamp((acH - 0.7f) / 0.3f, 0.0f, 1.0f);
     wAntTeeth = x >= 0.0f ? sstep(0.92f, 0.945f, x) * (1.0f - sstep(0.15f, 0.50f, acH)) : 0.0f;
-    const float wSibTeeth = x >= 0.0f ? sstep(0.84f, 0.89f, x) * (1.0f - sstep(0.915f, 0.94f, x)) *
+    const float wSibTeeth = x >= 0.0f ? sstep(kSibTeethX0, kSibTeethX1, x) * (1.0f - sstep(0.915f, 0.94f, x)) *
                                             (1.0f - sstep(0.08f, 0.25f, acH)) * (1.0f - 0.7f * rRound_)
                                       : 0.0f;
     applyTeeth(wAntTeeth, wSibTeeth);
@@ -1624,7 +1631,7 @@ float VocalTractLine::substep(float u0) {
       *lp = 1.0f - std::exp(kM2PiL * std::min(std::max(lpr * fc, lpMin), 40000.0f) * dt_);
       return 1.0f - std::exp(kM2PiL * fc * dt_);
     };
-    stAlphaG_ = alphaOf(u0, glotArea_, kGlottisLength, &stLpG_, 0, 1, glotSlitScale_, puffLpr_ > 0 ? puffLpr_ : kGlottalLpRatio > 0 ? kGlottalLpRatio : kNoiseLpRatio, kGlottalLpMin, &stLogFcG_,
+    stAlphaG_ = alphaOf(kAspJet ? jetFlow_ : u0, kAspJet ? jetArea_ : glotArea_, kGlottisLength, &stLpG_, 0, 1, glotSlitScale_, puffLpr_ > 0 ? puffLpr_ : kGlottalLpRatio > 0 ? kGlottalLpRatio : kNoiseLpRatio, kGlottalLpMin, &stLogFcG_,
                         kNoiseStSmoothGMs >= 0 ? kNoiseStSmoothGMs : kNoiseStSmoothMs, aspActive_, 0, 0);
     if (noiseK_ >= 0) stAlphaF_ = alphaOf(oral_.flowAt(noiseKc_), oral_.areaAt(noiseKc_), kSlitWidth, &stLpF_, jetD_, jetMix_, slitScale_, fricLpr_ > 0 ? fricLpr_ : kNoiseLpRatio, 0, &stLogFcF_,
                                          jetSmoothMs_ >= 0 ? jetSmoothMs_ : kNoiseStSmoothFMs >= 0 ? kNoiseStSmoothFMs : kNoiseStSmoothMs, fricActive_, jetFcMin_, jetFcMax_);
@@ -1644,7 +1651,16 @@ float VocalTractLine::substep(float u0) {
   // tract-filtered low part dominated, a "gr-hu" (Jyrki 2026-11-05).
   static const bool stPreLpG = param("LINE_NOISE_ST_PRELP_G", 1.0f) > 0;
   static const float stGainG = param("LINE_NOISE_ST_PRELP_GAIN_G", 1.0f);
-  const float stSrcG = stPreLp && !stPreLpG ? stGainG * white : stSrc;
+  float stSrcG = stPreLp && !stPreLpG ? stGainG * white : stSrc;
+  // The glottis's jet and the constriction's are two flows 0.15 m apart, statistically independent: each has its own random
+  // stream, so that their powers add. From one stream the two hisses interfered, a comb over the spectrum (LINE_NOISE_OWN_G 0).
+  static const bool ownG = param("LINE_NOISE_OWN_G", 1.0f) > 0;
+  if (ownG && aspGain_ > 0) {
+    const float whiteG = rngG_.uniform();
+    lpNoiseG_ += aaNoise_ * (whiteG - lpNoiseG_);
+    lpNoiseG2_ += aaNoise_ * (lpNoiseG_ - lpNoiseG2_);
+    stSrcG = !stPreLp ? whiteG : stPreLpG ? stPreGain * lpNoiseG2_ : stGainG * whiteG;
+  }
   auto band = [&](float* s, float a, float lp, float src) {  // s: 2 low-pass then 2 high-pass states
     s[0] += lp * (src - s[0]);
     s[1] += lp * (s[0] - s[1]);
@@ -1662,8 +1678,9 @@ float VocalTractLine::substep(float u0) {
     // after a p t k (a crescendo into the vowel; goog's decays). x
     // LINE_GLOT_RE_SLIT as a scale (the threshold is then LINE_RE_CRIT / it).
     static const float reSlit = param("LINE_GLOT_RE_SLIT", 0.0f);
-    const float re = reSlit > 0 ? reSlit * kReSlitFactor * std::fabs(u0)
-                                : kReRoundFactor * std::fabs(u0) / std::sqrt(kPiL * glotArea_);
+    const float uJet = kAspJet ? jetFlow_ : u0, aJet = kAspJet ? jetArea_ : glotArea_;
+    const float re = reSlit > 0 ? reSlit * kReSlitFactor * std::fabs(uJet)
+                                : kReRoundFactor * std::fabs(uJet) / std::sqrt(kPiL * aJet);
     // High-passed: the white source drove the open tract's low resonances,
     // so a t's aspiration peaked under 200 Hz (the readers' at 3-5 kHz, 20 dB
     // less below 350 Hz; 2026-11-04).

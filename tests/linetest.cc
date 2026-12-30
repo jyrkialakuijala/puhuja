@@ -13,7 +13,7 @@
 
 int main() {
   using puhuja::TransmissionLine;
-  constexpr double kPi = 3.14159265358979323846, kSpeed = 35300.0;  // cm/s, warm moist air
+  constexpr double kPi = 3.14159265358979323846, kSpeed = TransmissionLine::kC;  // cm/s: the same air as the line's
   constexpr double kTolerance = 0.04;  // losses and the walls move the resonances from the ideal tube's
   constexpr float kFs = 48000.0f, kArea = 3.0f;
   int bad = 0;

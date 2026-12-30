@@ -539,6 +539,7 @@ class Synth {
     float prosody = 1;  // the prosodic part of the level alone (arc, accent, stress, function word): the line's lung-pressure factor
     float ms = 0;      // absolute duration (plosives: closure), 0 = table
     float wordMs = 0;  // the planned total of the word's tokens (same units; the reference profile's word rhythm, 0 unknown)
+    float ag = -1;     // the glottal opening of the sound (cm^2; < 0: its phoneme's own)
     float press = 1;   // vowels: glottal opening multiplier (< 1 pressed, > 1 lax)
     bool flap = false;  // a d said as a tap (English t/d between vowels)
     bool longL = false;  // the long l of "trouble" (a syllable without a vowel): LINE_L_SYL_REL_AC, LINE_L_SYL_LLIP

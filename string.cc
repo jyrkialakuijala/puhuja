@@ -321,6 +321,7 @@ float StringFolds::step(float h, const VocalFolds::Input& in) {
   }
   const float aOld = membranousArea(loadRow(aMin), membranous);
   area_ = aOld;
+  airArea_ = membranousArea(loadRow(aMin), moving);
   const float drive = in.ps - in.p1;
   // (Input::plain: the closure without its helpers)
   const bool plain = in.plain;

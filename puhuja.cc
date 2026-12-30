@@ -1517,7 +1517,7 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
   struct Extra { Ph p; float v[3]; };
   static const Extra kExtraMale[] = {
       {Ph::I, {param("LINE_VQ_2_LEN", 0.0f), param("LINE_VQ_2_LLIP", 0.0f), param("LINE_VQ_2_WC", -0.200000f)}},
-      {Ph::AE, {param("LINE_VQ_6_LEN", -3.000000f), param("LINE_VQ_6_LLIP", 0.0f), param("LINE_VQ_6_WC", 0.300000f)}}};
+      {Ph::AE, {param("LINE_VQ_6_LEN", -0.5f), param("LINE_VQ_6_LLIP", 0.0f), param("LINE_VQ_6_WC", 0.300000f)}}};
   if (!vqFemale) {
     for (const Extra& e : kExtraMale) {
       if (e.p != ph) continue;
@@ -1681,6 +1681,13 @@ float enThWordFric(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_FRIC
 float enJhWordAg(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_AG", -1.0f); return k(female); }
 float enJhWordRe(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_RE", 6.0f); return k(female); }
 float enJhWordHiss(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_HISS", 4.5f); return k(female); }
+
+// A pharyngealized consonant (ˤ): its shape part of the way to ɑ's. One without a shape of its own (tˤ sˤ ðˤ) starts from the neutral
+// tongue, so that all have the same half-narrowed throat as dˤ; before, they took ɑ's shape whole (LINE_EMPH_NEUTRAL 0).
+bool emphatic(const Synth::Shape& s) {
+  static const bool on = param("LINE_EMPH_NEUTRAL", 1.0f) > 0;
+  return on && s.shapeMix < 1.0f && s.shapeAs == 1 + static_cast<int>(Ph::AA);
+}
 
 // Where a consonant constricts the line (share of the tract's length).
 float linePlaceOf(Ph ph) {
@@ -3256,7 +3263,10 @@ void Synth::pushCodepoint(uint32_t cp) {
         s.place = kX;
         s.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::AA));
         s.level = cp == 0x127 ? kHLevel : kAynLevel;
-        if (cp == 0x295) s.acScale = kAynWide;
+        // ʕ's glottis (cm^2; < 0: the ʒ's it is built on, spread for its hiss): the folds closer together than a vowel's, as the
+        // throat's narrowing presses them (Laufer and Condax 1981; Esling 2005).
+        static const float kAynAg = param("LINE_AYN_AG", 0.03f);
+        if (cp == 0x295) s.acScale = kAynWide, s.ag = kAynAg;
         // LINE_PHAR_H_PH 1: ħ from h's breath (its noise at the glottis) in ɑ's shape, not a hiss at a narrowing
         static const float kHPh = param("LINE_PHAR_H_PH", 0.0f);
         if (cp == 0x127 && kHPh > 0) {
@@ -3495,7 +3505,30 @@ void Synth::pushCodepoint(uint32_t cp) {
     case 'n': ph(Ph::N); break;
     case 0x14b: case 0x14a: /* ŋ */ ph(Ph::NG); break;
     case 'l': ph(Ph::L); break;
-    case 'r': case 0x27e: /* ɾ */ case 0x280: /* ʀ */ ph(Ph::R); break;
+    case 'r':
+      // The Finnish r: the tongue tip taps the ridge kTrillHz times a second (LINE_FI_TRILL: the depth, 1 a full closure at each
+      // tap; 0: a steady narrowing without taps). The formant cascade makes its own taps, by its trill parameter.
+      if (static const float kTrill1 = param("LINE_FI_TRILL", 1.0f); tract_ == Tract::Line && kTrill1 > 0) {
+        Shape s;
+        s.trill = std::min(kTrill1, 1.0f);
+        pushShaped(Ph::R, s);
+        break;
+      }
+      ph(Ph::R);
+      break;
+    case 0x27e: /* ɾ */ ph(Ph::R); break;
+    // ʀ: the uvula trilled against the tongue's back, in ɑ's shape (LINE_UVULAR_TRILL: the taps' depth; 0: said as r).
+    case 0x280: {
+      static const float kDepth = param("LINE_UVULAR_TRILL", 0.8f);
+      if (tract_ == Tract::Line && kDepth > 0) {
+        Shape s;
+        s.place = kUvularX;
+        s.shapeAs = static_cast<unsigned char>(1 + static_cast<int>(Ph::AA));
+        s.trill = std::min(kDepth, 1.0f);
+        pushShaped(Ph::R, s);
+      } else ph(Ph::R);
+      break;
+    }
     case 's': ph(Ph::S); break;
     case 0x161: case 0x160: /* š */ case 0x283: /* ʃ */ ph(Ph::SH); break;
     case 0x17e: case 0x17d: /* ž */ case 0x292: /* ʒ */ ph(Ph::ZH); break;
@@ -4828,7 +4861,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
     {
       // ... and the sinuses' volumes x NAS_SIN1_VX_CS / NAS_SIN2_VX_CS, Q x NAS_SIN_QX_CS (1: as before; _F the
       // female's, < 0: the male's): the Helmholtz zeros move (V x4: an octave down)
-      static const bool kSinOn = param("NAS_SIN1_VX_CS", 3.0154639f) != 1.0f || param("NAS_SIN2_VX_CS", 3.0f) != 1.0f || param("NAS_SIN_QX_CS", 0.9871134f) != 1.0f ||
+      // 1 since 2026-12-30: bone does not change its volume from a phrase's first word to its second (3.0 until then, in one
+      // sample); sentences of two common words, both voices: phone errors 8.52 -> 7.97 % (-0.55 +- 0.38) on the unseen 90.
+      static const bool kSinOn = param("NAS_SIN1_VX_CS", 1.0f) != 1.0f || param("NAS_SIN2_VX_CS", 1.0f) != 1.0f || param("NAS_SIN_QX_CS", 1.0f) != 1.0f ||
                                  param("NAS_SIN1_VX_CS_F", -1.0f) >= 0 || param("NAS_SIN2_VX_CS_F", -1.0f) >= 0;
       if (kSinOn) {
         const float want = csSpeech ? 1.0f : 0.0f;
@@ -5856,6 +5891,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         haveAs = true;
       }
       if (haveAs) {
+        if (!have && emphatic(tok.shape)) have = lineShapeOf(Ph::Schwa, &sh);
         sh = have && tok.shape.shapeMix < 1.0f ? lineShapeMix(sh, as, tok.shape.shapeMix) : as;
         have = true;
       }
@@ -8191,6 +8227,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
      // ("garage" -> wrong / broad, "beige" -> big: a voiced murmur without hiss before the pause)
     static const float kLineZhAgFinal = param("LINE_ZH_AG_FINAL", 0.26620612f);
     if (tract_ == Tract::Line && tok.ph == Ph::ZH && !inAffricate_ && kLineZhAgFinal >= 0 && (!next || *next == Ph::Stop)) e.ag = kLineZhAgFinal;
+    if (tract_ == Tract::Line && tok.shape.ag >= 0) e.ag = tok.shape.ag;  // (ʕ)
   }
   e.agMs = tract_ == Tract::Line && in.cls == Cls::Fricative && aero.ag > kAgBreathy ? kLineAbductMs : kGlottalMs;
   if (tract_ == Tract::Line && tok.ph == Ph::Z && kZAbductMs >= 0 && aero.ag > kAgBreathy) e.agMs = kZAbductMs;
@@ -11329,6 +11366,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
         haveAs = true;
       }
       if (haveAs) {
+        if (!have && emphatic(tok.shape)) have = lineShapeOf(Ph::Schwa, &sh);
         sh = have && tok.shape.shapeMix < 1.0f ? lineShapeMix(sh, as, tok.shape.shapeMix) : as;
         have = true;
       }
@@ -14141,7 +14179,7 @@ float Synth::tick() {
     if (e.lineNasRad >= 0) line_.setNasalRad(e.lineNasRad);
     if (e.lineNasHf >= 0) line_.setNasalHfBw(e.lineNasHf);
     if (e.lineNasSin >= 0) {
-      static const float k1 = param("NAS_SIN1_VX_CS", 3.0154639f), k2 = param("NAS_SIN2_VX_CS", 3.0f), kq = param("NAS_SIN_QX_CS", 0.9871134f);
+      static const float k1 = param("NAS_SIN1_VX_CS", 1.0f), k2 = param("NAS_SIN2_VX_CS", 1.0f), kq = param("NAS_SIN_QX_CS", 1.0f);
       static const float k1f = param("NAS_SIN1_VX_CS_F", -1.0f), k2f = param("NAS_SIN2_VX_CS_F", -1.0f);
       if (e.lineNasSin > 0.5f) line_.setSinusScale(female_ && k1f >= 0 ? k1f : k1, female_ && k2f >= 0 ? k2f : k2, kq);
       else line_.setSinusScale(1.0f, 1.0f, 1.0f);
@@ -14768,8 +14806,8 @@ float Synth::tick() {
     // phonems change too abruptly and create a lot of events": the events are the glottal pulses themselves. Within one
     // pitch period puhuja's 4-7 kHz energy swings 27 dB (1-4 kHz 22), the reference's 12 (15); the reference's high band is filled
     // between the pulses by noise (its 3-6 kHz harmonic-to-noise ratio -3.4 dB against puhuja's -0.3), a lax voice's breath.
-    static const float kLineAspVoiced = param("LINE_ASP_VOICED", 0.6246f);  // (1.0365374 until 2026-12-29: x LARYNX_SRC_GAIN_DB, as the voice it is heard with)
-    static const float kLineAspVoicedF = param("LINE_ASP_VOICED_F", 0.0839f);  // (0.1392711 likewise) the female voice's (< 0: LINE_ASP_VOICED; round Z VQ)
+    static const float kLineAspVoiced = param("LINE_ASP_VOICED", 1.0f);  // (0.6246 until 2026-12-30: the same level with LINE_ASP_JET; 1.0365374 until 2026-12-29: x LARYNX_SRC_GAIN_DB, as the voice it is heard with)
+    static const float kLineAspVoicedF = param("LINE_ASP_VOICED_F", 0.196f);  // (0.0839 until 2026-12-30, likewise; 0.1392711 likewise) the female voice's (< 0: LINE_ASP_VOICED; round Z VQ)
     float aspV = female_ && kLineAspVoicedF >= 0 ? kLineAspVoicedF : kLineAspVoiced;
     // Round AA (VQ2 agent29): extra voiced aspiration only where the tract is open (ac fading in from half of
     // LINE_ASP_VOWEL_AC to it): breath in the vowels' high band, the consonants as before. 0: none.

@@ -383,6 +383,9 @@ class VocalTractLine {
   void setNoise(float fricGain, float aspGain, float glottalArea);
   void setNoiseAreaRef(float a) { noiseAreaRef_ = a; }
   void setGlottalArea(float a) { glotArea_ = std::max(a, 0.002f); }  // the folds' instantaneous area, per substep
+  // The air's own flow through the folds (cm^3/s, before the source's gain and shelves) and the opening it goes through (cm^2, with
+  // the chink): what makes the hiss at the glottis (LINE_ASP_JET).
+  void setGlottalJet(float flow, float area) { jetFlow_ = flow; jetArea_ = std::max(area, 0.002f); }
   float substep(float u0);  // -> the pressure above the glottis
   // The lung pressure for the trachea (dyn/cm^2, per output sample), and the
   // pressure just below the folds after the last substep (the trachea's
@@ -405,7 +408,7 @@ class VocalTractLine {
   // The nose trees' unevenness drawn on this seed (default 2; 0: the fixed one before 2026-12-10), now if the line is built, else when it is. Not
   // the frication noise's reseed: a nose is redrawn only between sounds (from pajupilli's copy, 2026-12-07).
   void setNoseSeed(uint64_t s) { noseSeed_ = s; if (nTree_) ntreeInit(); }
-  void reseed(uint64_t s) { rng_.reseed(s); }  // PUHUJA_SEED: the frication noise starts over from s
+  void reseed(uint64_t s) { rng_.reseed(s); rngG_.reseed(s ^ kGlottisStream); }  // PUHUJA_SEED: the frication noise starts over from s
 
  private:
   float noise();
@@ -447,7 +450,7 @@ class VocalTractLine {
   // interval before), instead of stepping at each (every 4th sample)
   float anT_ = -1, anStep_ = 0;
   int subSinceShape_ = 0;
-  float fricGain_ = 0, aspGain_ = 0, glotArea_ = 0.05f;
+  float fricGain_ = 0, aspGain_ = 0, glotArea_ = 0.05f, jetFlow_ = 0, jetArea_ = 0.05f;
   int lastNoiseK_ = -1, moveFromK_ = -1; float moveW_ = 0;
   float reLp_ = 0;  // LINE_NOISE_RE_MS: the jet's Reynolds number, low-passed
   float reMsNow_ = 0, reKNow_ = -1;  // GAP agent29 (setReMs)
@@ -461,7 +464,7 @@ class VocalTractLine {
   float reMean_ = 0;  // LINE_NOISE_RE_ENV_MS: ... its mean over about a pitch period, which the lag acts on
   float reA_ = 0; int reK_ = -1;  // ... the constriction's area and place a substep ago (an opening one does not lag)  // LINE_NOISE_MOVE_MS: the source fading out of its old place
   float aaNoiseDef_ = 0;
-  float out_ = 0, aaNoise_ = 0, lpNoise_ = 0, lpNoise2_ = 0;
+  float out_ = 0, aaNoise_ = 0, lpNoise_ = 0, lpNoise2_ = 0, lpNoiseG_ = 0, lpNoiseG2_ = 0;
   float aspHpState_ = 0, aspHpA_ = 0, aspHpBaseA_ = 0;
   int aspHpPolesNow_ = 0;  // 0: LINE_ASP_HP_POLES
   float aspHpMore_[4] = {0, 0, 0, 0};  // LINE_ASP_HP_POLES' extra stages
@@ -494,6 +497,8 @@ class VocalTractLine {
   float reK0_ = 0, reEnvK_ = 0, softReK_ = 0, softAttK_ = 0, softRelAttK_ = 0, softDecK_ = 0, softTroughUp_ = 0;
   int winBlk_ = 1, winNb_ = 1;
   float softA_ = -1.0f; int softK_ = -1;  // the area and place a substep ago (is the constriction opening?)
+  static constexpr uint64_t kGlottisStream = 0x676c6f74746973ull;
+  Rng rngG_{1611686018427387904ull ^ kGlottisStream};  // the glottal jet's own generator (LINE_NOISE_OWN_G)
   Rng rng_{1611686018427387904ull};  // the frication noise's generator (rng.h), uniform in [-1, 1)
   // LINE_NASAL_SPLIT (owner 2026-12-03: "the nose has many resonances ... it likely will improve the 'ng' sound and 'n'
   // and 'm'"): the septum splits the nose at the choanae into two passages that are never quite alike (Dang & Honda

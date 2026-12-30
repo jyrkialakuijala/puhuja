@@ -193,6 +193,7 @@ class FoldCore {
   virtual float step(float dt, const VocalFolds::Input& in) = 0;
   virtual float flow() const = 0;
   virtual float area() const = 0;
+  virtual float airArea() const { return area(); }  // with the posterior chink, where the folds carry it (StringFolds)
   virtual bool closedNow() const = 0;
   virtual float closeFraction() const = 0;
   // The model places the posterior chink itself (gets it in Input::gap
@@ -207,6 +208,9 @@ class CoreOf : public FoldCore {
   float step(float dt, const VocalFolds::Input& in) override { return f_.step(dt, in); }
   float flow() const override { return f_.flow(); }
   float area() const override { return f_.area(); }
+  float airArea() const override { return airAreaOf(f_, 0); }
+  template <class G> static auto airAreaOf(const G& f, int) -> decltype(f.airArea()) { return f.airArea(); }
+  template <class G> static float airAreaOf(const G& f, long) { return f.area(); }
   bool closedNow() const override { return f_.closedNow(); }
   float closeFraction() const override { return f_.closeFraction(); }
   bool ownChink() const override { return F::kOwnChink; }

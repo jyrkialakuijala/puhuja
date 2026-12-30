@@ -357,6 +357,7 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
       line_->setGlottalArea(core_->area());
     }
     const float raw = core_->step(1.0f / (kFoldOversample * fs_), in);
+    if (line_) line_->setGlottalJet(raw, core_->airArea());
     // (pajupilli, singing: LarynxControl::tiltDb) y + (G - 1) (y - lp(y)); the low-pass keeps running at 0 dB.
     const auto tilt = [&](float y) {
       if (kSrcGainLp_ > 0) {

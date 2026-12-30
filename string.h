@@ -42,6 +42,7 @@ class StringFolds {
   float step(float dt, const VocalFolds::Input& in);
   float flow() const { return uSum_; }
   float area() const { return area_; }
+  float airArea() const { return airArea_; }  // the opening the air goes through: all moving lanes, the chink's too (cm^2)
   bool closedNow() const { return closedNow_; }
   float closeFraction() const { return closeFrac_; }
   // Debug: the lateral displacement of layer j (0 inferior, 1 superior), lane l (cm).
@@ -62,7 +63,7 @@ class StringFolds {
   float surface_ = 0;  // volume velocity of the moving surfaces (cm^3/s, both folds)
   float p1Lp_ = 0, p1LpH_ = 0, p1LpA_ = 0, p1LpHz_ = -1;  // the low-passed tract pressure on the superior surface (STRING_P1SUP), its step and share
   unsigned openMask_ = 0;
-  float area_ = 0;  // the membranous part's open area (cm^2)
+  float area_ = 0, airArea_ = 0;  // the membranous part's open area (cm^2)
   bool wasOpen_ = false, closedNow_ = false;
   float closeFrac_ = 0;
   // What follows from the slow inputs alone (tension, mass, voice, coupling, step): rebuilt when one of them changes, not in
