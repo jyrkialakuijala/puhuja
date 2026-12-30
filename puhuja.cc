@@ -13479,6 +13479,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const VoiceKnob kKStartBurstACs("LINE_EN_K_START_BURST_A_CS", -1.0f);
     if (tok.ph == Ph::K && csSpeech_ && english_ && !sungPhrase_ && tok.wordStart && prevWasPause_ && enKfA < 0 && kKStartBurstACs(female_) >= 0)
       slit.ac = kKStartBurstACs(female_);
+    // ... and when it begins a word inside a phrase (LINE_EN_K_WORD_BURST_A_CS; < 0: as above): through her 0.61 "the cone", "the
+    // curl" were heard with a p, k right in 10 -> 20 of 32 words with 0.12. His gains nothing.
+    static const VoiceKnob kKWordBurstACs("LINE_EN_K_WORD_BURST_A_CS", -1.0f);
+    if (tok.ph == Ph::K && csSpeech_ && english_ && !sungPhrase_ && tok.wordStart && !prevWasPause_ && enKfA < 0 && next && isVowel(*next) && kKWordBurstACs(female_) >= 0)
+      slit.ac = kKWordBurstACs(female_);
     if (kvInit && english_ && !sungPhrase_ && (*next == Ph::AA || *next == Ph::A) && kOpenA >= 0) slit.ac = kOpenA;
     slit.acMs = 3;
     { static const float kPtkSlitAcMs = param("LINE_PTK_SLIT_AC_MS", 6.0054124f);  // (BLEND agent28: k's, above)

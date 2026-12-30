@@ -137,6 +137,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_AE_APH@m", 1.3f},  // 2026-12-29: his æ was heard as a; with LINE_AE_DXC, 200 unseen words -0.97 +- 1.03 points, æ right 156 -> 167 of 201
     {"LINE_AE_DXC@m", 0.05f},  // (the female gains from neither)
     {"LINE_EN_K_START_BURST_A_CS@m", 0.12f},
+    {"LINE_EN_K_WORD_BURST_A_CS@f", 0.12f},
     {"LINE_EN_JH_WORD_AG@m", 0.15f},
     {"LINE_EN_JI_TO@f", 1.15f},
     {"LINE_EN_N_WORD_X@f", 0.87f},
