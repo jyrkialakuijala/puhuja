@@ -1978,6 +1978,12 @@ void EnglishReader::addWord(const std::string& raw) {
   std::vector<uint8_t> t;
   const bool given = userPronunciation(w, &t);  // [[ARPAbet]] in the text or a -dict entry
   if (!given) t = pronounce(w);
+  // The prefix "un-" is a full ʌ with a secondary stress ("unfair", "unable"), not the ə that most of CMUdict's entries
+  // have: a short ə before n was heard as "an-". Not "until", "unless", whose first vowel is weak.
+  static const bool kUnPrefix = param("EN_UN_PREFIX", 1.0f) > 0;
+  if (kUnPrefix && !given && t.size() >= 4 && w.compare(0, 2, "un") == 0 && w != "until" && w != "unless" &&
+      t[0] == tokenCode("AH0") && t[1] == tokenCode("N"))
+    t[0] = tokenCode("AH2");
   // Long phrases are split at a seam (before a conjunction, a relative word
   // or a preposition) once they have kSplitSyllables syllables, and at
   // kForceSplitWords words anyway: a light break with a continuation pitch.

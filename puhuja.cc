@@ -4402,7 +4402,7 @@ bool coronalPh(Ph p) {
   return p == Ph::T || p == Ph::D || p == Ph::S || p == Ph::Z || p == Ph::N || p == Ph::L || p == Ph::TH ||
          p == Ph::DH || p == Ph::SH || p == Ph::ZH || p == Ph::CH || p == Ph::JH || p == Ph::RR;
 }
-void ahShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool afterPause) {
+void ahShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool afterPause, bool english) {
   static const float kAa = param("LINE_AH_MIX_AA", 0.09684643f), kAo = param("LINE_AH_MIX_AO", 0.0f),
                      kSw = param("LINE_AH_MIX_SCHWA", 0.0f), kAe = param("LINE_AH_MIX_AE", 0.0f),
                      kDx = param("LINE_AH_DX", 0.0f), kAc = param("LINE_AH_AC", 1.0180412f), kWc = param("LINE_AH_WC", 1.0141753f),
@@ -4412,7 +4412,11 @@ void ahShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool afterPau
                      kFAc = param("LINE_AH_F_AC", 1.0897256f), kFAph = param("LINE_AH_F_APH", 0.94421506f);
   TractShape o;
   const bool nas = next && (*next == Ph::N || *next == Ph::M || *next == Ph::NG);
-  const float aa = kAa + (coronalPh(prev) ? kCorBack : 0.0f) + (nas ? kNasBack : 0.0f);
+  // English speech has the velum shut through a ʌ before a nasal (LINE_EN_AH_ANTICIP 0), so it needs no share of ɑ against
+  // the open port's pull toward æ; with it "un-" was heard "on-" (LINE_EN_AH_NAS_BACK; < 0: LINE_AH_NAS_BACK).
+  static const float kEnNasBack = param("LINE_EN_AH_NAS_BACK", 0.0f);
+  const float nasBack = english && kEnNasBack >= 0 ? kEnNasBack : kNasBack;
+  const float aa = kAa + (coronalPh(prev) ? kCorBack : 0.0f) + (nas ? nasBack : 0.0f);
   if (aa > 0 && lineShapeOf(Ph::AA, &o)) *sh = lineShapeMix(*sh, o, std::min(aa, 1.0f));
   if (kAo > 0 && lineShapeOf(Ph::AO, &o)) *sh = lineShapeMix(*sh, o, kAo);
   if (kSw > 0 && lineShapeOf(Ph::Schwa, &o)) *sh = lineShapeMix(*sh, o, kSw);
@@ -6280,6 +6284,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
           sh.sc = lineVowelStrength(sh.xc, sh.wc, sh.length);
         }
       }
+      // A word-initial ə before a nasal ("until", "unless", "un-" given as ə) in the ʌ's own shape, by LINE_EN_SCHWA_INIT_NAS:
+      // on the bare row it sat at F1 528, F2 1534 Hz (male; natural 673, 1125) and was heard "an-".
+      static const float kSwInitNas = param("LINE_EN_SCHWA_INIT_NAS", 1.0f);
+      if (english_ && !sungPhrase_ && kSwInitNas > 0 && tok.wordStart && !final && nasNext && lineShapeOf(Ph::AH, &o)) {
+        ahShape(&o, lastPh_, next, female_, prevWasPause_, english_ && !sungPhrase_);
+        sh = lineShapeMix(sh, o, std::min(kSwInitNas, 1.0f));
+      }
       if (kSwLipA != 1.0f) sh.aLip *= kSwLipA;
       if (besideLips && kSwLabLipA != 1.0f) sh.aLip *= kSwLabLipA;
       if (kSwLipL != 1.0f) sh.lLip *= kSwLipL;
@@ -6834,7 +6845,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       TractShape o;
       if (mix > 0 && lineShapeOf(kHnRows[std::clamp(ih ? kHnIhRow : kHnAxRow, 0, 5)], &o)) sh = lineShapeMix(sh, o, std::min(mix, 1.0f));
     }
-    if (have && tok.ph == Ph::AH) ahShape(&sh, lastPh_, next, female_, prevWasPause_);
+    if (have && tok.ph == Ph::AH) ahShape(&sh, lastPh_, next, female_, prevWasPause_, english_ && !sungPhrase_);
     // (round-H ʊ agent, lab) the standalone ʊ (not the end of aʊ / oʊ): its own shape (uhShape); uhRow keeps the row's
     // shape for its late key (LINE_UH_LATE_ROW below).
     const bool uhAlone = have && tok.ph == Ph::UH && lastPh_ != Ph::A && lastPh_ != Ph::O;
@@ -8446,6 +8457,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // heard as æ 63 / ɛ 62 ("funds" -> fans, "sons" -> sense): the port's pole near 800 Hz pulls F2 / F1.
     static const float kAhAn = param("LINE_AH_ANTICIP", 1.0f);
     if (tok.ph == Ph::AH && kAhAn != 1.0f) antAn *= kAhAn;
+    // ... in English speech, a word-initial ə ("until") too, x LINE_EN_AH_ANTICIP: shut until the nasal ("unfair" was
+    // heard "an-", "lung" "lang").
+    static const float kEnAhAn = param("LINE_EN_AH_ANTICIP", 0.0f);
+    if (english_ && !sungPhrase_ && (tok.ph == Ph::AH || (tok.ph == Ph::Schwa && tok.wordStart))) antAn *= kEnAhAn;
     // (UNSTR-N agent20 round R, lab; 1 / 0: as before) the hiatus vowel before a nasal (Shape::hnctx 1): its velum port
     // x LINE_HN_ANTICIP, shut until LINE_HN_NASAL_LATE of it (puhuja's "being" / "saying" ɪ turned nasal half way: F2
     // 2100 -> 700-890 Hz, the reference's held 2000-2170 to the ŋ).
@@ -9751,7 +9766,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // (ahShape), not its raw row (as LINE_AH_NPRE_SHAPED for the n).
     static const float kAhNgPreShaped = param("LINE_AH_NGPRE_SHAPED", 0.0f);
     if (tract_ == Tract::Line && tok.ph == Ph::NG && kNgPreW > 0 && prevWasVowel_ && lineShapeOf(lastPh_, &v)) {
-      if (lastPh_ == Ph::AH && kAhNgPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false);
+      if (lastPh_ == Ph::AH && kAhNgPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false, english_ && !sungPhrase_);
       v.xc = kNgPreX >= 0 ? kNgPreX : lineNgPlace(lastPh_, next);
       v.ac = kNgPreAc;
       // (FN-PLACE agent27 round Y, lab; < 0: as above) after ɪ the pinch's place LINE_NG_PRE_X_IH and opening
@@ -9871,7 +9886,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
                        ehnPre && kEhNPreRow >= 0 ? kEhNPreRow : ndnPre && kNdnPreRow >= 0 ? kNdnPreRow : kNPreRow;
     if (tract_ == Tract::Line && isN && preMix > 0 && prevWasVowel_ && lineShapeOf(lastPh_, &v) &&
         lineShapeOf(static_cast<Ph>(preRow), &o)) {
-      if (ahnPre && kAhNPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false);
+      if (ahnPre && kAhNPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false, english_ && !sungPhrase_);
       const TractShape mn = mixN(v, o, preMix);
       const double tA = std::max(e.t - preMs * ms, phonemeStart_ + 1);
       if (next && isRoundedPh(*next) && e.t > tA) {
@@ -11362,7 +11377,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // (AH agent24 round V, lab; 0: off) LINE_AH_TPRE_SHAPED 1: after a ʌ the mix starts from the ʌ's own shape (ahShape)
       // instead of its raw row (as LINE_AH_NPRE_SHAPED for the n).
       static const float kAhTPreShaped = param("LINE_AH_TPRE_SHAPED", 0.0f);
-      if (lastPh_ == Ph::AH && kAhTPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false);
+      if (lastPh_ == Ph::AH && kAhTPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false, english_ && !sungPhrase_);
       TractShape m = lineShapeMix(v, o, mix);
       m.aLip = v.aLip; m.lLip = v.lLip; m.aLarynx = v.aLarynx; m.length = v.length;
       m.sc = lineVowelStrength(m.xc, m.wc, m.length);
@@ -11436,7 +11451,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       if (ihoPreRowShaped(prevIhCtx_, preRow)) ihShape(&o, static_cast<unsigned char>(prevIhCtx_), female_);
       // (AH agent24 round V, lab; 0: off) LINE_AH_BDGPRE_SHAPED 1: after a ʌ from the ʌ's own shape (as LINE_AH_NPRE_SHAPED).
       static const float kAhBdgPreShaped = param("LINE_AH_BDGPRE_SHAPED", 0.0f);
-      if (lastPh_ == Ph::AH && kAhBdgPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false);
+      if (lastPh_ == Ph::AH && kAhBdgPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false, english_ && !sungPhrase_);
       TractShape m = lineShapeMix(v, o, preMix);
       m.aLip = v.aLip; m.lLip = v.lLip; m.aLarynx = v.aLarynx; m.length = v.length;
       // (FINAL-GD agent21 round S, lab; 0: the vowel's lips) the final d's / g's lips also LINE_GD_FIN_LIPS of the way
