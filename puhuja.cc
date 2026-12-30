@@ -9304,18 +9304,22 @@ void Synth::emit(const Token& tok, const Ph* next) {
       }
       // An English h that begins a stressed word after a vowel ("the hat"), in sentences: its breath x LINE_EN_VH_ASP (re the voiced
       // h's LINE_VH_ASP; 0: off), its glottis LINE_EN_VH_AG (cm^2; < 0: as before) and its noise corner LINE_EN_VH_GFC (< 0: as
-      // before). The breath was 10-20 dB under natural readings' at 1.8-9 kHz: his h was not heard at all, hers as f. Before i ɪ
-      // LINE_EN_VH_HIGH_ASP (< 0: the same): the narrow palate brightens the breath, a strong one is heard as s or ʃ ("heat", "hip").
+      // before). The breath was 10-20 dB under natural readings' at 1.8-9 kHz: his h was not heard at all, hers as f.
+      // Before i ɪ LINE_EN_VH_HIGH_ASP (< 0: the same): the narrow palate brightens the breath, a strong one is heard as s or ʃ
+      // ("heat", "hip"). After a consonant ("one hat", "nice hand") the same four with their own values, LINE_EN_CH_* (LINE_EN_CH_ASP
+      // 0: off): the breath has to be stronger and darker there.
       {
-        static const VoiceKnob kAsp("LINE_EN_VH_ASP", 0.0f), kAg("LINE_EN_VH_AG", -1.0f), kGfc("LINE_EN_VH_GFC", -1.0f),
-                               kHighAsp("LINE_EN_VH_HIGH_ASP", -1.0f);
-        if (tract_ == Tract::Line && voicedH && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && curStress_ && isVowel(lastPh_) &&
-            !prevWasPause_ && kAsp(female_) > 0) {
-          const bool high = (*next == Ph::I || *next == Ph::IH) && kHighAsp(female_) >= 0;
-          e.lineAspMul = kLineVHAspMul * (high ? kHighAsp(female_) : kAsp(female_));
+        static const VoiceKnob kVAsp("LINE_EN_VH_ASP", 0.0f), kVAg("LINE_EN_VH_AG", -1.0f), kVGfc("LINE_EN_VH_GFC", -1.0f), kVHigh("LINE_EN_VH_HIGH_ASP", -1.0f),
+                               kCAsp("LINE_EN_CH_ASP", 0.0f), kCAg("LINE_EN_CH_AG", -1.0f), kCGfc("LINE_EN_CH_GFC", -1.0f), kCHigh("LINE_EN_CH_HIGH_ASP", -1.0f);
+        const bool afterVowel = isVowel(lastPh_);
+        const float asp = (afterVowel ? kVAsp : kCAsp)(female_), ag = (afterVowel ? kVAg : kCAg)(female_),
+                    gfc = (afterVowel ? kVGfc : kCGfc)(female_), highAsp = (afterVowel ? kVHigh : kCHigh)(female_);
+        if (tract_ == Tract::Line && voicedH && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && curStress_ && !prevWasPause_ && asp > 0) {
+          const bool high = (*next == Ph::I || *next == Ph::IH) && highAsp >= 0;
+          e.lineAspMul = kLineVHAspMul * (high ? highAsp : asp);
           lineHAsp_ = true;
-          if (kAg(female_) >= 0) e.ag = kAg(female_);
-          if (kGfc(female_) >= 0) { e.lineGlotFc = kGfc(female_); lineHSpec_ = true; }
+          if (ag >= 0) e.ag = ag;
+          if (gfc >= 0) { e.lineGlotFc = gfc; lineHSpec_ = true; }
         }
       }
       break;
