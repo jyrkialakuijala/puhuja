@@ -4361,6 +4361,9 @@ void EnglishReader::sayPhrase(char end) {
               // lasted 0.115 s, 0.16 s in natural readings; word-final, weak and pre-l ones are long enough.
               static const float kCsOwLen = param("EN_OW_CS_LEN", 1.25f);
               if (ow && !(shape.owctx & (4 | 8 | 16 | 32))) shape.ms *= kCsOwLen;
+              // The same for a stressed eɪ (EN_EY_CS_LEN; 0.105 s, 0.15 s in natural readings).
+              static const float kCsEyLen = param("EN_EY_CS_LEN", 1.25f);
+              if (eyClosed && nb != "L" && tn[strlen(tn) - 1] != '0') shape.ms *= kCsEyLen;
             }
           }
         }

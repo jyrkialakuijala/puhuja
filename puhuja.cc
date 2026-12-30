@@ -4239,7 +4239,7 @@ void eyStartShape(TractShape* sh, bool female, unsigned ctx) {
   static const float kEyFStartEh = param("LINE_EY_F_START_EH", 0.0f), kEyFStartAe = param("LINE_EY_F_START_AE", 0.0f),
                      kEyFStartAph = param("LINE_EY_F_START_APH", 1.0090206f), kEyFStartDx = param("LINE_EY_F_START_DX", 0.0f),
                      kEyClStartEh = param("LINE_EY_CL_START_EH", 0.36498716f), kEyNasStartEh = param("LINE_EY_NAS_START_EH", 0.0f);
-  static const float kEyClStartEhCs = param("LINE_EY_CL_START_EH_CS", 0.21930526f);
+  static const float kEyClStartEhCs = param("LINE_EY_CL_START_EH_CS", 0.8f);
   const float ehMix = (female ? kEyFStartEh : 0.0f) + ((ctx & 1) ? csv(kEyClStartEh, kEyClStartEhCs) : 0.0f) + ((ctx & 2) ? kEyNasStartEh : 0.0f);
   if (ehMix > 0 && lineShapeOf(Ph::EH, &o)) *sh = lineShapeMix(*sh, o, std::min(ehMix, 1.0f));
   if (female && kEyFStartAe > 0 && lineShapeOf(Ph::AE, &o)) *sh = lineShapeMix(*sh, o, kEyFStartAe);
@@ -4267,7 +4267,10 @@ void eyEndShape(TractShape* sh, bool female, unsigned ctx) {
   // rest).
   static const float kEyFOffIh = param("LINE_EY_F_OFF_IH", -1.0f), kEyClOffIh = param("LINE_EY_CL_OFF_IH", -1.0f),
                      kEyClEndE = param("LINE_EY_CL_END_E", 0.0f), kEyFOffDx = param("LINE_EY_F_OFF_DX", 0.0f);
-  const float offIh = (ctx & 1) && kEyClOffIh >= 0 ? kEyClOffIh : female && kEyFOffIh >= 0 ? kEyFOffIh : kEyOffIh;
+  // Her glide in connected speech goes all the way to i (LINE_EY_F_OFF_IH_CS; < 0: as in single words): "bait" was heard as "bet".
+  static const float kEyFOffIhCs = param("LINE_EY_F_OFF_IH_CS", 0.0f);
+  const float fOffIh = kEyFOffIhCs >= 0 ? csv(kEyFOffIh, kEyFOffIhCs) : kEyFOffIh;
+  const float offIh = (ctx & 1) && kEyClOffIh >= 0 ? kEyClOffIh : female && fOffIh >= 0 ? fOffIh : kEyOffIh;
   TractShape ih;
   if (offIh > 0 && lineShapeOf(Ph::IH, &ih)) *sh = lineShapeMix(*sh, ih, offIh);
   if ((ctx & 1) && kEyClEndE > 0 && lineShapeOf(Ph::E, &ih)) { eyStartShape(&ih, female, ctx); *sh = lineShapeMix(*sh, ih, kEyClEndE); }
