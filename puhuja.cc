@@ -11246,12 +11246,21 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                          kVgRelRe("LINE_EN_VG_REL_RE", -1.0f), kEnVdBurst("LINE_EN_VD_BURST", -1.0f), kEnVgBurst("LINE_EN_VG_BURST", -1.0f);
   const bool dgAfterVowel = tract_ == Tract::Line && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_ &&
                             !tok.shape.flap && (tok.ph == Ph::D || tok.ph == Ph::G) && next && isVowel(*next);
-  const float vdgRelRe = bAfterVowel ? kVbRelRe(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kVdRelRe(female_) : kVgRelRe(female_);
+  // An English ɡ or b that ends a word before a vowel ("the bug is", "the cube is"), in sentences: the same four remedies with their
+  // own values, LINE_EN_G_LINK_* and LINE_EN_B_LINK_* (_REL_RE, _BURST, _REL_AG < 0, _RADIATE 0: as before).
+  // His b was heard as p: its voice is now heard through the closure. Hers with that is heard as m, ŋ; her folds part a little at
+  // the release instead, for her ɡ had no burst (natural readings -20..-27 dB).
+  static const VoiceKnob kGLinkRadiate("LINE_EN_G_LINK_RADIATE", 0.0f), kGLinkRelRe("LINE_EN_G_LINK_REL_RE", -1.0f), kGLinkBurst("LINE_EN_G_LINK_BURST", -1.0f),
+                         kBLinkRadiate("LINE_EN_B_LINK_RADIATE", 0.0f), kBLinkRelRe("LINE_EN_B_LINK_REL_RE", -1.0f), kBLinkBurst("LINE_EN_B_LINK_BURST", -1.0f);
+  const bool bgLink = tract_ == Tract::Line && english_ && !sungPhrase_ && csSpeech_ && !tok.wordStart && nextWordStart_ && isVowel(lastPh_) &&
+                      (tok.ph == Ph::G || tok.ph == Ph::B) && next && isVowel(*next);
+  const bool gLink = bgLink && tok.ph == Ph::G;
+  const float vdgRelRe = bgLink ? (gLink ? kGLinkRelRe : kBLinkRelRe)(female_) : bAfterVowel ? kVbRelRe(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kVdRelRe(female_) : kVgRelRe(female_);
   // LINE_EN_VD_RADIATE: how much of the flow into the yielding wall behind a d's closure is heard through the cheeks and the neck.
   // With none his voice bar stood 30 dB under natural readings while the folds swung, "dad" heard "tad"; hers with it is heard as n.
   static const VoiceKnob kVdRadiate("LINE_EN_VD_RADIATE", 0.0f);
-  const float vdRadiate = bAfterVowel ? kVbRadiate(female_) : dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
-  const float vdgBurst = bAfterVowel ? kVbBurst(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kEnVdBurst(female_) : kEnVgBurst(female_);
+  const float vdRadiate = bgLink ? (gLink ? kGLinkRadiate : kBLinkRadiate)(female_) : bAfterVowel ? kVbRadiate(female_) : dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
+  const float vdgBurst = bgLink ? (gLink ? kGLinkBurst : kBLinkBurst)(female_) : bAfterVowel ? kVbBurst(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kEnVdBurst(female_) : kEnVgBurst(female_);
   // A spoken English word-initial d before a vowel (< 0: LINE_DI_DEVOICE / LINE_DI_REL_RE): the opening of the folds in its closure
   // (0 voice .. 1 open), and the Re scale of its release. The female's 0.6 and 8: her voicing before the release was heard as an n or
   // ð at the start of a sentence (d right 3 -> 13 of 16 unseen words; single unseen words 96 -> 141 of 150).
@@ -12783,10 +12792,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // LINE_EN_VG_REL_AG and _REL_ASP. Its release hiss has nothing in 1.2-2.5 kHz, where natural readings have the burst at
     // -12..-20 dB; the breath fills the cavity before the tongue. Parted to 0.2 cm^2 it is heard as k ("coat"), at 0.1 as ɡ.
     static const VoiceKnob kEnVgRelAg("LINE_EN_VG_REL_AG", -1.0f), kEnVgRelAsp("LINE_EN_VG_REL_ASP", 120.0f);
+    static const VoiceKnob kGLinkRelAg("LINE_EN_G_LINK_REL_AG", -1.0f), kGLinkRelAsp("LINE_EN_G_LINK_REL_ASP", 120.0f),
+                           kBLinkRelAg("LINE_EN_B_LINK_REL_AG", -1.0f), kBLinkRelAsp("LINE_EN_B_LINK_REL_ASP", 120.0f);
+    const bool bgLinkRelAg = bgLink && (gLink ? kGLinkRelAg : kBLinkRelAg)(female_) >= 0;
     const bool vgRelAg = dgAfterVowel && tok.ph == Ph::G && kEnVgRelAg(female_) >= 0;
-    const float gRelAgArea = vgRelAg ? kEnVgRelAg(female_) : kGRelAg, gRelAsp = vgRelAg ? kEnVgRelAsp(female_) : kGRelAsp;
-    const bool gRelAg = tract_ == Tract::Line && gRelAgArea >= 0 && tok.ph == Ph::G && pi.voiced && !unreleased && next &&
-                        !prevWasVowel_ && !hasPendingKick_ && !hasPendingAspEnd_ &&
+    const float gRelAgArea = bgLinkRelAg ? (gLink ? kGLinkRelAg : kBLinkRelAg)(female_) : vgRelAg ? kEnVgRelAg(female_) : kGRelAg, gRelAsp = bgLinkRelAg ? (gLink ? kGLinkRelAsp : kBLinkRelAsp)(female_) : vgRelAg ? kEnVgRelAsp(female_) : kGRelAsp;
+    const bool gRelAg = tract_ == Tract::Line && gRelAgArea >= 0 && (tok.ph == Ph::G || bgLinkRelAg) && pi.voiced && !unreleased && next &&
+                        (!prevWasVowel_ || bgLinkRelAg) && !hasPendingKick_ && !hasPendingAspEnd_ &&
                         ((liq && kGRelAgWhere != 2) || (isVowel(*next) && kGRelAgWhere != 1));
     if (gRelAg) {
       rel.ag = gRelAgArea;
