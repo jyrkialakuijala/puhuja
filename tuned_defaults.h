@@ -176,6 +176,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_TH_LINK_ASP@m", 8.0f},
     {"LINE_EN_TH_LINK_FRIC", 0.4f},
     {"LINE_EN_TH_LINK_X", 0.92f},
+    {"LINE_EN_JH_LINK_RADIATE@m", 1.0f},
     {"LINE_EN_K_LINK_ASP@m", 40.0f},
     {"LINE_EN_K_WORD_ASP_CS@m", 8.0f},
     {"LINE_EN_K_WORD_BURST_A_CS@f", 0.12f},

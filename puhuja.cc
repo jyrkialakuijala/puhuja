@@ -1678,6 +1678,10 @@ float enThWordFric(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_FRIC
 // threshold (jet Re x) and the hiss gain (x) that a hiss under voiced folds needs, as for the z (LINE_EN_Z_AG). On for the male: his voice fell
 // 20-25 dB under a natural reading's in the closure and the hiss, heard as ʧ ("jet" as "chet"). After "say", 32 words, 16 of them
 // unseen: 22 -> 31. With the folds alone (no HISS) it was heard as dj; at 0.17 cm^2 the voice stops again. Hers was right already.
+// How much of the voice of an English ʤ that ends a word before a vowel ("the page is"), in sentences, is heard through its closure (0: none,
+// as other ʤ). Natural readings hold it at -15 dB; his stood at -35: heard as ʧ. Hers with it is heard as nʤ. A shorter closure or
+// hiss, or folds closer through the hiss, is heard as ʧ, t or d.
+float enJhLinkRadiate(bool female) { static const VoiceKnob v("LINE_EN_JH_LINK_RADIATE", 0.0f); return v(female); }
 float enJhWordAg(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_AG", -1.0f); return k(female); }
 float enJhWordRe(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_RE", 6.0f); return k(female); }
 float enJhWordHiss(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_HISS", 4.5f); return k(female); }
@@ -10691,6 +10695,7 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
   twInitPrev_ = false;  // (LINE_TW_W_*: likewise)
   const Ph fric = tok.ph == Ph::CH ? Ph::SH : Ph::ZH;
   jhPos_ = tok.ph != Ph::JH ? -1 : prevWasPause_ ? 0 : (!next || *next == Ph::Stop) ? 2 : 1;  // (the LINE_JH_INIT_* ... knobs)
+  jhLink_ = jhPos_ == 1 && tract_ == Tract::Line && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && isVowel(*next);
   jhNextH_ = tok.ph == Ph::JH && next && *next == Ph::H;  // (LINE_JH_H_AG)
   chInit_ = tok.ph == Ph::CH && (prevWasPause_ || (kChiCtx > 0 && tok.wordStart));  // (LINE_CHI_*)
   Token closure = tok;
@@ -10870,6 +10875,7 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
   jhRelFric_ = -1;
   inAffricate_ = false;
   jhPos_ = -1;
+  jhLink_ = false;
   jhNextH_ = false;
 }
 
@@ -11272,7 +11278,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LINE_EN_VD_RADIATE: how much of the flow into the yielding wall behind a d's closure is heard through the cheeks and the neck.
   // With none his voice bar stood 30 dB under natural readings while the folds swung, "dad" heard "tad"; hers with it is heard as n.
   static const VoiceKnob kVdRadiate("LINE_EN_VD_RADIATE", 0.0f);
-  const float vdRadiate = bgLink ? (gLink ? kGLinkRadiate : kBLinkRadiate)(female_) : bAfterVowel ? kVbRadiate(female_) : dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
+  const float vdRadiate = jhLink_ && tok.ph == Ph::JH ? enJhLinkRadiate(female_) : bgLink ? (gLink ? kGLinkRadiate : kBLinkRadiate)(female_) : bAfterVowel ? kVbRadiate(female_) : dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
   const float vdgBurst = bgLink ? (gLink ? kGLinkBurst : kBLinkBurst)(female_) : bAfterVowel ? kVbBurst(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kEnVdBurst(female_) : kEnVgBurst(female_);
   // A spoken English word-initial d before a vowel (< 0: LINE_DI_DEVOICE / LINE_DI_REL_RE): the opening of the folds in its closure
   // (0 voice .. 1 open), and the Re scale of its release. The female's 0.6 and 8: her voicing before the release was heard as an n or
