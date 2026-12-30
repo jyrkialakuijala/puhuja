@@ -10504,6 +10504,12 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
   // stayed 92 ms whatever the reader asked for.)
   Shape fs;
   if (tok.shape.ms > 0) fs.ms = tok.shape.ms * kAffricateFricationPerClosure * (jhPos_ >= 0 ? kLineJhPosFlen[jhPos_] : 1.0f);
+  // The hiss of a spoken English word-initial ʤ before a vowel x this: at the start of a phrase (LINE_EN_JH_START_FLEN), in a phrase of
+  // one word (_ONE_FLEN), after another word (_WORD_FLEN). As long as inside a word it was heard as ʧ or ʃ in sentences; inside words
+  // ("major") and in a word alone a shorter one is worse. Right in sentences, unseen words: male 15 -> 25, female 23 -> 30 of 32.
+  static const VoiceKnob kEnJhStart("LINE_EN_JH_START_FLEN", 0.7f), kEnJhOne("LINE_EN_JH_ONE_FLEN", 1.0f), kEnJhWord("LINE_EN_JH_WORD_FLEN", 0.65f);
+  if (english_ && !sungPhrase_ && tok.ph == Ph::JH && tok.wordStart && next && isVowel(*next) && fs.ms > 0)
+    fs.ms *= jhPos_ != 0 ? kEnJhWord(female_) : gWord1 ? kEnJhOne(female_) : kEnJhStart(female_);
   if (chInit_ && fs.ms > 0 && kChiFlen != 1.0f) fs.ms *= kChiFlen;
   const double tf0 = timeline_;
   emit(Token{fric, false, false, 0, false, kNoPitch, fs}, next);
