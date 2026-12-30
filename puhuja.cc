@@ -5086,7 +5086,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // the standalone ʒ's slit x LINE_ZH_AC_MUL (ZH agent, round H; 1: off; LINE_AC_ZH also sets the ʤ's frication)
   { static const float kLineZhAcMul = param("LINE_ZH_AC_MUL", 1.0f);
     if (tract_ == Tract::Line && kLineZhAcMul != 1.0f && tok.ph == Ph::ZH && !inAffricate_ && e.ac > 0) e.ac *= kLineZhAcMul; }
-  if (tract_ == Tract::Line && tok.ph == Ph::DH && prevWasPause_ && kDhPauseAc != 1.0f) e.ac *= kDhPauseAc;  // (LINE_DH_PAUSE_AC)
+  // LINE_EN_DH_PAUSE_AC (per voice; < 0: LINE_DH_PAUSE_AC): the slit of an English phrase-initial ð. At twice its width the
+  // 400-1200 Hz band stood at -22 dB before the vowel (natural readings: -47) and "the" was heard as "le"; his turns into a z
+  // below about 0.6.
+  static const VoiceKnob kEnDhPauseAc("LINE_EN_DH_PAUSE_AC", -1.0f);
+  const float dhPauseAc = english_ && !sungPhrase_ && kEnDhPauseAc(female_) >= 0 ? kEnDhPauseAc(female_) : kDhPauseAc;
+  if (tract_ == Tract::Line && tok.ph == Ph::DH && prevWasPause_ && dhPauseAc != 1.0f) e.ac *= dhPauseAc;  // (LINE_DH_PAUSE_AC)
   { static const float kVmDhAc = param("LINE_VM_DH_AC", 0.9909794f); if (dhMed && kVmDhAc != 1.0f && e.ac > 0) e.ac *= kVmDhAc; }  // (VFRIC-MED agent22)
   // l's lateral opening by its place (L agent, round E; 1: LINE_L_AC alone): a coda l (no vowel next) x LINE_L_CODA_AC
   // (a wider opening raises its F1 toward the reference's 450), an l after a plosive x LINE_L_STOP_AC.

@@ -139,6 +139,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_N_WORD_X@f", 0.87f},
     {"LINE_EN_PL_START@m", 1.0f},
     {"LINE_EN_PL_START_POP_ONLY@f", 20.0f},
+    {"LINE_EN_DH_PAUSE_AC@m", 0.7f},
+    {"LINE_EN_DH_PAUSE_AC@f", 0.2f},
     {"LINE_EN_PV_START@m", 1.0f},
     {"LINE_EN_PV_START@f", 1.0f},
     {"LINE_EN_PV_START_POP@f", 20.0f},
