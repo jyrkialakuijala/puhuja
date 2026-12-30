@@ -4513,7 +4513,9 @@ void ahShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool afterPau
 // larynx x _AC _WC _APH _AOR _LIPA _LIPL _ALAR; LINE_UH_LEN cm added to the tract; the female voice's opening, pharynx
 // and lips x LINE_UH_F_AC, _F_APH, _F_LIPA, and LINE_UH_F_MIX_U more of uː; after a labial (p b f v m w) a further
 // LINE_UH_LAB_MIX_U of uː.
-void uhShape(TractShape* sh, Ph prev, const Ph* next, bool female) {
+// The English one in connected speech (LINE_EN_UH_MIX_U_CS, LINE_EN_UH_MIX_AO_CS; < 0: as elsewhere) has less uː and some ɔ: it stood too close and too far
+// front (F1 / F2 365 / 1450 Hz, natural readings 470 / 1050): "good", "pull", "took".
+void uhShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool english) {
   static const float kU = param("LINE_UH_MIX_U", 0.3f), kSw = param("LINE_UH_MIX_SCHWA", 0.0f), kIh = param("LINE_UH_MIX_IH", 0.0f),
                      kAo = param("LINE_UH_MIX_AO", 0.0f), kDx = param("LINE_UH_DX", 0.0f), kAc = param("LINE_UH_AC", 1.0f),
                      kWc = param("LINE_UH_WC", 0.9896907f), kAph = param("LINE_UH_APH", 1.0449944f), kAor = param("LINE_UH_AOR", 0.7737794f),
@@ -4521,12 +4523,14 @@ void uhShape(TractShape* sh, Ph prev, const Ph* next, bool female) {
                      kLen = param("LINE_UH_LEN", 0.0f), kFAc = param("LINE_UH_F_AC", 1.0559021f), kFAph = param("LINE_UH_F_APH", 0.9225145f),
                      kFLipA = param("LINE_UH_F_LIPA", 1.09385974f), kFU = param("LINE_UH_F_MIX_U", 0.0f), kLabU = param("LINE_UH_LAB_MIX_U", 0.0f);
   const bool lab = prev == Ph::P || prev == Ph::B || prev == Ph::F || prev == Ph::VV || prev == Ph::M || prev == Ph::W;
-  const float u = kU + (female ? kFU : 0.0f) + (lab ? kLabU : 0.0f);
+  static const float kEnU = param("LINE_EN_UH_MIX_U_CS", 0.15f), kEnAo = param("LINE_EN_UH_MIX_AO_CS", 0.4f);
+  const float ao = english && kEnAo >= 0 ? csv(kAo, kEnAo) : kAo;
+  const float u = (english && kEnU >= 0 ? csv(kU, kEnU) : kU) + (female ? kFU : 0.0f) + (lab ? kLabU : 0.0f);
   TractShape o;
   if (u > 0 && lineShapeOf(Ph::U, &o)) *sh = lineShapeMix(*sh, o, std::min(u, 1.0f));
   if (kSw > 0 && lineShapeOf(Ph::Schwa, &o)) *sh = lineShapeMix(*sh, o, kSw);
   if (kIh > 0 && lineShapeOf(Ph::IH, &o)) *sh = lineShapeMix(*sh, o, kIh);
-  if (kAo > 0 && lineShapeOf(Ph::AO, &o)) *sh = lineShapeMix(*sh, o, kAo);
+  if (ao > 0 && lineShapeOf(Ph::AO, &o)) *sh = lineShapeMix(*sh, o, ao);
   // Before an ɹ ("sure", "tour", "insure"): the male reference holds F2 ~900 Hz (back, rounded) for ~90 ms before the r-colour,
   // puhuja 1200 with F3 falling from a third in, heard as ɝ ("sir", "answer"): toward o (LINE_UH_R_MIX_O), lips x
   // LINE_UH_R_LIPA.
@@ -6946,7 +6950,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // shape for its late key (LINE_UH_LATE_ROW below).
     const bool uhAlone = have && tok.ph == Ph::UH && lastPh_ != Ph::A && lastPh_ != Ph::O;
     const TractShape uhRow = sh;
-    if (uhAlone) uhShape(&sh, lastPh_, next, female_);
+    if (uhAlone) uhShape(&sh, lastPh_, next, female_, english_ && !sungPhrase_);
     // (Y agent round G, lab) after a j released from a plosive: LINE_U_AFTER_STOP_J (< 0: LINE_U_AFTER_J); an ʊ after
     // any j fronted likewise by LINE_UH_AFTER_J (0: off; "pure", "bureau").
     static const float kUAfterStopJ = param("LINE_U_AFTER_STOP_J", 0.18864192f), kUhAfterJ = param("LINE_UH_AFTER_J", 0.0f);
@@ -11378,7 +11382,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kUhLabialOwn = param("LINE_UH_LABIAL_OWN", 1.0f);
       if (kUhLabialOwn > 0 && (tok.ph == Ph::P || tok.ph == Ph::B) && next && *next == Ph::UH) {
         TractShape u;
-        if (lineShapeOf(Ph::UH, &u)) { uhShape(&u, tok.ph, nullptr, female_); sh = lineShapeMix(sh, u, kUhLabialOwn); }
+        if (lineShapeOf(Ph::UH, &u)) { uhShape(&u, tok.ph, nullptr, female_, english_ && !sungPhrase_); sh = lineShapeMix(sh, u, kUhLabialOwn); }
       }
       // ... and the same before a uː (LINE_UW_LAB_OWN, round-I uː agent, lab; 0: off): after b the uː was wrong 56 % of
       // the time in the dictionary (boot -> book / boat, bool -> bowl, booth -> birth), after p 39 %.
