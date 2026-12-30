@@ -5981,6 +5981,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
         TractShape er, oh;
         if (lineShapeOf(Ph::ER, &er) && lineOnsetRShape(&oh)) sh = lineShapeMix(er, oh, kRClusterOh);
       }
+      // A spoken English ɹ that begins a phrase was heard as bɹ ("red" as "bred"): its voice was bright at once, 25-30 dB over
+      // natural readings at 0.5-1 kHz, as when lips open for a b. Its lip opening x LINE_EN_R_START_LIPA (with the onset
+      // LINE_EN_R_START_ONSET_MS) keeps it dark until the tongue moves on. (1 and < 0: as other ɹ)
+      static const VoiceKnob kREnStartLipA("LINE_EN_R_START_LIPA", 0.4f);
+      if (english_ && !sungPhrase_ && tok.wordStart && prevWasPause_) sh.aLip *= kREnStartLipA(female_);
       if (kRLipA != 1.0f) sh.aLip *= kRLipA;
       if (kRLipL != 1.0f) sh.lLip *= kRLipL;
       if (kRAph != 1.0f) sh.aPharynx *= kRAph;
@@ -9573,6 +9578,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
                                            : sonorantOnset(tok.ph);
       static const float kEnJOnsetMs = param("LINE_EN_J_ONSET_MS", 50.0f);  // (< 0: LINE_J_ONSET_MS)
       if (english_ && tok.ph == Ph::J && kEnJOnsetMs >= 0) son.onsetMs = kEnJOnsetMs;
+      static const VoiceKnob kEnRStartOnsetMs("LINE_EN_R_START_ONSET_MS", 30.0f);  // (with LINE_EN_R_START_LIPA; < 0: LINE_R_ONSET_MS)
+      if (english_ && !sungPhrase_ && tok.ph == Ph::RR && tok.wordStart && prevWasPause_ && kEnRStartOnsetMs(female_) >= 0) son.onsetMs = kEnRStartOnsetMs(female_);
       if (nasalOnset || son.onsetMs >= 0) {
         // A phrase-initial nasal: closed mouth, open velum and voicing are
         // set up at the end of the pause, so the murmur sounds from its
