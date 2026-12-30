@@ -1411,7 +1411,7 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
               baseName(tok[i + 1]) == "T" && (i + 2 == tok.size() || (i + 3 == tok.size() && baseName(tok[i + 2]) == "S")))
             whole *= kPreTSonLen;
         }  // the k's own length (K lab 2026-11-10; 1: unchanged)  // the p's own length (P lab 2026-11-10; 1: unchanged)  // the v's own length (lab 2026-11-09; 1: unchanged)  // the ʒ's own length (2026-11-09: 50 ms against the reference's ~100)
-        { static const float kThLen = param("EN_TH_LEN", 0.59969075f), kDhLen = param("EN_DH_LEN", 1.08f); if (b == "TH") whole *= kThLen; else if (b == "DH") whole *= kDhLen; }
+        { static const float kThLen = param("EN_TH_LEN", 0.59969075f), kDhLen = param("EN_DH_LEN", 1.08f), kThWordLen = param("EN_TH_WORD_LEN", 1.0f); if (b == "TH") whole *= i == 0 ? kThWordLen : kThLen; else if (b == "DH") whole *= kDhLen; }
         // (EN_DH_LEN 0.85 -> 1.08, 2026-12-22: at 48 ms the initial ð was deleted by the word test, This -> is,
         // These -> is, They -> a; at 1.08 the DH-initial list went 5/11 -> 8/11 male, 8/11 female, the top-100
         // control unchanged, and the Kennedy reading lengthens 0.68 % (1.15 and 1.35 scored no better).)

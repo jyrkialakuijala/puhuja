@@ -1669,6 +1669,11 @@ void ayEndShape(TractShape* sh) {
   if (mix > 0 && lineShapeOf(static_cast<Ph>(row), &o)) *sh = lineShapeMix(*sh, o, mix);
 }
 
+// The place and the hiss gain of a spoken English θ that begins a word (<= 0: as other θ); used by its own event and by the
+// release of a stop before it.
+float enThWordX(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_X", 0.92f); return k(female); }
+float enThWordFric(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_FRIC", 0.4f); return k(female); }
+
 // Where a consonant constricts the line (share of the tract's length).
 float linePlaceOf(Ph ph) {
   switch (ph) {
@@ -4970,6 +4975,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // was left ("say shape": -48 / -35 dB), the silence of a ʧ. The folds open faster, and the slit is further back.
   static const VoiceKnob kEnShWordAb("LINE_EN_SH_WORD_AB_MS", 30.0f), kEnShWordX("LINE_EN_SH_WORD_X", 0.70f);
   const bool enShWord = tract_ == Tract::Line && shV && english_ && !sungPhrase_ && tok.wordStart && !prevWasPause_;
+  // A spoken English θ that begins a word was heard as f (or b, t after a stop): the slit a little further back
+  // (LINE_EN_TH_WORD_X; 0.91 is an s, 0.936 an f), a weaker hiss (LINE_EN_TH_WORD_FRIC, in place of LINE_TH_FRIC and the
+  // connected-speech gains) and the tongue behind it as far forward as ɪ's (LINE_EN_TH_WORD_FRONT). Its length: EN_TH_WORD_LEN.
+  // Not at the end or in the middle of a word, where it turned some θ to s. (X, FRIC <= 0, FRONT < 0: as other θ)
+  static const VoiceKnob kEnThWordFront("LINE_EN_TH_WORD_FRONT", 1.0f);
+  const bool enThWord = tract_ == Tract::Line && tok.ph == Ph::TH && english_ && !sungPhrase_ && tok.wordStart;
   static const float kShVAg = param("LINE_SH_V_AG", -1.0f), kShVPress = param("LINE_SH_V_PRESS", 1.0f),
                      kShVPressMs = param("LINE_SH_V_PRESS_MS", 20.0f), kShVPauseFric = param("LINE_SH_V_PAUSE_FRIC", 1.0f);
   if (tract_ == Tract::Line && shV && kShVAg >= 0) aero.ag = kShVAg;
@@ -5449,6 +5460,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (tok.ph == Ph::N && (tok.shape.nctx & 4) && kNdnX > 0) e.lineX = kNdnX; }
   if (tok.ph == Ph::SH && shFullVowel && kLineShVowelX > 0) e.lineX = kLineShVowelX;  // (LINE_SH_VOWEL_X)
   if (enShWord && kEnShWordX(female_) > 0) e.lineX = kEnShWordX(female_);  // (LINE_EN_SH_WORD_X)
+  if (enThWord && enThWordX(female_) > 0) e.lineX = enThWordX(female_);
   { static const float kJiX = param("LINE_JI_X", -1.0f);  // (Y-INIT agent25, lab; < 0: LINE_J_X) the initial j's place
     if (jIni && kJiX >= 0) e.lineX = kJiX; }
   { static const float kFiX = param("LINE_FI_X", -1.0f);  // (F-INIT agent26, lab; < 0: as before) the initial f's place
@@ -5774,6 +5786,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
           if (e.lineFricMul != 0) e.lineFricMul = (e.lineFricMul < 0 ? 1.0f : e.lineFricMul) * kEnZFric(female_);
         }
       }
+      if (enThWord && enThWordFric(female_) > 0 && e.lineFricMul != 0) e.lineFricMul = enThWordFric(female_);
       if (tract_ == Tract::Line) e.hissFill = weakFricGain(tok.ph);
     }
     // A pause leaves the groove as it is: snapping ʃ's 2.5 cm groove to a
@@ -5878,7 +5891,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (!have && thKey) {  // (LINE_TH_SHAPE, above)
       have = lineShapeOf(next && (isVowel(*next) || thSonNext) ? *next : isVowel(lastPh_) ? lastPh_ : Ph::Schwa, &sh);
       TractShape ihTh;
-      if (have && kThFront > 0 && lineShapeOf(Ph::IH, &ihTh)) sh = mixTongueKeepLips(sh, ihTh, std::min(kThFront, 1.0f));
+      const float front = enThWord && kEnThWordFront(female_) >= 0 ? kEnThWordFront(female_) : kThFront;
+      if (have && front > 0 && lineShapeOf(Ph::IH, &ihTh)) sh = mixTongueKeepLips(sh, ihTh, std::min(front, 1.0f));
     }
     // The h takes the next vowel's shape, as the cascade's formants do (hTakesVowel_): with no keys of its own the
     // line glided from the previous sound's last key to the vowel's first in one straight move, ~200 ms for
@@ -12126,6 +12140,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (*next == Ph::TH) {
       static const float kLineThFricR = param("LINE_TH_FRIC", 0.304829854f);
       if (kLineThFricR != 1.0f) rel.lineFricMul = kLineThFricR;
+      // (the English θ that begins a word, as after any other sound: LINE_EN_TH_WORD_X / _FRIC)
+      if (tract_ == Tract::Line && english_ && !sungPhrase_ && nextWordStart_) {
+        if (enThWordX(female_) > 0) rel.lineX = enThWordX(female_);
+        if (enThWordFric(female_) > 0) rel.lineFricMul = enThWordFric(female_);
+      }
     }
     if (tract_ == Tract::Line) {
       rel.hissFill = weakFricGain(*next);
