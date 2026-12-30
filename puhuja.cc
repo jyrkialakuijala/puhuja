@@ -11129,7 +11129,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // (as g d with LINE_GD_VOICED_CTX). The utterance-initial and post-obstruent b keep the opening.
   static const int kEnBVoicedCtx = param("LINE_EN_B_VOICED_CTX", 0);
   const bool bVoicedBefore = !prevWasPause_ && (kEnBVoicedCtx >= 2 ? prevVoiced_ : kEnBVoicedCtx >= 1 && tok.wordStart && isVowel(lastPh_));
-  const bool englishB = aspirate_ && tok.ph == Ph::B && !prevWasVowel_ && !bVoicedBefore;
+  // An English b that begins a word after a vowel, in connected speech ("the bay"): LINE_EN_VB_VOICED 1: its closure keeps the voice
+  // (as LINE_EN_B_VOICED_CTX 1); its release LINE_EN_VB_REL_RE and _BURST, and LINE_EN_VB_RADIATE, as the d's below. Devoiced, it was
+  // heard as p; hers, sounding through the cheeks as well, as m.
+  static const VoiceKnob kVbVoiced("LINE_EN_VB_VOICED", 1.0f), kVbRelRe("LINE_EN_VB_REL_RE", -1.0f), kVbBurst("LINE_EN_VB_BURST", -1.0f), kVbRadiate("LINE_EN_VB_RADIATE", 0.0f);
+  const bool bAfterVowel = tract_ == Tract::Line && tok.ph == Ph::B && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_ &&
+                           next && isVowel(*next);
+  const bool englishB = aspirate_ && tok.ph == Ph::B && !prevWasVowel_ && !bVoicedBefore && !(bAfterVowel && kVbVoiced(female_) > 0);
   // English b d g before a voiceless fricative ("said ship"): the closure
   // devoices, so the voicing does not run on into the hiss (heard as "fib").
   const bool devoiceBefore = aspirate_ && pi.voiced && next &&
@@ -11186,12 +11192,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                          kVgRelRe("LINE_EN_VG_REL_RE", -1.0f), kEnVdBurst("LINE_EN_VD_BURST", -1.0f), kEnVgBurst("LINE_EN_VG_BURST", -1.0f);
   const bool dgAfterVowel = tract_ == Tract::Line && english_ && !sungPhrase_ && csSpeech_ && tok.wordStart && isVowel(lastPh_) && !prevWasPause_ &&
                             !tok.shape.flap && (tok.ph == Ph::D || tok.ph == Ph::G) && next && isVowel(*next);
-  const float vdgRelRe = !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kVdRelRe(female_) : kVgRelRe(female_);
+  const float vdgRelRe = bAfterVowel ? kVbRelRe(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kVdRelRe(female_) : kVgRelRe(female_);
   // LINE_EN_VD_RADIATE: how much of the flow into the yielding wall behind a d's closure is heard through the cheeks and the neck.
   // With none his voice bar stood 30 dB under natural readings while the folds swung, "dad" heard "tad"; hers with it is heard as n.
   static const VoiceKnob kVdRadiate("LINE_EN_VD_RADIATE", 0.0f);
-  const float vdRadiate = dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
-  const float vdgBurst = !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kEnVdBurst(female_) : kEnVgBurst(female_);
+  const float vdRadiate = bAfterVowel ? kVbRadiate(female_) : dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
+  const float vdgBurst = bAfterVowel ? kVbBurst(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kEnVdBurst(female_) : kEnVgBurst(female_);
   // A spoken English word-initial d before a vowel (< 0: LINE_DI_DEVOICE / LINE_DI_REL_RE): the opening of the folds in its closure
   // (0 voice .. 1 open), and the Re scale of its release. The female's 0.6 and 8: her voicing before the release was heard as an n or
   // ð at the start of a sentence (d right 3 -> 13 of 16 unseen words; single unseen words 96 -> 141 of 150).
