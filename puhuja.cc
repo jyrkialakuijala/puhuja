@@ -10939,6 +10939,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // a male voice [-2 -9 -10 -10 -11] (flat, diffuse); puhuja's k before a front vowel peaks at 1.6-1.8 kHz (reference 2.5-3.1),
   // before a back vowel it is two-peaked (1-2 and 3-4.5 kHz at -3..-5; the reference compact at 1-2 kHz, 3-4.5 at -9..-21).
   const bool pvInit = tract_ == Tract::Line && tok.ph == Ph::P && tok.wordStart && next && isVowel(*next);
+  // ... and his before a vowel there (LINE_EN_PV_START 0: off): the lips' pop was 30 dB weaker than in natural readings and the voice
+  // came 10-20 ms too soon ("pet"): the pop x _POP (for LINE_PV_REL_FRIC), the breath held x _VOT (for LINE_PV_VOT).
+  static const VoiceKnob kEnPvStart("LINE_EN_PV_START", 0.0f);
+  static const float kEnPvPop = param("LINE_EN_PV_START_POP", 60.0f), kEnPvVot = param("LINE_EN_PV_START_VOT", 1.1f);
+  const bool enPvStart = pvInit && english_ && !sungPhrase_ && prevWasPause_ && kEnPvStart(female_) > 0;
   const bool kvInit = tract_ == Tract::Line && tok.ph == Ph::K && tok.wordStart && next && isVowel(*next);
   const bool kvBack = kvInit && (*next == Ph::O || *next == Ph::U || *next == Ph::UH || *next == Ph::AO || *next == Ph::AH ||
                                  *next == Ph::AA || *next == Ph::OH);
@@ -12453,7 +12458,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       const float pVotHold = csSpeech_ && !enPStart && kPVotHoldCs >= 0 && (!female_ || kPVotCsFemale > 0.5f) ? kPVotHoldCs : kLinePVotHoldMs;
       Event adductLine{release + (tok.ph == Ph::P && pVotHold >= 0 ? pVotHold : tok.ph == Ph::K && kLineKVotHoldMs >= 0 ? kLineKVotHoldMs : tok.ph == Ph::T && kLineTVotHoldMs >= 0 ? kLineTVotHoldMs : kLineVotHoldMs) * (curStress_ ? 1.0f : unstrHold) * (pLiq ? kLinePLiqVot : 1.0f) * (tLiq ? kLineTLiqVot : 1.0f) * (kLiq ? kKLiqVot : 1.0f) * (kInitStr ? kKInitVot : 1.0f) * (vlK ? kVlKVot : 1.0f) * (lastPh_ == Ph::S ? kLineSkAsp : 1.0f) * (wNext ? kWVot : 1.0f) * (plInit ? (enPlStart ? kEnPlVot : kPlVot) : 1.0f) * ms};
       if (stopJ && kJVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kJVot;
-      if (pvInit && kPvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kPvVot;  // (LINE_PV_VOT)
+      if (enPvStart) adductLine.t = release + (adductLine.t - release) * kEnPvVot;
+      else if (pvInit && kPvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kPvVot;  // (LINE_PV_VOT)
       if (kvInit && kKvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kKvVot;  // (LINE_KV_VOT)
       if (tvInit && kTvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kTvVot;  // (LINE_TV_VOT)
       if (tMed && kTmVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kTmVot;  // (LINE_TM_VOT)
@@ -12960,7 +12966,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kPl2RelFricT = param("LINE_PL2_REL_FRIC_T", 0.9311134f), kPl2RelFricK = param("LINE_PL2_REL_FRIC_K", 1.0f);
   const float pl2RelMul = !pl2Ctx ? 1.0f : tok.ph == Ph::T ? kPl2RelFricT : tok.ph == Ph::K ? kPl2RelFricK : 1.0f;
   const float relFric = pl2RelMul * (tok.ph == Ph::K ? ((!next || nextIsPause) && kLineKFinalRelFric >= 0 ? kLineKFinalRelFric : kRelFricNf)
-                        : tok.ph == Ph::P ? (enPlStart ? kEnPlPop : plInit && kPlRelFric >= 0 ? kPlRelFric : pvInit && kPvRelFric >= 0 ? kPvRelFric : kLinePRelFric) : tok.ph == Ph::T ? ((!next || nextIsPause) && kLineTFinalRelFric >= 0 ? kLineTFinalRelFric : tvInit && kTvRelFric >= 0 ? kTvRelFric : kLineTRelFric) : 1.0f);
+                        : tok.ph == Ph::P ? (enPlStart ? kEnPlPop : plInit && kPlRelFric >= 0 ? kPlRelFric : enPvStart ? kEnPvPop : pvInit && kPvRelFric >= 0 ? kPvRelFric : kLinePRelFric) : tok.ph == Ph::T ? ((!next || nextIsPause) && kLineTFinalRelFric >= 0 ? kLineTFinalRelFric : tvInit && kTvRelFric >= 0 ? kTvRelFric : kLineTRelFric) : 1.0f);
   const bool relFricOn = tract_ == Tract::Line && relFric != 1.0f && !unreleased && !(next && info(*next).cls == Cls::Fricative);
   const bool nasalBurst = nasalVel && kNasalStopBurst != 1.0f && !relFricOn && !(next && info(*next).cls == Cls::Fricative);
   if (relFricOn) rel.lineFricMul = relFric;
