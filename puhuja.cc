@@ -12481,6 +12481,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                          kKvVot = param("LINE_KV_VOT", 0.9775298f), kPvAdductMs = param("LINE_PV_ADDUCT_MS", -1.0f), kKvAdductMs = param("LINE_KV_ADDUCT_MS", 30.0f);
       if (pvInit && kPvAsp != 1.0f) rel.lineAspMul *= kPvAsp;
       if (kvInit && kKvAsp != 1.0f) rel.lineAspMul *= kKvAsp;
+      // ... of an English one that begins a word inside a phrase, in connected speech: x LINE_EN_K_WORD_ASP_CS. The breath stood ~25 dB
+      // under natural readings, with a dip before the vowel: "the cape" heard "klep".
+      static const VoiceKnob kKWordAspCs("LINE_EN_K_WORD_ASP_CS", 1.0f);
+      if (kvInit && csSpeech_ && english_ && !sungPhrase_ && tok.wordStart && !prevWasPause_) rel.lineAspMul *= kKWordAspCs(female_);
       // (PTK-PLACE-2 agent26, lab; 1 / < 0: as before) tvInit: the puff noise x LINE_TV_ASP, its hold x LINE_TV_VOT, the
       // adduction into voice over LINE_TV_ADDUCT_MS, an unstressed one's hold LINE_TV_VOT_UNSTR (x LINE_VOT_HOLD_MS).
       static const float kTvAsp = param("LINE_TV_ASP", 1.003866f), kTvVot = param("LINE_TV_VOT", 1.0f), kTvAdductMs = param("LINE_TV_ADDUCT_MS", -1.0f),
