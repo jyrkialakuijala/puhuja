@@ -120,6 +120,9 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_K_FRONT_BURST_A_CS@f", 0.2f},
     {"LINE_EN_DI_DEVOICE@f", 0.6f},
     {"LINE_EN_DI_REL_RE@f", 8.0f},
+    {"LINE_EN_Z_AG@f", 0.152f},
+    {"LINE_EN_Z_START_AG@f", 0.145f},
+    {"LINE_EN_Z_ONE_AG@f", 0.15f},
     {"LINE_AE_APH@m", 1.3f},  // 2026-12-29: his æ was heard as a; with LINE_AE_DXC, 200 unseen words -0.97 +- 1.03 points, æ right 156 -> 167 of 201
     {"LINE_AE_DXC@m", 0.05f},  // (the female gains from neither)
     {"LINE_AA_MIX_A@f", 0.45f},  // 2026-12-29: her ɑ was heard as ɔ; 200 unseen words 12.00 -> 10.48 % (+-0.86), ɑ right 112 -> 147 of 209 (male 0.197, puhuja.cc)

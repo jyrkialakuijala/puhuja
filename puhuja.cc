@@ -5746,6 +5746,24 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (xi == 0 && kFJetD >= 0) e.lineJetD = kFJetD;
         if (xi == 0 && kFLpr >= 0) e.lineFricLpr = kFLpr;
       }
+      // The spoken English z not before a pause: its own glottis (cm^2; < 0: off, as before), LINE_EN_Z_START_AG at the start of a
+      // phrase and LINE_EN_Z_ONE_AG in a phrase of one word (< 0: the START one), with the hiss threshold (jet Re x LINE_EN_Z_RE) and the hiss gain (x LINE_EN_Z_FRIC) that a hiss under a voiced
+      // glottis needs. LINE_EN_Z_SCOPE 1: word-initial before a vowel, 2: every one before a vowel, 3: every one.
+      // On for the female: her folds stopped in the z (its voice 25 dB under the male's), heard as an s. Right in sentences,
+      // unseen words: at the start 0 -> 16 of 16, inside 0 -> 11 of 16; inside single words 10 -> 22 of 41. Wider than 0.15 at a
+      // phrase's start it falls back to s; narrower than 0.15 in a word alone it is heard as l.
+      static const VoiceKnob kEnZAg("LINE_EN_Z_AG", -1.0f), kEnZStartAg("LINE_EN_Z_START_AG", -1.0f), kEnZOneAg("LINE_EN_Z_ONE_AG", -1.0f), kEnZRe("LINE_EN_Z_RE", 8.0f),
+                             kEnZFric("LINE_EN_Z_FRIC", 1.9f), kEnZScope("LINE_EN_Z_SCOPE", 3.0f);
+      if (tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::Z && next && *next != Ph::Stop) {
+        const float zAg = !prevWasPause_ ? kEnZAg(female_) : gWord1 && kEnZOneAg(female_) >= 0 ? kEnZOneAg(female_) : kEnZStartAg(female_);
+        const int scope = static_cast<int>(kEnZScope(female_));
+        if (zAg >= 0 && (scope >= 3 || (isVowel(*next) && (scope >= 2 || tok.wordStart)))) {
+          aero.ag = zAg;
+          e.lineFricReMul = kEnZRe(female_);
+          fricCsRe_ = true;
+          if (e.lineFricMul != 0) e.lineFricMul = (e.lineFricMul < 0 ? 1.0f : e.lineFricMul) * kEnZFric(female_);
+        }
+      }
       if (tract_ == Tract::Line) e.hissFill = weakFricGain(tok.ph);
     }
     // A pause leaves the groove as it is: snapping ʃ's 2.5 cm groove to a
