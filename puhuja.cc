@@ -7558,6 +7558,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // 2026-12-29: an English j after a pause: its shape is asked for more firmly, x LINE_EN_JI_W, and held to LINE_EN_JI_TO
             // of it (< 0: LINE_JI_W, LINE_JI_TO): the tongue left for the vowel too early.
             // 150 unseen words, j right f 75 -> 124, m 131 -> 146 of 150; the words m -2.33 +- 1.64, f +0.22 +- 2.15 %.
+            // 2026-12-30: hers to 1.15: before back vowels ("you", "yolk") her F2 fell 30-40 ms before a natural reading's, heard as n or l;
+            // j right in 48 sentences 26 -> 38. His was right already, a longer one is no better.
             static const VoiceKnob kEnJiW("LINE_EN_JI_W", 2.0f), kEnJiTo("LINE_EN_JI_TO", 1.0f);
             const bool jEn = jIni && english_ && prevWasPause_;
             const float jiW = jEn && kEnJiW(female_) >= 0 ? kEnJiW(female_) : kJiW, jiTo = jEn && kEnJiTo(female_) >= 0 ? kEnJiTo(female_) : kJiTo;

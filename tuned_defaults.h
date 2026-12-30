@@ -133,6 +133,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_AE_DXC@m", 0.05f},  // (the female gains from neither)
     {"LINE_EN_K_START_BURST_A_CS@m", 0.12f},
     {"LINE_EN_JH_WORD_AG@m", 0.15f},
+    {"LINE_EN_JI_TO@f", 1.15f},
     {"LINE_GI_X_BACK@f", 0.60f},  // 2026-12-30: with the next two, her word-initial g on unseen words: after "say" 8 -> 16 of 16, after a sentence 12 -> 15
     {"LINE_GI_START_BURST_A@f", 0.12f},
     {"LINE_GI_START_DEVOICE@f", 1.0f},  // (the male gains from none of them)
