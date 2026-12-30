@@ -10910,6 +10910,14 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // "Prepare" -> repair). Its burst: puhuja's first 5 ms 0.3-1 / 1-2 / 2-4 / 4-8 kHz at -36 / -50 / -59 / -65 dB re the
   // word's peak, the reference's (a male and a female voice) and a reference reading's -17..-30 in every band: a dark thump with no labial spread.
   const bool plInit = tract_ == Tract::Line && tok.ph == Ph::P && tok.wordStart && next && (*next == Ph::L || *next == Ph::RR);
+  // His spoken English p before l or ɹ at the start of a phrase (LINE_EN_PL_START 0: off). In natural readings the lips part with a pop
+  // and the breath after it dies away over 70 ms; his had no pop, and the breath, 20 dB too strong at 500-1500 Hz, grew until
+  // the voice came: a kh ("plan" as "khlan", "price" as "krice"). So: lips apart in LINE_EN_PL_START_LIP_MS to _LIP_A (cm^2),
+  // their hiss x _POP, the breath x _ASP (for LINE_P_LIQ_ASP), held x _VOT (for LINE_PL_VOT).
+  static const VoiceKnob kEnPlStart("LINE_EN_PL_START", 0.0f);
+  static const float kEnPlPop = param("LINE_EN_PL_START_POP", 40.0f), kEnPlAsp = param("LINE_EN_PL_START_ASP", 0.6f), kEnPlVot = param("LINE_EN_PL_START_VOT", 1.5f),
+                     kEnPlLipMs = param("LINE_EN_PL_START_LIP_MS", 5.0f), kEnPlLipA = param("LINE_EN_PL_START_LIP_A", 1.0f);
+  const bool enPlStart = plInit && english_ && !sungPhrase_ && prevWasPause_ && kEnPlStart(female_) > 0;
   plInitPrev_ = plInit;
   // (CL-INIT agent20 round R, lab; every LINE_TR_* / LINE_TW_* / LINE_KW_SLIT_MS knob's default is off) a word-initial t / d
   // before ɹ (trInit) and t / k before w (twInit). The dictionary (combo15) heard tɹ as pɹ 37 / dɹ 30 of 768, dɹ as bɹ 38
@@ -12360,7 +12368,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // "price" -> "lice", "provide" -> "revived"; 1: as before).
       static const float kLinePLiqVot = param("LINE_P_LIQ_VOT", 1.0753508f), kLinePLiqAsp = param("LINE_P_LIQ_ASP", 2.89933157f);
       const bool pLiq = tok.ph == Ph::P && !isVowel(*next);
-      if (pLiq) rel.lineAspMul *= kLinePLiqAsp;
+      if (pLiq) rel.lineAspMul *= (enPlStart ? kEnPlAsp : kLinePLiqAsp);
       // (PL-INITIAL agent17 round O, lab; 1: as before) a word-initial p before l ɹ: its puff noise x LINE_PL_ASP more,
       // its hold x LINE_PL_VOT more.
       static const float kPlAsp = param("LINE_PL_ASP", 1.0064433f), kPlVot = param("LINE_PL_VOT", 0.9423598f);
@@ -12443,7 +12451,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kEnPStartFull = param("LINE_EN_P_START_FULL", 1.0f);
       const bool enPStart = kEnPStartFull > 0 && tok.ph == Ph::P && english_ && !sungPhrase_ && tok.wordStart && prevWasPause_;
       const float pVotHold = csSpeech_ && !enPStart && kPVotHoldCs >= 0 && (!female_ || kPVotCsFemale > 0.5f) ? kPVotHoldCs : kLinePVotHoldMs;
-      Event adductLine{release + (tok.ph == Ph::P && pVotHold >= 0 ? pVotHold : tok.ph == Ph::K && kLineKVotHoldMs >= 0 ? kLineKVotHoldMs : tok.ph == Ph::T && kLineTVotHoldMs >= 0 ? kLineTVotHoldMs : kLineVotHoldMs) * (curStress_ ? 1.0f : unstrHold) * (pLiq ? kLinePLiqVot : 1.0f) * (tLiq ? kLineTLiqVot : 1.0f) * (kLiq ? kKLiqVot : 1.0f) * (kInitStr ? kKInitVot : 1.0f) * (vlK ? kVlKVot : 1.0f) * (lastPh_ == Ph::S ? kLineSkAsp : 1.0f) * (wNext ? kWVot : 1.0f) * (plInit ? kPlVot : 1.0f) * ms};
+      Event adductLine{release + (tok.ph == Ph::P && pVotHold >= 0 ? pVotHold : tok.ph == Ph::K && kLineKVotHoldMs >= 0 ? kLineKVotHoldMs : tok.ph == Ph::T && kLineTVotHoldMs >= 0 ? kLineTVotHoldMs : kLineVotHoldMs) * (curStress_ ? 1.0f : unstrHold) * (pLiq ? kLinePLiqVot : 1.0f) * (tLiq ? kLineTLiqVot : 1.0f) * (kLiq ? kKLiqVot : 1.0f) * (kInitStr ? kKInitVot : 1.0f) * (vlK ? kVlKVot : 1.0f) * (lastPh_ == Ph::S ? kLineSkAsp : 1.0f) * (wNext ? kWVot : 1.0f) * (plInit ? (enPlStart ? kEnPlVot : kPlVot) : 1.0f) * ms};
       if (stopJ && kJVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kJVot;
       if (pvInit && kPvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kPvVot;  // (LINE_PV_VOT)
       if (kvInit && kKvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kKvVot;  // (LINE_KV_VOT)
@@ -12952,7 +12960,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kPl2RelFricT = param("LINE_PL2_REL_FRIC_T", 0.9311134f), kPl2RelFricK = param("LINE_PL2_REL_FRIC_K", 1.0f);
   const float pl2RelMul = !pl2Ctx ? 1.0f : tok.ph == Ph::T ? kPl2RelFricT : tok.ph == Ph::K ? kPl2RelFricK : 1.0f;
   const float relFric = pl2RelMul * (tok.ph == Ph::K ? ((!next || nextIsPause) && kLineKFinalRelFric >= 0 ? kLineKFinalRelFric : kRelFricNf)
-                        : tok.ph == Ph::P ? (plInit && kPlRelFric >= 0 ? kPlRelFric : pvInit && kPvRelFric >= 0 ? kPvRelFric : kLinePRelFric) : tok.ph == Ph::T ? ((!next || nextIsPause) && kLineTFinalRelFric >= 0 ? kLineTFinalRelFric : tvInit && kTvRelFric >= 0 ? kTvRelFric : kLineTRelFric) : 1.0f);
+                        : tok.ph == Ph::P ? (enPlStart ? kEnPlPop : plInit && kPlRelFric >= 0 ? kPlRelFric : pvInit && kPvRelFric >= 0 ? kPvRelFric : kLinePRelFric) : tok.ph == Ph::T ? ((!next || nextIsPause) && kLineTFinalRelFric >= 0 ? kLineTFinalRelFric : tvInit && kTvRelFric >= 0 ? kTvRelFric : kLineTRelFric) : 1.0f);
   const bool relFricOn = tract_ == Tract::Line && relFric != 1.0f && !unreleased && !(next && info(*next).cls == Cls::Fricative);
   const bool nasalBurst = nasalVel && kNasalStopBurst != 1.0f && !relFricOn && !(next && info(*next).cls == Cls::Fricative);
   if (relFricOn) rel.lineFricMul = relFric;
@@ -12998,7 +13006,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const bool pSibNext = next && (*next == Ph::S || *next == Ph::Z || *next == Ph::SH || *next == Ph::ZH);
   // (PL-INITIAL agent17 round O, lab; < 0: as above) a word-initial p before l ɹ: its own lips-first time and area.
   static const float kPlLipMs = param("LINE_PL_LIP_MS", -1.0f), kPlLipA = param("LINE_PL_LIP_A", -1.0f);
-  const float pLipMs = !next ? 0.0f : plInit && kPlLipMs >= 0 ? kPlLipMs : (*next == Ph::L || *next == Ph::RR) ? kPLiqLipMs : *next == Ph::J ? kPJLipMs : pSibNext ? kPSibLipMs : 0.0f;
+  const float pLipMs = !next ? 0.0f : enPlStart ? kEnPlLipMs : plInit && kPlLipMs >= 0 ? kPlLipMs : (*next == Ph::L || *next == Ph::RR) ? kPLiqLipMs : *next == Ph::J ? kPJLipMs : pSibNext ? kPSibLipMs : 0.0f;
   const bool pLiqLip = tract_ == Tract::Line && tok.ph == Ph::P && pLipMs > 0 && !unreleased && rel.lineX >= 0;
   Event pLiqOpen{release + pLipMs * ms};
   if (pLiqLip) {
@@ -13007,7 +13015,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     pLiqOpen.acMs = rel.acMs;
     rel.lineX = -1.0f;  // (the place stays at the lips)
     if (kPLiqLipA >= 0 && !pSibNext) rel.ac = kPLiqLipA;
-    if (plInit && kPlLipA >= 0) rel.ac = kPlLipA;
+    if (enPlStart) rel.ac = kEnPlLipA;
+    else if (plInit && kPlLipA >= 0) rel.ac = kPlLipA;
   }
   // (PL-INITIAL agent17 round O, lab; 0 / < 0: off) a word-initial p before l ɹ bursts through a jet LINE_PL_JET_D thick
   // (cm; its band's low-pass LINE_PL_JET_LPR) until the lips have parted, and with the lungs' pressure x LINE_PL_PRESS
