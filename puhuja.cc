@@ -11224,6 +11224,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // sentences; before, her "nd" had no burst (2-8 kHz 40 dB under the vowel; natural readings 9).
   static const VoiceKnob kEnNdRelRe("LINE_EN_ND_REL_RE", -1.0f), kEnNdFric("LINE_EN_ND_FRIC", -1.0f), kEnNdVelMs("LINE_EN_ND_VEL_MS", -1.0f),
                          kEnNdVelRampMs("LINE_EN_ND_VEL_RAMP_MS", -1.0f);
+  // ... in connected speech LINE_EN_ND_VEL_MS_CS and _FRIC_CS (< 0: the same). Natural readings of "sandy" in a sentence keep the
+  // voice at -5..-14 dB re the vowel into the closure, and burst at -7..-21 dB (3-8 kHz); hers with the nose shut from the
+  // start of the d had a gap, -29 dB, and a burst at -22.
+  static const VoiceKnob kEnNdVelMsCs("LINE_EN_ND_VEL_MS_CS", -1.0f), kEnNdFricCs("LINE_EN_ND_FRIC_CS", -1.0f);
+  const float enNdVelMs = csSpeech_ && kEnNdVelMsCs(female_) >= 0 ? kEnNdVelMsCs(female_) : kEnNdVelMs(female_);
+  const float enNdFric = csSpeech_ && kEnNdFricCs(female_) >= 0 ? kEnNdFricCs(female_) : kEnNdFric(female_);
   const bool enNd = tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && prevWasNasal_ && lastPh_ == Ph::N &&
                     !unreleased && !(next && info(*next).cls == Cls::Fricative);
   const bool nasalVel = tract_ == Tract::Line && kNasalStopVelMs > 0 && homorganicNasal && pi.voiced && !unreleased;
@@ -11237,7 +11243,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                        (!next || *next == Ph::Stop);
   // LINE_ND_VEL_MS: the velum closes this long before its release (< 0: LINE_NASAL_STOP_VEL_MS).
   static const float kNdVelMs = param("LINE_ND_VEL_MS", -1.0f);
-  const float nasalVelMs = ndFinal && kNdVelMs >= 0 ? kNdVelMs : enNd && kEnNdVelMs(female_) >= 0 ? kEnNdVelMs(female_) : kNasalStopVelMs;
+  const float nasalVelMs = ndFinal && kNdVelMs >= 0 ? kNdVelMs : enNd && enNdVelMs >= 0 ? enNdVelMs : kNasalStopVelMs;
   // b on the line: the lips hold 30 ms longer, gathering more pressure, and
   // release it softly (Jyrki 2026-11-03: "collect more pressure for b,
   // perhaps 30 ms longer, but release it softly").
@@ -12894,7 +12900,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     pendingAspEnd_.lineAspMul = 1.0f;
     hasPendingAspEnd_ = true;
   }
-  if (vstopBurst && enNd && kEnNdFric(female_) >= 0) rel.lineFricMul = kEnNdFric(female_);
+  if (vstopBurst && enNd && enNdFric >= 0) rel.lineFricMul = enNdFric;
   if (vstopBurst && vlG && kVlGFric >= 0) rel.lineFricMul = kVlGFric;  // (LINE_VL_G_FRIC)
   if (tract_ == Tract::Line && tok.ph == Ph::T && kLineTCloseFric != 1.0f && rel.lineFricMul < 0) rel.lineFricMul = next && *next == Ph::S ? kLineSFric : 1.0f;
   // The affricate's closure ran its slit noise at LINE_JH_CLOSE_FRIC (0.3) and
