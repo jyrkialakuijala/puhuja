@@ -5452,7 +5452,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
     static const float kLineNiHiX = param("LINE_NI_HI_X", -1.0f), kLineNiHiXF = param("LINE_NI_HI_X_F", -1.0f);
     const float niHiX = female_ && kLineNiHiXF >= 0 ? kLineNiHiXF : kLineNiHiX;
     if (tok.ph == Ph::N && tok.wordStart && niHiX >= 0 && next && (*next == Ph::I || *next == Ph::IH || *next == Ph::J))
-      e.lineX = niHiX; }
+      e.lineX = niHiX;
+    // A spoken English n that begins a word inside a phrase (< 0: as above): hers touched as far back as LINE_NI_X_F, near an ŋ's
+    // place, heard as ŋ or l ("need", "name"). After "say", 32 words: 20 -> 31 right at 0.88; at 0.9 it becomes an m.
+    static const VoiceKnob kEnNWordX("LINE_EN_N_WORD_X", -1.0f);
+    if (tok.ph == Ph::N && tok.wordStart && english_ && !sungPhrase_ && !prevWasPause_ && kEnNWordX(female_) >= 0) e.lineX = kEnNWordX(female_); }
   { static const float kLineZhX = param("LINE_ZH_X", -1.0f);  // ʒ's own place (ZH agent, round H; < 0: LINE_SH_X)
     if (tok.ph == Ph::ZH && !inAffricate_ && kLineZhX >= 0) e.lineX = kLineZhX; }
   e.lineXClosure = in.cls == Cls::Nasal;
