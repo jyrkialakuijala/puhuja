@@ -126,6 +126,9 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_AE_APH@m", 1.3f},  // 2026-12-29: his æ was heard as a; with LINE_AE_DXC, 200 unseen words -0.97 +- 1.03 points, æ right 156 -> 167 of 201
     {"LINE_AE_DXC@m", 0.05f},  // (the female gains from neither)
     {"LINE_EN_K_START_BURST_A_CS@m", 0.12f},
+    {"LINE_GI_X_BACK@f", 0.60f},  // 2026-12-30: with the next two, her word-initial g on unseen words: after "say" 8 -> 16 of 16, after a sentence 12 -> 15
+    {"LINE_GI_START_BURST_A@f", 0.12f},
+    {"LINE_GI_START_DEVOICE@f", 1.0f},  // (the male gains from none of them)
     {"LINE_AA_MIX_A@f", 0.45f},  // 2026-12-29: her ɑ was heard as ɔ; 200 unseen words 12.00 -> 10.48 % (+-0.86), ɑ right 112 -> 147 of 209 (male 0.197, puhuja.cc)
     {"DUR_CS_FUNC@f", 1.0f},  // VOWDICT agent36 #2: female only, the pre-search value
     {"DUR_CS_H@f", 1.0f},  // VOWDICT agent36 #2: female only, the pre-search value

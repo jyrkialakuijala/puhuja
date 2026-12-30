@@ -10986,9 +10986,14 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LINE_GI_X_AE, LINE_GI_X_EY (< 0: LINE_G_X; @m / @f): a word-initial g's place before æ and before eɪ. Her g had one
   // place for all vowels: before æ a little further back, before eɪ further forward (owner 2026-12-26: "later is better").
   static const VoiceKnob kGiXAe("LINE_GI_X_AE", 0.635f), kGiXEy("LINE_GI_X_EY", -1.0f), kGiXEh("LINE_GI_X_EH", -1.0f);
+  // ... and before a back vowel (LINE_GI_X_BACK; u ʊ o ɔ ʌ ɑ), in speech only, with the word-initial g's own narrow burst opening
+  // (LINE_GI_START_BURST_A, cm^2) and less voice in its closure (LINE_GI_START_DEVOICE, 0..1); < 0: as before. Her g was heard as d
+  // or n ("goose", "gown", "get"): one place for all vowels, a burst 15-20 dB weaker than in natural readings over the voice.
+  static const VoiceKnob kGiXBack("LINE_GI_X_BACK", -1.0f), kGiStartDevoice("LINE_GI_START_DEVOICE", -1.0f);
+  const bool giBack = next && (*next == Ph::O || *next == Ph::U || *next == Ph::UH || *next == Ph::AO || *next == Ph::AH || *next == Ph::AA || *next == Ph::OH);
   static const VoiceKnob kGmX("LINE_GM_X", -1.0f);  // the place of a g inside a word before a vowel (share of the line; < 0: LINE_G_X); hers in tuned_defaults.h
   const float giX = tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 1 && next
-                        ? (*next == Ph::AE ? kGiXAe(female_) : *next == Ph::E ? kGiXEy(female_) : *next == Ph::EH ? kGiXEh(female_) : -1.0f)
+                        ? (*next == Ph::AE ? kGiXAe(female_) : *next == Ph::E ? kGiXEy(female_) : *next == Ph::EH ? kGiXEh(female_) : giBack && !sungPhrase_ ? kGiXBack(female_) : -1.0f)
                         : tract_ == Tract::Line && tok.ph == Ph::G && tok.shape.gctx == 2 ? kGmX(female_) : -1.0f;
   const float kPlaceTok = tok.shape.place >= 0 ? tok.shape.place : giX >= 0 ? giX : pl2X >= 0 ? pl2X : gdFinX >= 0 ? gdFinX : tFinalPlace ? kTFinalX : vlX >= 0 ? vlX : tvInit && kTvX >= 0 ? kTvX : kvEr && kKvXEr >= 0 ? kKvXEr : kvBack && kKvXBack >= 0 ? kKvXBack : enKfX >= 0 ? enKfX : kvFront && kKvXFront >= 0 ? kKvXFront : kvInit && kKvX >= 0 ? kKvX : kOnsetFront ? kKXFrontOnset : lineKPlace(tok.ph, kVowel);
   PlosiveInfo pi = plosiveInfo(tok.ph);
@@ -11047,6 +11052,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kLineEnDDevoice = param("LINE_EN_D_DEVOICE", -1.0f);  // (lab knob 2026-11-10, D agent; < 0: LINE_EN_GD_DEVOICE): the d's own closure glottis
   if (englishGD) pi.closureAg = kAgVoice + (tok.ph == Ph::G && kLineEnGDevoice >= 0 ? kLineEnGDevoice : tok.ph == Ph::D && kLineEnDDevoice >= 0 ? kLineEnDDevoice : kLineEnGdDevoice) * (kAgOpen - kAgVoice);
   if (englishGD && tok.ph == Ph::G && tok.shape.gctx == 1 && kGiDevoice >= 0) pi.closureAg = kAgVoice + kGiDevoice * (kAgOpen - kAgVoice);  // (LINE_GI_DEVOICE)
+  if (englishGD && !sungPhrase_ && tok.ph == Ph::G && tok.shape.gctx == 1 && kGiStartDevoice(female_) >= 0) pi.closureAg = kAgVoice + kGiStartDevoice(female_) * (kAgOpen - kAgVoice);
   const bool dInit = tract_ == Tract::Line && tok.ph == Ph::D && tok.shape.dctx == 6;  // (LINE_DI_*: a word-initial d before a vowel)
   const bool dMed = tract_ == Tract::Line && tok.ph == Ph::D && tok.shape.dctx == 1 && !tok.shape.flap;  // (LINE_DM_*, above)
   // A spoken English word-initial d before a vowel (< 0: LINE_DI_DEVOICE / LINE_DI_REL_RE): the opening of the folds in its closure
@@ -13286,6 +13292,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     slit.ac = tok.ph == Ph::G && kLineGBurstA >= 0 ? kLineGBurstA : tok.ph == Ph::B ? kLineBBurstA : tok.ph == Ph::D ? kLineDBurstA : csSpeech_ && kKBurstACs >= 0 ? kKBurstACs : kLineKBurstA;
     if (kSlitFinal && kKFinalSlitA >= 0) slit.ac = kKFinalSlitA;
     if (tok.ph == Ph::G && tok.shape.gctx == 1 && kGiBurstA >= 0) slit.ac = kGiBurstA;  // (LINE_GI_BURST_A)
+    static const VoiceKnob kGiStartBurstA("LINE_GI_START_BURST_A", -1.0f);
+    if (tok.ph == Ph::G && tok.shape.gctx == 1 && english_ && !sungPhrase_ && kGiStartBurstA(female_) >= 0) slit.ac = kGiStartBurstA(female_);
     if (dInit && kDiBurstA >= 0) slit.ac = kDiBurstA;  // (LINE_DI_BURST_A)
     if (dMed && kDmBurstA >= 0) slit.ac = kDmBurstA;  // (LINE_DM_BURST_A)
     if (kFrontV && kKBurstAFront >= 0) slit.ac = kKBurstAFront;
