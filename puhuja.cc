@@ -11075,6 +11075,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const VoiceKnob kEnDiDevoice("LINE_EN_DI_DEVOICE", -1.0f), kEnDiRelRe("LINE_EN_DI_REL_RE", -1.0f);
   const float diDevoice = english_ && !sungPhrase_ && kEnDiDevoice(female_) >= 0 ? kEnDiDevoice(female_) : kDiDevoice;
   const float diRelRe = english_ && !sungPhrase_ && kEnDiRelRe(female_) >= 0 ? kEnDiRelRe(female_) : kDiRelRe;
+  // An English spoken d after n (more at enNd below): the folds' opening in its closure (0 voice .. 1 open; < 0: off).
+  // LINE_EN_ND_DEVOICE_CS in connected speech (< 0: the same): at a single word's 0.6 "shandy" there became "shanty".
+  static const VoiceKnob kEnNdDevoice("LINE_EN_ND_DEVOICE", -1.0f), kEnNdDevoiceCs("LINE_EN_ND_DEVOICE_CS", -1.0f);
+  const float ndDevoice = csSpeech_ && kEnNdDevoiceCs(female_) >= 0 ? kEnNdDevoiceCs(female_) : kEnNdDevoice(female_);
+  if (tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && prevWasNasal_ && lastPh_ == Ph::N && ndDevoice >= 0)
+    pi.closureAg = kAgVoice + ndDevoice * (kAgOpen - kAgVoice);
   if (englishGD && dInit && diDevoice >= 0) pi.closureAg = kAgVoice + diDevoice * (kAgOpen - kAgVoice);  // (LINE_DI_DEVOICE)
   static const float kVlGDevoice = param("LINE_VL_G_DEVOICE", -1.0f);  // (VELAR-L agent15 round N, lab; < 0: off) an initial gl gɹ's
   if (englishGD && vlG && kVlGDevoice >= 0) pi.closureAg = kAgVoice + kVlGDevoice * (kAgOpen - kAgVoice);
@@ -11210,6 +11216,14 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const bool homorganicNasal = prevWasNasal_ && ((lastPh_ == Ph::M && place(tok.ph) == 0) || (lastPh_ == Ph::N && place(tok.ph) == 1) ||
                                                 (lastPh_ == Ph::NG && (tok.ph == Ph::K || tok.ph == Ph::G)));
   const bool holdNasal = tract_ == Tract::Line && kNasalStopHold > 0 && homorganicNasal;
+  // An English spoken d after n ("window", "sender", "end"): its release jet as if LINE_EN_ND_REL_RE x faster, with the frication
+  // gain LINE_EN_ND_FRIC, and the velum shut LINE_EN_ND_VEL_MS before the release (each < 0: as every d after n).
+  // The female's (tuned_defaults.h): d heard right in 60 -> 85 of 96 unseen cases, inside and at the end of words, alone and in
+  // sentences; before, her "nd" had no burst (2-8 kHz 40 dB under the vowel; natural readings 9).
+  static const VoiceKnob kEnNdRelRe("LINE_EN_ND_REL_RE", -1.0f), kEnNdFric("LINE_EN_ND_FRIC", -1.0f), kEnNdVelMs("LINE_EN_ND_VEL_MS", -1.0f),
+                         kEnNdVelRampMs("LINE_EN_ND_VEL_RAMP_MS", -1.0f);
+  const bool enNd = tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && prevWasNasal_ && lastPh_ == Ph::N &&
+                    !unreleased && !(next && info(*next).cls == Cls::Fricative);
   const bool nasalVel = tract_ == Tract::Line && kNasalStopVelMs > 0 && homorganicNasal && pi.voiced && !unreleased;
   // D-AFTER-N agent15 round N (lab knobs; < 0 / 0: off): a word-final d after a nasal before a pause (english.cc
   // Shape::dctx 3; "cleaned", "banned", "end"). The dictionary deleted it or heard nd as ŋk (48 of 205 words: Cleaned ->
@@ -11221,7 +11235,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                        (!next || *next == Ph::Stop);
   // LINE_ND_VEL_MS: the velum closes this long before its release (< 0: LINE_NASAL_STOP_VEL_MS).
   static const float kNdVelMs = param("LINE_ND_VEL_MS", -1.0f);
-  const float nasalVelMs = ndFinal && kNdVelMs >= 0 ? kNdVelMs : kNasalStopVelMs;
+  const float nasalVelMs = ndFinal && kNdVelMs >= 0 ? kNdVelMs : enNd && kEnNdVelMs(female_) >= 0 ? kEnNdVelMs(female_) : kNasalStopVelMs;
   // b on the line: the lips hold 30 ms longer, gathering more pressure, and
   // release it softly (Jyrki 2026-11-03: "collect more pressure for b,
   // perhaps 30 ms longer, but release it softly").
@@ -11898,6 +11912,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     Event vel{std::max(release - nasalVelMs * ms, tClosed + 1.0)};
     vel.an = 0;
     vel.anMs = std::max(1.0f, static_cast<float>((release - vel.t) / ms));
+    // The English d after n: shut within LINE_EN_ND_VEL_RAMP_MS. Closing until the release itself it leaked all the way, with
+    // 145 dyn/cm^2 behind the tongue at the release: no burst.
+    if (enNd && kEnNdVelRampMs(female_) > 0) vel.anMs = std::min(vel.anMs, kEnNdVelRampMs(female_));
     addEventAt(vel);
   }
   // Glottis during the closure: opens for voiceless plosives, vibrating
@@ -12813,6 +12830,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   if (plRe) rel.lineFricReMul = kPlRe;
   const bool diRe = ((dInit && diRelRe >= 0) || (dMed && kDmRelRe >= 0)) && !unreleased;  // (LINE_DI_REL_RE, LINE_DM_REL_RE)
   if (diRe) rel.lineFricReMul = dInit ? diRelRe : kDmRelRe;
+  const bool enNdRe = enNd && kEnNdRelRe(female_) >= 0;
   // (FEM agent32 round AD, lab; < 0: off) LINE_D_REL_RE_CS_F / LINE_B_REL_RE_CS_F: the female's d / b release jet as if this x
   // faster for LINE_G_REL_RE_MS in connected speech (her d's release stays under the critical Reynolds number: the
   // frication gain LINE_D_BURST_CS moves nothing; a female voice's d bursts peak 16 dB over the vowels' 2-8 kHz, hers 0).
@@ -12820,6 +12838,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const bool dbReF = tract_ == Tract::Line && female_ && csSpeech_ && !unreleased && !(next && info(*next).cls == Cls::Fricative) &&
                      ((tok.ph == Ph::D && kDRelReCsF >= 0) || (tok.ph == Ph::B && kBRelReCsF >= 0));
   if (dbReF) rel.lineFricReMul = tok.ph == Ph::D ? kDRelReCsF : kBRelReCsF;
+  if (enNdRe) rel.lineFricReMul = kEnNdRelRe(female_);
   // (STOP agent31 round AC, lab; < 0: as above) LINE_D_BURST_CS / LINE_G_BURST_CS: the d's / g's release frication gain in
   // connected speech (word 2+ of a phrase): the reference readings' d bursts peak 9 dB over the vowels' 2-8 kHz level, puhuja's -4.
   static const float kDBurstCs = param("LINE_D_BURST_CS", 1.0481881f), kGBurstCs = param("LINE_G_BURST_CS", 0.92489826f);
@@ -12873,6 +12892,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     pendingAspEnd_.lineAspMul = 1.0f;
     hasPendingAspEnd_ = true;
   }
+  if (vstopBurst && enNd && kEnNdFric(female_) >= 0) rel.lineFricMul = kEnNdFric(female_);
   if (vstopBurst && vlG && kVlGFric >= 0) rel.lineFricMul = kVlGFric;  // (LINE_VL_G_FRIC)
   if (tract_ == Tract::Line && tok.ph == Ph::T && kLineTCloseFric != 1.0f && rel.lineFricMul < 0) rel.lineFricMul = next && *next == Ph::S ? kLineSFric : 1.0f;
   // The affricate's closure ran its slit noise at LINE_JH_CLOSE_FRIC (0.3) and
@@ -13102,7 +13122,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     open.acMs = rel.acMs;
     addEventAt(open);
   }
-  if (gRelRe || kRelRe || vlRe || plRe || diRe || dbReF) {  // (LINE_G_REL_RE, LINE_K_REL_RE, LINE_VL_RE, LINE_PL_RE, LINE_DI_REL_RE, LINE_D_REL_RE_CS_F, above)
+  if (gRelRe || kRelRe || vlRe || plRe || diRe || dbReF || enNdRe) {  // (LINE_G_REL_RE, LINE_K_REL_RE, LINE_VL_RE, LINE_PL_RE, LINE_DI_REL_RE, LINE_D_REL_RE_CS_F, above)
     Event back{release + (gRelRe && tok.shape.gctx == 1 && kGiRelReMs >= 0 ? kGiRelReMs : diRe ? kDiRelReMs : kGRelReMs) * ms};  // (LINE_GI_REL_RE_MS, LINE_DI_REL_RE_MS)
     back.lineFricReMul = 1.0f;
     addEventAt(back);
