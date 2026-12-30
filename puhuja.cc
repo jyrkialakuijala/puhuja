@@ -4961,6 +4961,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
   //   LINE_SH_V_AG: its glottis (cm^2; < 0: LINE_AG_FRIC). LINE_SH_V_PRESS: the breath x this through it (back at the
   //   vowel). LINE_SH_V_PAUSE_FRIC: its frication gain x this after a pause (a word-initial ʃ phrase-first).
   const bool shV = shFullVowel && !inAffricate_;
+  // A spoken English ʃ that begins a word inside a phrase, before a full vowel (LINE_EN_SH_WORD_*; < 0: as every ʃ): over
+  // the 60 ms of SH_AB_MS_SH the tongue had closed before the breath came, and 20-40 ms into the ʃ neither voice nor hiss
+  // was left ("say shape": -48 / -35 dB), the silence of a ʧ. The folds open faster, and the slit is further back.
+  static const VoiceKnob kEnShWordAb("LINE_EN_SH_WORD_AB_MS", 30.0f), kEnShWordX("LINE_EN_SH_WORD_X", 0.70f);
+  const bool enShWord = tract_ == Tract::Line && shV && english_ && !sungPhrase_ && tok.wordStart && !prevWasPause_;
   static const float kShVAg = param("LINE_SH_V_AG", -1.0f), kShVPress = param("LINE_SH_V_PRESS", 1.0f),
                      kShVPressMs = param("LINE_SH_V_PRESS_MS", 20.0f), kShVPauseFric = param("LINE_SH_V_PAUSE_FRIC", 1.0f);
   if (tract_ == Tract::Line && shV && kShVAg >= 0) aero.ag = kShVAg;
@@ -5439,6 +5444,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   { static const float kNdnX = param("LINE_NDN_X", 0.0f);
     if (tok.ph == Ph::N && (tok.shape.nctx & 4) && kNdnX > 0) e.lineX = kNdnX; }
   if (tok.ph == Ph::SH && shFullVowel && kLineShVowelX > 0) e.lineX = kLineShVowelX;  // (LINE_SH_VOWEL_X)
+  if (enShWord && kEnShWordX(female_) > 0) e.lineX = kEnShWordX(female_);  // (LINE_EN_SH_WORD_X)
   { static const float kJiX = param("LINE_JI_X", -1.0f);  // (Y-INIT agent25, lab; < 0: LINE_J_X) the initial j's place
     if (jIni && kJiX >= 0) e.lineX = kJiX; }
   { static const float kFiX = param("LINE_FI_X", -1.0f);  // (F-INIT agent26, lab; < 0: as before) the initial f's place
@@ -8130,7 +8136,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // phrase-final): the glottis opens over SH_AB_MS_SH / SH_AB_MS_S. A reference reading's voice runs 6-33 ms under the ʃ's rising
   // hiss (LF at the hiss's -10 dB point: 0 dB re the vowel); puhuja's has fallen 19 dB there.
   { static const float kAbSh = param("SH_AB_MS_SH", 60.061856f), kAbS = param("SH_AB_MS_S", -1.0f);
-    const float ab = tok.ph == Ph::SH ? kAbSh : tok.ph == Ph::S && next && *next != Ph::Stop ? kAbS : -1.0f;
+    const float ab = tok.ph == Ph::SH ? (enShWord && kEnShWordAb(female_) >= 0 ? kEnShWordAb(female_) : kAbSh) : tok.ph == Ph::S && next && *next != Ph::Stop ? kAbS : -1.0f;
     if (tract_ == Tract::Line && ab >= 0 && isVowel(lastPh_) && !prevWasPause_ && !inAffricate_ && aero.ag > kAgBreathy) e.agMs = ab; }
   e.aspGain = in.cls == Cls::H ? hAspirationGain_ * kHGain : kAspirationGain * kAspirationTiltGain;
   if (lineHAsp_ && in.cls != Cls::H) {  // after a voiceless h: the noise gain back
