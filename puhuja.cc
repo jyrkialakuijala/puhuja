@@ -5972,6 +5972,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (kROnsetEr > 0 && !isVowel(lastPh_)) { TractShape er; if (lineShapeOf(Ph::ER, &er)) sh = lineShapeMix(sh, er, kROnsetEr); }
       }
     }
+    // A spoken English w that begins a word inside a phrase, not after a stop: the back of the tongue this much closer to the palate
+    // (LINE_EN_W_WORD_AC x its area; 1: as other w). Its F2 stayed too high: hers was heard as ɹ or l ("wet" as "red", "wife"
+    // as "life"). Unseen words after "say": hers 7 -> 16 of 16, his 13 -> 15. At a phrase's start the w was right already.
+    static const VoiceKnob kEnWWordAc("LINE_EN_W_WORD_AC", 0.37f);
+    if (have && tok.ph == Ph::W && english_ && !sungPhrase_ && tok.wordStart && !prevWasPause_ && !prevWasPlosive_) sh.ac *= kEnWWordAc(female_);
     if (have && tok.ph == Ph::RR) {
       // Lab knobs (R agent 2026-11-10; defaults reproduce the previous sound): the ɹ after a plosive takes this share of the
       // onset (ɒ-slot) shape over the ɜ row (-1: as before, by lastPh_); its lip area / length, pharynx x these; hump half-width (-1: the row's).
