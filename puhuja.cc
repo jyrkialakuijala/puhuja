@@ -12389,7 +12389,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kPVotHoldCs = param("LINE_P_VOT_HOLD_MS_CS", 12.009278f);
       // (LINE_P_VOT_CS_FEMALE 0: the female keeps her p puff: a female reference voice's p VOT is 36 ms on the Kennedy text, hers 32)
       static const float kPVotCsFemale = param("LINE_P_VOT_CS_FEMALE", 0.0f);
-      const float pVotHold = csSpeech_ && kPVotHoldCs >= 0 && (!female_ || kPVotCsFemale > 0.5f) ? kPVotHoldCs : kLinePVotHoldMs;
+      // LINE_EN_P_START_FULL 1: not for a spoken English p that begins a phrase. After a pause that short a puff was heard as b, h or
+      // nothing ("pet" as "bet"): the voice came 10-20 ms after the lips opened, in natural readings 60 ms. (0: as before)
+      static const float kEnPStartFull = param("LINE_EN_P_START_FULL", 1.0f);
+      const bool enPStart = kEnPStartFull > 0 && tok.ph == Ph::P && english_ && !sungPhrase_ && tok.wordStart && prevWasPause_;
+      const float pVotHold = csSpeech_ && !enPStart && kPVotHoldCs >= 0 && (!female_ || kPVotCsFemale > 0.5f) ? kPVotHoldCs : kLinePVotHoldMs;
       Event adductLine{release + (tok.ph == Ph::P && pVotHold >= 0 ? pVotHold : tok.ph == Ph::K && kLineKVotHoldMs >= 0 ? kLineKVotHoldMs : tok.ph == Ph::T && kLineTVotHoldMs >= 0 ? kLineTVotHoldMs : kLineVotHoldMs) * (curStress_ ? 1.0f : unstrHold) * (pLiq ? kLinePLiqVot : 1.0f) * (tLiq ? kLineTLiqVot : 1.0f) * (kLiq ? kKLiqVot : 1.0f) * (kInitStr ? kKInitVot : 1.0f) * (vlK ? kVlKVot : 1.0f) * (lastPh_ == Ph::S ? kLineSkAsp : 1.0f) * (wNext ? kWVot : 1.0f) * (plInit ? kPlVot : 1.0f) * ms};
       if (stopJ && kJVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kJVot;
       if (pvInit && kPvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kPvVot;  // (LINE_PV_VOT)
