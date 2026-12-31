@@ -13961,6 +13961,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const VoiceKnob kGiPinchWEh("LINE_GI_PINCH_W_EH", 7.0f), kGiPinchWAe("LINE_GI_PINCH_W_AE", -1.0f);
       if (gi && *next == Ph::EH && kGiPinchWEh(female_) >= 0) relW = kGiPinchWEh(female_);
       if (gi && *next == Ph::AE && kGiPinchWAe(female_) >= 0) relW = kGiPinchWAe(female_);
+      // LINE_GI_PINCH_W_BACK (< 0: as above; @m / @f): ... before a back vowel, in English speech. In the one throat o and ʊ overruled
+      // the pinch too: "go" lost its g ("must go" as "must low"). 16 unseen sentences, 3 renders each: g heard, of 48, his 20 -> 26, hers 26 -> 33.
+      static const VoiceKnob kGiPinchWBack("LINE_GI_PINCH_W_BACK", 7.0f);
+      if (gi && english_ && !sungPhrase_ && kGiPinchWBack(female_) >= 0 &&
+          (*next == Ph::U || *next == Ph::UH || *next == Ph::O || *next == Ph::AO || *next == Ph::AH || *next == Ph::AA)) relW = kGiPinchWBack(female_);
       if (gi && kGiPinchX >= 0) v.xc = kGiPinchX;
       if (gi && kGiPinchAc >= 0) v.ac = kGiPinchAc;
       if (gi && kGiPinchWc >= 0) v.wc = kGiPinchWc;
