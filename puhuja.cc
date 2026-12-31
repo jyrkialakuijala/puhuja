@@ -13566,7 +13566,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                      kLineDBurstMs = param("LINE_D_BURST_MS", 10.0f), kLineDBurstA = param("LINE_D_BURST_A", 0.10196165f),
                      kVstopSlitLiq = param("LINE_VSTOP_SLIT_LIQ", 1.0f), kLineGJetD = param("LINE_G_JET_D", 0.3141127f),
                      kLineBJetD = param("LINE_B_JET_D", 0.0f), kLineDJetD = param("LINE_D_JET_D", 0.0f);
-  const float kgBurstMs = tok.ph == Ph::G && tok.shape.gctx == 1 && kGiBurstMs >= 0 ? kGiBurstMs : tok.ph == Ph::G && kLineGBurstMs >= 0 ? kLineGBurstMs : tok.ph == Ph::B ? kLineBBurstMs : dInit && kDiBurstMs >= 0 ? kDiBurstMs : dMed && kDmBurstMs >= 0 ? kDmBurstMs : tok.ph == Ph::D ? kLineDBurstMs : kLineKBurstMs;  // (LINE_GI_BURST_MS, LINE_DI_BURST_MS)
+  // An English k before a vowel that does not begin its word: the tongue leaves the slit after LINE_EN_K_MID_BURST_MS (< 0:
+  // LINE_K_BURST_MS). After 35 ms the voice was back 10-20 ms before the tongue left: an approximant, heard as l or ɹ ("Vatican" with kl):
+  // 17 -> 3 of 130 unseen words at 14 ms. A k that begins its word keeps 35: at 14 it was heard as another stop more often.
+  static const VoiceKnob kEnKMidBurstMs("LINE_EN_K_MID_BURST_MS", 14.0f);
+  const bool enKMid = tok.ph == Ph::K && english_ && !sungPhrase_ && !tok.wordStart && next && isVowel(*next) && kEnKMidBurstMs(female_) >= 0;
+  const float kgBurstMs = enKMid ? kEnKMidBurstMs(female_) : tok.ph == Ph::G && tok.shape.gctx == 1 && kGiBurstMs >= 0 ? kGiBurstMs : tok.ph == Ph::G && kLineGBurstMs >= 0 ? kLineGBurstMs : tok.ph == Ph::B ? kLineBBurstMs : dInit && kDiBurstMs >= 0 ? kDiBurstMs : dMed && kDmBurstMs >= 0 ? kDmBurstMs : tok.ph == Ph::D ? kLineDBurstMs : kLineKBurstMs;  // (LINE_GI_BURST_MS, LINE_DI_BURST_MS)
   const bool vSlitLiq = pi.voiced && kVstopSlitLiq > 0 && vNextLiq;
   // (D agent9 round J lab knob; 0: off) a word-final d (after a vowel, a nasal or l) opens in two steps too, through
   // the slit for LINE_D_FINAL_SLIT_MS: without it the final release made no jet whatever its frication gain
