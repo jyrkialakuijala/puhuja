@@ -8377,8 +8377,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // (SH agent30 round AB, lab; < 0: as above) a ʃ / s after a vowel (not after a pause, a plosive, in an affricate, or
   // phrase-final): the glottis opens over SH_AB_MS_SH / SH_AB_MS_S. A reference reading's voice runs 6-33 ms under the ʃ's rising
   // hiss (LF at the hiss's -10 dB point: 0 dB re the vowel); puhuja's has fallen 19 dB there.
+  // An English ʃ: over LINE_EN_SH_AB_MS (< 0: SH_AB_MS_SH). Over 60 ms the tongue was at its slit 40 ms before the glottis was
+  // open: no voice and no hiss for 25 ms, heard as a t ("fashion" with tʃ).
   { static const float kAbSh = param("SH_AB_MS_SH", 60.061856f), kAbS = param("SH_AB_MS_S", -1.0f);
-    const float ab = tok.ph == Ph::SH ? (enShWord && kEnShWordAb(female_) >= 0 ? kEnShWordAb(female_) : kAbSh) : tok.ph == Ph::S && next && *next != Ph::Stop ? kAbS : -1.0f;
+    static const VoiceKnob kEnShAb("LINE_EN_SH_AB_MS", 35.0f);
+    const float ab = tok.ph == Ph::SH ? (enShWord && kEnShWordAb(female_) >= 0 ? kEnShWordAb(female_) : english_ && !sungPhrase_ && kEnShAb(female_) >= 0 ? kEnShAb(female_) : kAbSh) : tok.ph == Ph::S && next && *next != Ph::Stop ? kAbS : -1.0f;
     if (tract_ == Tract::Line && ab >= 0 && isVowel(lastPh_) && !prevWasPause_ && !inAffricate_ && aero.ag > kAgBreathy) e.agMs = ab; }
   e.aspGain = in.cls == Cls::H ? hAspirationGain_ * kHGain : kAspirationGain * kAspirationTiltGain;
   if (lineHAsp_ && in.cls != Cls::H) {  // after a voiceless h: the noise gain back
