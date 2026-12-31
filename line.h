@@ -215,11 +215,12 @@ class TransmissionLine {
   void disableSinus(int slot);
   void retuneSinus(int i, float volume, float neckArea, float neckLength, float q);  // (NASAL2 agent33) keeps its state
   void retuneSinusChoked(int slot, int k, float volume, float hz, float q, float openness);
-  void moveSinus(int i, int k) { if (i >= 0 && i < nSinus_) { sinus_[i].k = k; moveSlot_ = i; } }  // (slides there: LINE_SINUS_MOVE_MS)
-  void clearSinuses() { for (int i = 0; i < 4; ++i) { sinus_[i].k = -1; sinus_[i].u = sinus_[i].p = 0; } nSinus_ = 0; }  // (init runs more than once: without this the slots filled up and later sets were dropped)
+  void moveSinus(int i, int k) { if (i >= 0 && i < nSinus_) { sinus_[i].k = k; moves_[i] = true; } }  // (slides there: LINE_SINUS_MOVE_MS)
+  void clearSinuses() { for (int i = 0; i < kMaxSinus; ++i) { sinus_[i].k = -1; sinus_[i].u = sinus_[i].p = 0; } nSinus_ = 0; }  // (init runs more than once: without this the slots filled up and later sets were dropped)
   void sinusFlows();      // before substep: the neck flows from the old pressures
   void sinusPressures();  // after substep: the volumes and the sections move with them
-  Sinus sinus_[4]; int nSinus_ = 0;  // (4, not 3: the members after keep their 64-byte phase, the sound stays bit-exact)
+  static constexpr int kMaxSinus = 6;
+  Sinus sinus_[kMaxSinus]; int nSinus_ = 0;  // (6 of 32 bytes, an even number: the members after keep their 64-byte phase, the sound stays bit-exact)
 
  private:
   float lungDc_ = 0;  // the slow part of the lung-to-trachea pressure difference (driven through kLungR)
@@ -254,7 +255,7 @@ class TransmissionLine {
   bool hasTeeth_ = false;
   bool oralWallProfile_ = false;
   float wallSurfScale_ = 1.0f;
-  int moveSlot_ = -1; float movePos_ = -1.0f;  // the side branch that moves with the tract's length, and where it stands in sections (LINE_SINUS_MOVE_MS)
+  bool moves_[kMaxSinus] = {}; float movePos_[kMaxSinus] = {-1, -1, -1, -1, -1, -1};  // the side branches that move with the tract's length, and where each stands in sections (LINE_SINUS_MOVE_MS)
 };
 
 }  // namespace puhuja
@@ -551,7 +552,8 @@ class VocalTractLine {
   float brOriFwd_ = 0, brOriRev_ = 0;  // directional Borda-Carnot loss at the choanal split junction
   float piriformAtCm_ = -1.0f;         // physical distance of piriform branch above glottis (tracks oral_.setLength)
   void setSubglottalGeom(bool female);  // 18 cm (male) / 15.6 cm (female) trachea + flaring bronchi on sub_
-  static constexpr int kPiriformSlot = 0, kVestibuleSlot = 1, kLateralSlot = 2, kSublingualSlot = 3;
+  static constexpr int kPiriformSlot = 0, kVestibuleSlot = 1, kLateralSlot = 2, kSublingualSlot = 3, kPiriform2Slot = 4, kValleculaSlot = 5;
+  bool piriformTwo_ = false, valleculaOn_ = false; float valleculaLn_ = 0.0f;  // the right piriform recess apart; the valleculae and their size (ln)
   bool piriformOn_ = false, vestibuleOn_ = false, lateralOn_ = false, sublingualOn_ = false;
   float tractScale_ = 1.0f;            // speaker axial scale (1 / tractDiv) for dental arch & vestibule geometry
   float falseFoldConstr_ = 0.0f;       // dynamic false-vocal-fold narrowing [0, 1] (Expr::grit / effort)

@@ -353,6 +353,20 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
         in.p1 = p1LpG_ + kSrcGainInv * (in.p1 - p1LpG_);
         in.ps = psLpG_ + kSrcGainInv * (in.ps - psLpG_);
       }
+      // The folds feel the pressures of their own flow, not of the flow the source's shelves made of it: each shelf undone,
+      // exactly, in the pressure above and below them (LARYNX_SRC_SHELF_BACK 0: as before 2026-12-31). Felt amplified
+      // (x 4.7 above 4 kHz) the loop gave energy to the larynx tube's own resonance: a tube of 0.35 cm^2 rang up at
+      // 3.4 kHz from one cycle to the next until it blew up (the grid and block folds).
+      static const bool kShelfBack = paramFlag("LARYNX_SRC_SHELF_BACK", true);
+      if (kShelfBack) {
+        const auto undo = [](float y, float k, float a, float& lp) {
+          const float x = (y + k * lp) / (1.0f + k);
+          lp += a * (x - lp);
+          return x;
+        };
+        in.p1 = undo(undo(in.p1, shK2_, shA2_, p1Sh2_), shK1_, shA1_, p1Sh1_);
+        in.ps = undo(undo(in.ps, shK2_, shA2_, psSh2_), shK1_, shA1_, psSh1_);
+      }
       in.tractZ = kSchurGlottis ? line_->glottalImpedance() : 0.0f;
       line_->setGlottalArea(core_->area());
     }
@@ -412,8 +426,10 @@ void FoldLarynx::step(const LarynxControl& c, LarynxOutput& out) {
           dipZ2_ = b2 * y2 - a2d * o;
           y2 = o;
         }
+        shK1_ = g1 * (1.0f - a1), shK2_ = g2 * (1.0f - a2), shA1_ = a1, shA2_ = a2;
         p1_ = line_->substep(tilt(y2));
       } else {
+        shK1_ = shK2_ = 0.0f;
         p1_ = line_->substep(tilt(raw));
       }
     }

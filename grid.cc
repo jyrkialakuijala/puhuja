@@ -229,7 +229,11 @@ float GridFolds::step(float h, const VocalFolds::Input& in) {
   // Flow per segment channel: implicit step of L du/dt = drive - rho/2 u^2 / a^2
   // (u >= 0), each channel with S times the glottal inertance (in parallel
   // they add up to it). The heard flow goes through the rounded area.
-  const float B = kInertance * S / h;
+  // The tract's reaction within one step (Input::tractZ), as in folds.cc and string.cc: per open channel, on both sides of the
+  // step, so a steady flow is unchanged. Without it a narrow larynx tube (0.35 cm^2) and an open glottis blew up.
+  int nOpen = 0;
+  for (int i = 0; i <= S - 1; ++i) nOpen += aMin[i] > 0 ? 1 : 0;
+  const float B = kInertance * S / h + in.tractZ * static_cast<float>(std::max(nOpen, 1));
   openMask_ = 0;
   uSum_ = uOutSum_ = 0;
   for (int i = 0; i < S; ++i) {
