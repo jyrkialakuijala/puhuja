@@ -3987,6 +3987,7 @@ static uint64_t eventFields(const Event& e) {
   bit(e.inhaleMs > 0); bit(e.speech >= 0); bit(e.lineFricReSmooth >= 0); bit(e.lineHumpNorm > -1.5f);
   bit(e.lineExpandLp > -1.5f);
   bit(e.lineExpandRad >= 0);
+  bit(e.lineNoiseForce >= 0);
   bit(e.lineExpOffFric >= 0);
   bit(e.lineNoiseLp >= 0);
   bit(e.gapOn > 0);
@@ -4641,6 +4642,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
     pauseCutT_ = -1;
   }
   gRedTongueW = gRedLipW = gRedJawW = 1.0f;
+  // Speech in other languages than English: the jet noise as a force (LINE_NOISE_FORCE_HZ).
+  if (const bool force = tract_ == Tract::Line && !english_ && !sungPhrase_; force != noiseForce_) {
+    noiseForce_ = force;
+    Event q{timeline_};
+    q.lineNoiseForce = force ? 1.0f : 0.0f;
+    addEventAt(q);
+  }
   curPh_ = tok.ph;
   const int wordsBefore = wordsSincePause_;  // (a pause token still belongs to the phrase it ends)
   const int leftBefore = curPhraseLeft_;
@@ -5064,6 +5072,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
   //   LINE_SH_V_AG: its glottis (cm^2; < 0: LINE_AG_FRIC). LINE_SH_V_PRESS: the breath x this through it (back at the
   //   vowel). LINE_SH_V_PAUSE_FRIC: its frication gain x this after a pause (a word-initial ʃ phrase-first).
   const bool shV = shFullVowel && !inAffricate_;
+  // The German sch before a full vowel (IpaReadings::germanSch): LINE_DE_SH_*, below. Not after a stop, whose release has
+  // already put the tongue further back.
+  const bool deSch = ipaReadings_.germanSch && tract_ == Tract::Line && shV && !prevWasPlosive_ && !sungPhrase_ && tok.shape.place < 0 && tok.shape.shapeAs == 0;
+  static const float kDeShLower = param("LINE_DE_SH_LOWER", 0.0008f);
   // A spoken English ʃ that begins a word inside a phrase, before a full vowel (LINE_EN_SH_WORD_*; < 0: as every ʃ): over
   // the 60 ms of SH_AB_MS_SH the tongue had closed before the breath came, and 20-40 ms into the ʃ neither voice nor hiss
   // was left ("say shape": -48 / -35 dB), the silence of a ʧ. The folds open faster, and the slit is further back.
@@ -5258,6 +5270,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (kTrLiqAc != 1.0f) e.ac *= kTrLiqAc;
   }
   if (tract_ == Tract::Line && shV && prevWasPause_ && kShVPauseFric != 1.0f) e.lineFricMul *= kShVPauseFric;  // (LINE_SH_V_PAUSE_FRIC)
+  if (deSch && kDeShLower > 0 && e.lineFricMul >= 0) {  // (LINE_DE_SH_FRIC, below)
+    static const float kDeShFric = param("LINE_DE_SH_FRIC", 5.0f);
+    e.lineFricMul *= kDeShFric;
+  }
   if (tract_ == Tract::Line && kStopShOwnFric > 0 && tok.ph == Ph::SH && prevWasPlosive_ && !inAffricate_ && e.lineFricMul >= 0) {
     // (LINE_STOP_SH_OWN_FRIC) after the stop's release has written its burst gain (the release comes a few ms after
     // this token's start): LINE_STOP_SH_OWN_MS from here
@@ -5622,6 +5638,21 @@ void Synth::emit(const Token& tok, const Ph* next) {
     lineSublingualSet_ = false;
   }
   if (tok.ph == Ph::SH && shFullVowel && kLineShVowelAc != 1.0f && e.ac > 0) e.ac *= kLineShVowelAc;  // (LINE_SH_VOWEL_AC)
+  // The German sch (IpaReadings::germanSch): the tongue LINE_DE_SH_LOWER m lower, which opens the slit by that x its width, and
+  // LINE_DE_SH_FORWARD m further forward: a darker, fuller hiss. The slower jet through
+  // the wider slit would be too weak: the hiss fades out only at areas x LINE_DE_SH_FADE and is x LINE_DE_SH_FRIC stronger.
+  // Its jet's noise band keeps its lower edge above LINE_DE_SH_FC_MIN Hz, its upper one at x LINE_DE_SH_LPR of that: with
+  // the slower jet's own corner (500 Hz) the mouth rang at 500-900 Hz through the wide slit, a "glub" in "schon".
+  // Before a full vowel only: elsewhere ʃ lies further back (LINE_SH_X) and is dark already. Not the ʧ, nor ç x, which are
+  // built on ʃ.
+  if (deSch) {
+    static const float kForward = param("LINE_DE_SH_FORWARD", 0.0008f), kSlitW = param("LINE_SLIT_W", 1.0560448f);
+    static const float kFade = param("LINE_DE_SH_FADE", 2.5f);
+    constexpr float kTractM = 0.17f, kCm = 100.0f;
+    if (e.ac > 0) e.ac += kDeShLower * kCm * kSlitW;
+    if (e.lineX > 0) e.lineX += kForward / (kTractM * lineTractScale());
+    if (kDeShLower > 0 && e.lineFricFade >= 0) e.lineFricFade *= kFade;
+  }
   // Stress as a push of the diaphragm (Jyrki 2026-11-04: "a soft pulse in
   // the beginning of the syllable rather than ramping up during the
   // syllable"): of a vowel's raise above the phrase's level 1, only
@@ -5779,6 +5810,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
     { static const float kLineThHw = param("LINE_TH_HW", 1.0f), kLineThLpr = param("LINE_TH_LPR", 0.0f);
       if (tok.ph == Ph::TH && kLineThHw != 1.0f) e.lineHw = kLineThHw;
       if (tok.ph == Ph::TH && kLineThLpr > 0) e.lineFricLpr = kLineThLpr; }
+    if (deSch && kDeShLower > 0) {  // (above)
+      static const float kFcMin = param("LINE_DE_SH_FC_MIN", 1200.0f), kLpr = param("LINE_DE_SH_LPR", 1.2f);
+      e.lineJetFcMin = kFcMin, e.lineFricLpr = kLpr;
+    }
     // A sound without frication leaves the jet as it was (LINE_JET_KEEP): the
     // n after ʃ snapped it back to the slit's height and the full band while
     // the slit was still hissing, a +10 dB spike at the end of every -tion.
@@ -14452,6 +14487,7 @@ float Synth::tick() {
     if (e.lineHumpNorm > -1.5f) line_.setHumpNorm(e.lineHumpNorm);
     if (e.lineExpandLp > -1.5f) line_.setExpandLp(e.lineExpandLp);
     if (e.lineExpandRad >= 0) line_.setExpandRadiate(e.lineExpandRad);
+    if (e.lineNoiseForce >= 0) line_.setNoiseForce(e.lineNoiseForce > 0);
     if (e.lineExpOffFric >= 0) line_.setExpandOffAllowed(e.lineExpOffFric > 0);
     if (e.lineGlotFc >= 0) line_.setGlotFcScale(e.lineGlotFc);
     if (e.liqShelf >= 0) {

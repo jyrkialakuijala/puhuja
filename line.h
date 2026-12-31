@@ -302,6 +302,7 @@ class VocalTractLine {
   void setConstriction(float halfWidth, float lipCap) { humpHw_ = halfWidth; lipCap_ = lipCap; }
   void setHumpNorm(float k) { humpNorm_ = k; }
   void setExpandRadiate(float gain) { expandRad_ = gain; }  // added to LINE_EXPAND_RADIATE (eased over 5 ms)
+  void setNoiseForce(bool on) { noiseForce_ = on; }  // the jet noise as a force (LINE_NOISE_FORCE_HZ)
   void setExpandLp(float hz) { expandLpHz_ = hz; }  // LINE_EXPAND_LP for now (< 0: LINE_EXPAND_LP; BDG-Z agent20, LINE_BZ_EXPAND_LP)  // LINE_HUMP_NORM's power for now (< 0: LINE_HUMP_NORM; P agent 10, LINE_P_LIQ_NORM)
   // The frication jet's thickness for its Strouhal noise corner (cm; 0: the
   // slit's height, area / LINE_SLIT_W). f's air leaks through a few wider
@@ -560,6 +561,8 @@ class VocalTractLine {
   float lateralTarget_ = 0.0f, lateralEnv_ = 0.0f;         // smoothed lateral pocket opening
   float sublingualTarget_ = 0.0f, sublingualEnv_ = 0.0f;   // smoothed sublingual cavity opening
   int teethObsK_ = -1;                                     // downstream incisor edge interface (LINE_TEETH_OBSTACLE)
+  bool noiseForce_ = false;  // (setNoiseForce)
+  float forceInt_ = 0.0f;  // ... its leaky integrator
   float teethObsOn_ = 0.0f, obsHp_ = 0.0f, obsHpA_ = 0.0f; // Shadle dental obstacle dipole state
   int nasValveKL_ = -1, nasValveKR_ = -1;                  // internal nasal valve interfaces (LINE_NASAL_NOISE)
   float nasNoiseEnv_ = 0.0f;                               // smoothed velopharyngeal/nasal-valve turbulence envelope

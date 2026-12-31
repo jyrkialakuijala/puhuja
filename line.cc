@@ -1950,6 +1950,16 @@ float VocalTractLine::substep(float u0) {
           const float env = fricEnv * dipGain;
           if (env > 0) mainDrive *= std::max(1.0f, hissFillNow_ / (1.0f + env * (hissFillNow_ - 1.0f) / hissFillMax_));
         }
+        // The jet's noise is a force on the air, a pressure difference across the interface; addDipoleDrive moves a volume across
+        // it, which is that force's time derivative: 6 dB per octave too bright. A leaky integrator with its corner at
+        // LINE_NOISE_FORCE_HZ (0: off) undoes it, with gain 1 at LINE_NOISE_FORCE_REF_HZ. Not for English speech and singing,
+        // whose fricatives and bursts are tuned without it (Synth::emit).
+        static const float kForceHz = param("LINE_NOISE_FORCE_HZ", 500.0f), kForceRefHz = param("LINE_NOISE_FORCE_REF_HZ", 10000.0f);
+        if (noiseForce_ && kForceHz > 0) {
+          const float r = kForceRefHz / kForceHz;
+          forceInt_ += (1.0f - std::exp(-2.0f * kPiL * kForceHz * dt_)) * (mainDrive * std::sqrt(1.0f + r * r) - forceInt_);
+          mainDrive = forceInt_;
+        }
         oral_.addDipoleDrive(noiseK_, mainDrive * (1.0f - wOld));
         if (wOld > 0.001f) oral_.addDipoleDrive(moveFromK_, mainDrive * wOld);
         if (wObs > 0.01f) {
@@ -2008,6 +2018,7 @@ float VocalTractLine::substep(float u0) {
     riseEnv_ = -1.0f;
     fallEnv_ = 0.0f;
     obsHp_ *= (1.0f - obsHpA_);
+    forceInt_ = 0.0f;
   }
   oral_.traceExtra_ = nasSplit_ ? nasal_.lipFlow() + nasR_.lipFlow() : nasal_.lipFlow();  // the nostril flow, for the trace
   const float expandLp = expandLpHz_ >= 0 ? expandLpHz_ : kExpandLp;  // (setExpandLp: a closure's own, BDG-Z agent20)

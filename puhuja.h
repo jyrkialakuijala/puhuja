@@ -155,6 +155,7 @@ struct Event {
   int8_t lineExpOffFric = -1;
   float lineExpandRad = -1;  // how much of the flow into the yielding wall behind a closure radiates (< 0: unchanged; LINE_EN_VD_RADIATE)
   float lineExpandLp = -2;  // the voiced closure's expansion low-pass (Hz; -1: LINE_EXPAND_LP again; < -1: unchanged; BDG-Z agent20)
+  float lineNoiseForce = -1;  // the jet noise as a force (LINE_NOISE_FORCE_HZ; 1: on, 0: off; < 0: unchanged)
   float lineHumpNorm = -2;  // the hump's sampling norm power on the line (-1: LINE_HUMP_NORM again; < -1: unchanged; P agent 10)
   float linePuffLpr = -1;  // the glottal noise low-pass ratio on the line during a stop's puff (0: off; < 0: unchanged)
   float lineFricFade = -1;  // the frication source's fade-out areas x this (voiced fricatives; < 0: unchanged)
@@ -517,6 +518,8 @@ class Synth {
     // ɤ: Mandarin's e (ʌ toward the neutral vowel, LINE_BACK_UNROUNDED_MIX); true: Estonian õ (o toward it,
     // LINE_RAMSHORN_MIX).
     bool estonianO = false;
+    // ʃ: German's sch, the tongue lower and further forward (LINE_DE_SH_LOWER, LINE_DE_SH_FORWARD).
+    bool germanSch = false;
   };
   void setIpaReadings(const IpaReadings& r) { ipaReadings_ = r; }
 
@@ -1056,6 +1059,7 @@ class Synth {
   bool thPauseLpr_ = false;  // the pause after a θ is low-passed (LINE_TH_PAUSE_LPR)
   float thCarry_ = -1.0f;  // the θ's hiss gain carried into the next token / pause (LINE_TH_FRIC_CARRY; < 0: none)
   bool lineHSpec_ = false;  // an h set its own breath colour / gain / press (LINE_H_GFC, LINE_H_BREATH, LINE_H_LPR, LINE_H_PRESS): the next sound resets them
+  bool noiseForce_ = false;  // the plan's lineNoiseForce
   bool lineHAsp_ = false;  // a voiceless h set lineAspMul: the next sound resets it
   float lineLevel_ = 1.0f, lineLevelTarget_ = 1.0f;  // the prosodic level (shape.level) as a lung-pressure factor on the line
   float lineLevelPowIn_ = std::numeric_limits<float>::quiet_NaN(), lineLevelPow_ = 1;  // pow(lineLevel_, kLineLevelExp), cached
