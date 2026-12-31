@@ -188,6 +188,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_NG_LINK_PRE_X", 0.78f},
     {"LINE_EN_K_OUT_MS", 20.0f},
     {"LINE_EN_G_OUT_MS", 20.0f},
+    {"LINE_EN_G_OUT_A@m", 0.12f},
     {"LINE_EN_G_OUT_PRE", 1.0f},
     {"LINE_EN_JH_OUT_RADIATE@m", 1.0f},
     {"LINE_EN_JH_OUT_X@m", 0.72f},
