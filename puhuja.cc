@@ -2132,6 +2132,9 @@ const float kEndOpenPressMs = param("LINE_END_OPEN_PRESS_MS", 150.0f);
 // words ("happy", "city") seemed to end in a t or d; over 0.3 s 1 of 48. In natural readings breath noise goes on for 50 ms and more after
 // the voice. After ɜ, oʊ and u the longer breath is heard as one more sound.
 const float kEndOpenIPressMs = param("LINE_END_OPEN_I_PRESS_MS", 300.0f);
+// ... and after the ɪ that ends an English diphthong ("day", "eye", "boy"; < 0: as the others): over 0.15 s 34 of 300
+// unseen words seemed to end in a t or d, over 0.22 s 12.
+const float kEndOpenIhPressMs = param("LINE_EN_END_OPEN_IH_PRESS_MS", 220.0f);
 // ... and after an l (< 0: as the others): cut off sooner, the l was heard as a vowel or as a d, or not at all.
 const float kEndOpenLPressMs = param("LINE_END_OPEN_L_PRESS_MS", 200.0f);
 // ... and after a pause too short for that, the glottis shuts this long before the next voiced sound: the folds start within a cycle
@@ -9546,7 +9549,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (endOpen) {
           e.ag = kAgVoice + kEndOpen * (kAgOpen - kAgVoice);
           e.agMs = kEndOpenMs;
-          e.pressMs = lastPh_ == Ph::I && kEndOpenIPressMs >= 0 ? kEndOpenIPressMs : lastPh_ == Ph::L && kEndOpenLPressMs >= 0 ? kEndOpenLPressMs : kEndOpenPressMs;
+          e.pressMs = lastPh_ == Ph::I && kEndOpenIPressMs >= 0 ? kEndOpenIPressMs : lastPh_ == Ph::IH && english_ && kEndOpenIhPressMs >= 0 ? kEndOpenIhPressMs : lastPh_ == Ph::L && kEndOpenLPressMs >= 0 ? kEndOpenLPressMs : kEndOpenPressMs;
           endOpenPressMs_ = e.pressMs;
         }
         if (!prevWasPause_) endOpened_ = endOpen;
