@@ -1681,6 +1681,11 @@ float enThWordFric(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_FRIC
 // How much of the voice of an English ʤ that ends a word before a vowel ("the page is"), in sentences, is heard through its closure (0: none,
 // as other ʤ). Natural readings hold it at -15 dB; his stood at -35: heard as ʧ. Hers with it is heard as nʤ. A shorter closure or
 // hiss, or folds closer through the hiss, is heard as ʧ, t or d.
+// ... and of one that ends a word before a consonant ("the page must"), LINE_EN_JH_OUT_RADIATE; the place of its hiss LINE_EN_JH_OUT_X (< 0:
+// LINE_JH_FRIC_X). At that 0.78 the hiss lies above 4.5 kHz, 20 dB short of natural readings' at 2-3 kHz: heard as dz, ts. With his 0.72 and
+// the voice, hers 0.69: his 6 -> 23, hers 0 -> 17 of 24 words.
+float enJhOutRadiate(bool female) { static const VoiceKnob v("LINE_EN_JH_OUT_RADIATE", 0.0f); return v(female); }
+float enJhOutX(bool female) { static const VoiceKnob x("LINE_EN_JH_OUT_X", -1.0f); return x(female); }
 float enJhLinkRadiate(bool female) { static const VoiceKnob v("LINE_EN_JH_LINK_RADIATE", 0.0f); return v(female); }
 float enJhWordAg(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_AG", -1.0f); return k(female); }
 float enJhWordRe(bool female) { static const VoiceKnob k("LINE_EN_JH_WORD_RE", 6.0f); return k(female); }
@@ -10731,6 +10736,7 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
   const Ph fric = tok.ph == Ph::CH ? Ph::SH : Ph::ZH;
   jhPos_ = tok.ph != Ph::JH ? -1 : prevWasPause_ ? 0 : (!next || *next == Ph::Stop) ? 2 : 1;  // (the LINE_JH_INIT_* ... knobs)
   jhLink_ = jhPos_ == 1 && tract_ == Tract::Line && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && isVowel(*next);
+  jhOut_ = jhPos_ == 1 && tract_ == Tract::Line && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && !isVowel(*next);
   jhNextH_ = tok.ph == Ph::JH && next && *next == Ph::H;  // (LINE_JH_H_AG)
   chInit_ = tok.ph == Ph::CH && (prevWasPause_ || (kChiCtx > 0 && tok.wordStart));  // (LINE_CHI_*)
   Token closure = tok;
@@ -10910,7 +10916,7 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
   jhRelFric_ = -1;
   inAffricate_ = false;
   jhPos_ = -1;
-  jhLink_ = false;
+  jhLink_ = jhOut_ = false;
   jhNextH_ = false;
 }
 
@@ -11313,7 +11319,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LINE_EN_VD_RADIATE: how much of the flow into the yielding wall behind a d's closure is heard through the cheeks and the neck.
   // With none his voice bar stood 30 dB under natural readings while the folds swung, "dad" heard "tad"; hers with it is heard as n.
   static const VoiceKnob kVdRadiate("LINE_EN_VD_RADIATE", 0.0f);
-  const float vdRadiate = jhLink_ && tok.ph == Ph::JH ? enJhLinkRadiate(female_) : bgLink ? (gLink ? kGLinkRadiate : kBLinkRadiate)(female_) : bAfterVowel ? kVbRadiate(female_) : dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
+  const float vdRadiate = jhOut_ && tok.ph == Ph::JH ? enJhOutRadiate(female_) : jhLink_ && tok.ph == Ph::JH ? enJhLinkRadiate(female_) : bgLink ? (gLink ? kGLinkRadiate : kBLinkRadiate)(female_) : bAfterVowel ? kVbRadiate(female_) : dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
   const float vdgBurst = bgLink ? (gLink ? kGLinkBurst : kBLinkBurst)(female_) : bAfterVowel ? kVbBurst(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kEnVdBurst(female_) : kEnVgBurst(female_);
   // A spoken English word-initial d before a vowel (< 0: LINE_DI_DEVOICE / LINE_DI_REL_RE): the opening of the folds in its closure
   // (0 voice .. 1 open), and the Re scale of its release. The female's 0.6 and 8: her voicing before the release was heard as an n or
@@ -12378,7 +12384,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (tok.ph == Ph::JH) {  // (the ʤ's own frication knobs, LINE_JH_FRIC_X ...: the release carries the ʒ's targets, its own event is not queued)
       if (kLineJhFade >= 0) rel.lineFricFade = kLineJhFade;
       if (kLineJhPress < 1.0f) { rel.press = kLineJhPress; rel.pressMs = 20; jhPressed_ = true; }
-      if (kLineJhFricX >= 0) rel.lineX = jhPos_ == 2 && kLineJhFinalFricX >= 0 ? kLineJhFinalFricX : kLineJhFricX;
+      if (kLineJhFricX >= 0) rel.lineX = jhOut_ && enJhOutX(female_) > 0 ? enJhOutX(female_) : jhPos_ == 2 && kLineJhFinalFricX >= 0 ? kLineJhFinalFricX : kLineJhFricX;
       if (kLineJhLip >= 0) rel.lineLip = kLineJhLip;
       if (kLineJhJetD >= 0) rel.lineJetD = jhPos_ == 2 && kLineJhFinalJetD >= 0 ? kLineJhFinalJetD : kLineJhJetD;
       if (kLineJhLpr >= 0) rel.lineFricLpr = kLineJhLpr;

@@ -951,6 +951,7 @@ class Synth {
   float lineXEaseFrom_ = 0, lineXEaseTo_ = -1.0f; double lineXEaseT_ = 0;  // the place on its way from one closure to the next (LINE_X_ARTIC_SHUT_EASE_MS)
   bool lineXShutEv_ = false;  // the last place event may move its closure while shut  // a shut closure is on its way to another articulator (LINE_X_ARTIC_SHUT_MS)  // a final affricate's hiss fades until here (samples; LINE_FRIC_PAUSE_FADE_MS)
   bool wordStressed_ = false;  // the word being spoken has had a stressed syllable (LINE_EN_Z_LINK_*)
+  bool jhOut_ = false;  // ... before a consonant (LINE_EN_JH_OUT_*)
   bool jhLink_ = false;  // an English ʤ that ends a word before a vowel, in sentences (LINE_EN_JH_LINK_RADIATE)
   float jhRelFric_ = -1;  // the ʤ release's hiss gain (LINE_JH_RAMP_MS, LINE_JH_DECAY)
   int afterJh_ = -1;  // the sound after a ʤ: its jhPos_ (-1: not after a ʤ; LINE_JH_OFF_MS, LINE_JH_ADDUCT_*, LINE_JH_ONSET_DIP)
