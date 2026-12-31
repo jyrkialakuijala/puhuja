@@ -84,7 +84,11 @@ inline const ParamFiles& paramFiles() {
     for (const char* env : {"GRID_PARAMS", "PUHUJA_PARAMS"}) {
       if (const char* f = std::getenv(env)) files[n++] = f;
     }
-    if (n == 0) files[n++] = liveParamFile();
+    if (n == 0) {
+      files[n++] = liveParamFile();
+      // Nobody asked for this file on the command line: say that the voice is not the default one.
+      if (!files[0].empty()) std::fprintf(stderr, "puhuja: knobs from %s\n", files[0].c_str());
+    }
     for (int i = 0; i < n; ++i) {
       if (files[i].empty()) continue;
       if (FILE* fp = std::fopen(files[i].c_str(), "r")) {
@@ -102,9 +106,9 @@ inline const ParamFiles& paramFiles() {
           if (fields < 1) continue;  // an empty line
           char* end = value;
           v = fields == 2 ? std::strtod(value, &end) : 0;
-          if (fields < 2 || end == value || *end) {  // ("NAME = 1", "NAME 0.5x": the default would play as if it were the trial)
+          if (fields < 2 || end == value || *end || !std::isfinite(static_cast<float>(v))) {  // ("NAME = 1", "NAME 0.5x", "NAME nan": the default would play as if it were the trial)
             line[std::strcspn(line, "\r\n")] = 0;
-            std::fprintf(stderr, "puhuja: warning: %s: not a \"NAME value\" line (ignored): %s\n", files[i].c_str(), line);
+            std::fprintf(stderr, "puhuja: warning: %s: not a \"NAME value\" line with a finite value (ignored): %s\n", files[i].c_str(), line);
           } else {
             std::string s(name);
             const size_t at = s.size() > 2 ? s.size() - 2 : 0;
@@ -201,11 +205,11 @@ inline float param(const char* name, float def, bool female) {
   if (const char* v = std::getenv(name)) {
     char* end = nullptr;
     const float x = std::strtof(v, &end);
-    if (end != v && !*end) return x;
+    if (end != v && !*end && std::isfinite(x)) return x;
     static std::mutex mu;
     static std::set<std::string> told;
     std::lock_guard<std::mutex> lock(mu);
-    if (told.insert(name).second) std::fprintf(stderr, "puhuja: warning: %s=%s in the environment is not a number (ignored)\n", name, v);
+    if (told.insert(name).second) std::fprintf(stderr, "puhuja: warning: %s=%s in the environment is not a finite number (ignored)\n", name, v);
   }
   return tunedDefault(name, def, female);
 }

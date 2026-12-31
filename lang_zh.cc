@@ -183,20 +183,21 @@ bool readingOf(char32_t c, std::string* letters, int* tone) {
 }
 
 // A run of pinyin letters split into syllables (the longest first syllable after which the rest still divides);
-// false: no division.
-bool split(const std::string& run, size_t at, std::vector<std::string>* out, std::vector<char>& dead) {
-  if (at == run.size()) return true;
-  if (dead[at]) return false;
-  for (size_t len = std::min<size_t>(7, run.size() - at); len >= 1; --len) {
-    Parts p;
-    const std::string s = run.substr(at, len);
-    if (!parse(s, &p)) continue;
-    out->push_back(s);
-    if (split(run, at + len, out, dead)) return true;
-    out->pop_back();
+// false: no division. From the end of the run to its start, without recursion: the run is as long as the text makes it.
+bool split(const std::string& run, std::vector<std::string>* out) {
+  std::vector<unsigned char> first(run.size(), 0);  // the length of the first syllable of the rest from here; 0: no division
+  for (size_t at = run.size(); at-- > 0;) {
+    for (size_t len = std::min<size_t>(7, run.size() - at); len >= 1; --len) {
+      Parts p;
+      if ((at + len == run.size() || first[at + len]) && parse(run.substr(at, len), &p)) {
+        first[at] = static_cast<unsigned char>(len);
+        break;
+      }
+    }
   }
-  dead[at] = 1;
-  return false;
+  if (!run.empty() && !first[0]) return false;
+  for (size_t at = 0; at < run.size(); at += first[at]) out->push_back(run.substr(at, first[at]));
+  return true;
 }
 
 std::vector<Item> itemsOf(std::string_view text) {
@@ -208,8 +209,7 @@ std::vector<Item> itemsOf(std::string_view text) {
   auto flush = [&]() {
     if (run.empty()) return;
     std::vector<std::string> syl;
-    std::vector<char> dead(run.size(), 0);
-    if (split(run, 0, &syl, dead)) {
+    if (split(run, &syl)) {
       size_t at = 0;
       for (size_t k = 0; k < syl.size(); ++k) {
         Item it;

@@ -181,7 +181,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual((plain.returncode, plain.stderr), (0, b""))
         with tempfile.TemporaryDirectory() as tmp:
             params = Path(tmp) / "p.params"
-            for line in ("kMasterGain = 1", "kMasterGain 0.5x", "kMasterGain"):
+            for line in ("kMasterGain = 1", "kMasterGain 0.5x", "kMasterGain", "kMasterGain nan", "kMasterGain inf", "kMasterGain 1e999"):
                 with self.subTest(line=line):
                     params.write_text(f"# a comment\n\n{line}\n")
                     result = self.run_cli("-en", "-r", "Hello.", PUHUJA_PARAMS=str(params))
@@ -191,6 +191,43 @@ class CliTests(unittest.TestCase):
         self.assertIn(b"kMasterGain=loud", result.stderr)
         self.assertEqual(result.stderr.count(b"kMasterGain"), 1)
         self.assertEqual(result.stdout, plain.stdout)
+
+        self.assertEqual(self.run_cli("-en", "-r", "Hello.", kMasterGain="nan").stdout, plain.stdout)
+
+    def test_live_params_file_is_named(self):
+        # puhuja.params in the working directory changes the voice: never without a word.
+        env = {k: v for k, v in os.environ.items() if k not in ("PUHUJA_PARAMS", "GRID_PARAMS")}
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "puhuja.params").write_text("kMasterGain 1\n")
+            result = subprocess.run([BIN, "-en", "-r", "Hello."], capture_output=True, env=env, cwd=tmp)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn(b"knobs from puhuja.params", result.stderr)
+
+    def test_long_pinyin_run(self):
+        # One level of recursion per syllable overflowed the stack at 50000 letters.
+        result = self.run_cli("-lang", "zh", "-ipa", text="a" * 200000 + "\n")
+        self.assertEqual(result.returncode, 0)
+        self.assertGreaterEqual(result.stdout.count("a".encode()), 200000)
+        # The longest first syllable after which the rest still divides.
+        one, two = (self.run_cli("-lang", "zh", "-ipa", text=t).stdout for t in ("fangan\n", "fang an\n"))
+        self.assertEqual(one.replace(b" ", b"").replace(b".", b""), two.replace(b" ", b"").replace(b".", b""))
+
+    def test_hostile_prosody_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp) / "profile.json"
+            label = '{"version":1,"labels":[{"sym":"h","ms":%s,"f0":[%s,0]}]}'
+            for text, told in (("[" * 1000000, b"nested too deeply"), ('{"a":' * 1000000, b"nested too deeply"),
+                               (label % ("1e5", "0"), b"labels[0].ms"), (label % ("-1", "0"), b"labels[0].ms"),
+                               (label % ("80", "1e30"), b"labels[0].f0"),
+                               ('{"version":1,"words":[{"text":"hello","t":[0,1],"level":1e30}]}', b"words[0].level"),
+                               ('{"version":1,"tracks":{"hop":0.005,"f0_st":[null,1e30]}}', b"tracks.f0_st[1]"),
+                               ('{"version":1,"tracks":{"hop":0.005,"energy_db":[1e30]}}', b"tracks.energy_db[0]")):
+                with self.subTest(told=told, text=text[:60]):
+                    profile.write_text(text)
+                    result = self.run_cli("-en", "-r", "-prosody", str(profile), "Hello.")
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn(told, result.stderr)
+                    self.assertEqual(result.stdout, b"")
 
     def test_invalid_numbers(self):
         for args, env in ((["-chunk", "x"], {}), (["-chunk", "-3"], {}), (["-chunk-seed", "1x"], {}), ([], {"PUHUJA_SEED": "one"}),

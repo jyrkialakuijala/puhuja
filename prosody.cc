@@ -50,8 +50,13 @@ class Parser {
   bool value(Json* v) {
     if (p_ >= s_.size()) return fail("unexpected end");
     const char c = s_[p_];
-    if (c == '{') return object(v);
-    if (c == '[') return array(v);
+    if (c == '{' || c == '[') {
+      if (depth_ >= kMaxDepth) return fail("nested too deeply");  // (each level is a level of recursion)
+      ++depth_;
+      const bool ok = c == '{' ? object(v) : array(v);
+      --depth_;
+      return ok;
+    }
     if (c == '"') { v->type = Json::kString; return string(&v->str); }
     if (c == 't' || c == 'f') {
       const bool t = c == 't';
@@ -163,9 +168,35 @@ class Parser {
   const std::string& s_;
   std::string* err_;
   size_t p_ = 0;
+  static constexpr int kMaxDepth = 64;  // a profile needs 4
+  int depth_ = 0;
 };
 
 float numberOr(const Json* j, float dflt) { return j && j->type == Json::kNumber ? static_cast<float>(j->num) : dflt; }
+
+// What a profile may ask for, far outside any reading (the longest label of ours 450 ms, pitches -12 .. 19 st, levels
+// -180 .. 19 dB): beyond it a single label renders for hours, or the voice becomes non-finite.
+constexpr float kMaxLabelMs = 10000.0f, kMaxPitchSt = 60.0f, kMinLevelDb = -300.0f, kMaxLevelDb = 40.0f;
+
+bool within(float v, float lo, float hi) { return v == ProsodyProfile::kNone || (v >= lo && v <= hi); }
+
+// The first value of the profile outside those limits, named; "": none.
+std::string outOfRange(const ProsodyProfile& p) {
+  auto pitch = [](float v) { return within(v, -kMaxPitchSt, kMaxPitchSt); };
+  auto level = [](float v) { return within(v, kMinLevelDb, kMaxLevelDb); };
+  for (size_t k = 0; k < p.labels.size(); ++k) {
+    const auto& l = p.labels[k];
+    if (!(l.ms >= 0 && l.ms <= kMaxLabelMs)) return "labels[" + std::to_string(k) + "].ms";
+    if (!pitch(l.pitch) || !pitch(l.pitchEnd)) return "labels[" + std::to_string(k) + "].f0";
+  }
+  for (size_t k = 0; k < p.words.size(); ++k)
+    if (!level(p.words[k].level)) return "words[" + std::to_string(k) + "].level";
+  for (size_t k = 0; k < p.tracks.f0St.size(); ++k)
+    if (!pitch(p.tracks.f0St[k])) return "tracks.f0_st[" + std::to_string(k) + "]";
+  for (size_t k = 0; k < p.tracks.energyDb.size(); ++k)
+    if (!level(p.tracks.energyDb[k])) return "tracks.energy_db[" + std::to_string(k) + "]";
+  return "";
+}
 
 }  // namespace
 
@@ -243,6 +274,7 @@ bool ProsodyProfile::load(const std::string& path, std::string* err) {
       phones.push_back(p);
     }
   }
+  if (const std::string bad = outOfRange(*this); !bad.empty()) { if (err) *err = path + ": " + bad + " is out of range"; return false; }
   return true;
 }
 
