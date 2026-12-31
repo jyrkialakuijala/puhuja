@@ -6342,6 +6342,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (kTwWAc != 1.0f) sh.ac *= kTwWAc;
         if (kTwWLipA != 1.0f) sh.aLip *= kTwWLipA;
       }
+      static const VoiceKnob kDwWAc("LINE_EN_DW_W_AC", 1.0f), kDwWLipA("LINE_EN_DW_W_LIPA", 1.2f);  // (LINE_EN_DW_*)
+      if (prevWasPlosive_ && enDwPrev_) {
+        if (kDwWAc(female_) >= 0) sh.ac *= kDwWAc(female_);
+        if (kDwWLipA(female_) >= 0) sh.aLip *= kDwWLipA(female_);
+      }
     }
     // (W agent round I, lab; 1 / -1 / 0: as before) every other w (after a pause, a vowel, l, n ...: word-initial w 24 % errors,
     // heard as l or ɹ, "wine" -> "line", "went" -> "rent"): its hump area, hump place (< 0: the row's), pharynx, lip area, lip
@@ -10803,6 +10808,7 @@ void Synth::emitAffricate(const Token& tok, const Ph* next) {
   vlInitPrev_ = false;  // (LINE_VL_LIQ_*: only right after an emitPlosive)
   plInitPrev_ = false;  // (LINE_PL_LIQ_*: likewise)
   trInitPrev_ = false;  // (LINE_TR_LIQ_* / _R_*: likewise)
+  enDwPrev_ = false;
   twInitPrev_ = false;  // (LINE_TW_W_*: likewise)
   const Ph fric = tok.ph == Ph::CH ? Ph::SH : Ph::ZH;
   jhPos_ = tok.ph != Ph::JH ? -1 : prevWasPause_ ? 0 : (!next || *next == Ph::Stop) ? 2 : 1;  // (the LINE_JH_INIT_* ... knobs)
@@ -11196,6 +11202,21 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   trInitPrev_ = trInit;
   tdkgMedialPrev_ = !tok.wordStart && lastPh_ != Ph::S && (tok.ph == Ph::T || tok.ph == Ph::D || tok.ph == Ph::K || tok.ph == Ph::G);
   twInitPrev_ = twInit;
+  // A spoken English word-initial d before w, "dwell" (LINE_EN_DW_*; each < 0: as before): the folds' opening in its closure
+  // (DEVOICE, 0 voice .. 1 open; _CS in connected speech), the release's Re scale (REL_RE), the slit's place (SLIT_X, share of
+  // the line), length (SLIT_MS), area (SLIT_A, cm^2) and frication gain (FRIC; _CS likewise), and the w's hump and lip area (W_AC, W_LIPA:
+  // x these). Its voiced closure held 400 dyn/cm^2 (a d before a vowel 3400) and it opened at the w's place, the lips: no burst.
+  // After a vowel ("the dwarf") the folds keep swinging in the closure (_DEVOICE_VOWEL 0), heard as LINE_EN_VD_RADIATE has it:
+  // hers opened there was heard as t, and so was his without the voice through the cheeks. After a voiceless sound his closure
+  // stays nearly voiced (_CS, tuned_defaults.h): opened as wide as hers it was heard as t.
+  static const VoiceKnob kDwDevoice("LINE_EN_DW_DEVOICE", 1.0f), kDwDevoiceCs("LINE_EN_DW_DEVOICE_CS", -1.0f), kDwDevoiceV("LINE_EN_DW_DEVOICE_VOWEL", 0.0f), kDwRelRe("LINE_EN_DW_REL_RE", 20.0f),
+                         kDwSlitX("LINE_EN_DW_SLIT_X", 0.78f), kDwSlitMs("LINE_EN_DW_SLIT_MS", 12.0f), kDwSlitA("LINE_EN_DW_SLIT_A", 0.045f),
+                         kDwFric("LINE_EN_DW_FRIC", 6.0f), kDwFricCs("LINE_EN_DW_FRIC_CS", -1.0f);
+  const bool enDw = tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && tok.wordStart && next && *next == Ph::W;
+  const bool dwAfterVowel = enDw && csSpeech_ && isVowel(lastPh_) && !prevWasPause_;
+  const float dwDevoice = dwAfterVowel ? kDwDevoiceV(female_) : csSpeech_ && kDwDevoiceCs(female_) >= 0 ? kDwDevoiceCs(female_) : kDwDevoice(female_);
+  const float dwFric = csSpeech_ && kDwFricCs(female_) >= 0 ? kDwFricCs(female_) : kDwFric(female_);
+  enDwPrev_ = enDw;
   // (PK-INITIAL agent19 round Q, lab; every LINE_PV_* / LINE_KV_* knob's default is off) a word-initial p / k before a
   // vowel (pvInit / kvInit): the dictionary (combo14) heard such a k as p 81, t 21 or not at all 19 times (#_V stressed,
   // "Cap" -> cup, "Came" -> pain), the p as k / b ("Park" -> part, "Penn" -> ben). Their bursts (first 15 ms, the
@@ -11390,7 +11411,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LINE_EN_VD_RADIATE: how much of the flow into the yielding wall behind a d's closure is heard through the cheeks and the neck.
   // With none his voice bar stood 30 dB under natural readings while the folds swung, "dad" heard "tad"; hers with it is heard as n.
   static const VoiceKnob kVdRadiate("LINE_EN_VD_RADIATE", 0.0f);
-  const float vdRadiate = jhOut_ && tok.ph == Ph::JH ? enJhOutRadiate(female_) : jhLink_ && tok.ph == Ph::JH ? enJhLinkRadiate(female_) : bgLink ? (gLink ? kGLinkRadiate : kBLinkRadiate)(female_) : bAfterVowel ? kVbRadiate(female_) : dgAfterVowel && tok.ph == Ph::D ? kVdRadiate(female_) : 0.0f;
+  const float vdRadiate = jhOut_ && tok.ph == Ph::JH ? enJhOutRadiate(female_) : jhLink_ && tok.ph == Ph::JH ? enJhLinkRadiate(female_) : bgLink ? (gLink ? kGLinkRadiate : kBLinkRadiate)(female_) : bAfterVowel ? kVbRadiate(female_) : (dgAfterVowel && tok.ph == Ph::D) || dwAfterVowel ? kVdRadiate(female_) : 0.0f;
   const float vdgBurst = bgLink ? (gLink ? kGLinkBurst : kBLinkBurst)(female_) : bAfterVowel ? kVbBurst(female_) : !dgAfterVowel ? -1.0f : tok.ph == Ph::D ? kEnVdBurst(female_) : kEnVgBurst(female_);
   // A spoken English word-initial d before a vowel (< 0: LINE_DI_DEVOICE / LINE_DI_REL_RE): the opening of the folds in its closure
   // (0 voice .. 1 open), and the Re scale of its release. The female's 0.6 and 8: her voicing before the release was heard as an n or
@@ -11404,6 +11425,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const float ndDevoice = csSpeech_ && kEnNdDevoiceCs(female_) >= 0 ? kEnNdDevoiceCs(female_) : kEnNdDevoice(female_);
   if (tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && prevWasNasal_ && lastPh_ == Ph::N && ndDevoice >= 0)
     pi.closureAg = kAgVoice + ndDevoice * (kAgOpen - kAgVoice);
+  if (enDw && dwDevoice >= 0) pi.closureAg = kAgVoice + dwDevoice * (kAgOpen - kAgVoice);
   if (englishGD && dInit && diDevoice >= 0) pi.closureAg = kAgVoice + diDevoice * (kAgOpen - kAgVoice);  // (LINE_DI_DEVOICE)
   static const float kVlGDevoice = param("LINE_VL_G_DEVOICE", -1.0f);  // (VELAR-L agent15 round N, lab; < 0: off) an initial gl gɹ's
   if (englishGD && vlG && kVlGDevoice >= 0) pi.closureAg = kAgVoice + kVlGDevoice * (kAgOpen - kAgVoice);
@@ -13200,6 +13222,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                      ((tok.ph == Ph::D && kDRelReCsF >= 0) || (tok.ph == Ph::B && kBRelReCsF >= 0));
   if (dbReF) rel.lineFricReMul = tok.ph == Ph::D ? kDRelReCsF : kBRelReCsF;
   if (enNdRe) rel.lineFricReMul = kEnNdRelRe(female_);
+  const bool dwRe = enDw && kDwRelRe(female_) >= 0 && !unreleased;
+  if (dwRe) rel.lineFricReMul = kDwRelRe(female_);
   if (vdgRelRe >= 0 && !unreleased) rel.lineFricReMul = vdgRelRe;
   // (STOP agent31 round AC, lab; < 0: as above) LINE_D_BURST_CS / LINE_G_BURST_CS: the d's / g's release frication gain in
   // connected speech (word 2+ of a phrase): the reference readings' d bursts peak 9 dB over the vowels' 2-8 kHz level, puhuja's -4.
@@ -13256,6 +13280,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     hasPendingAspEnd_ = true;
   }
   if (vstopBurst && enNd && enNdFric >= 0) rel.lineFricMul = enNdFric;
+  if (vstopBurst && enDw && dwFric >= 0) rel.lineFricMul = dwFric;
   if (vstopBurst && vlG && kVlGFric >= 0) rel.lineFricMul = kVlGFric;  // (LINE_VL_G_FRIC)
   if (tract_ == Tract::Line && tok.ph == Ph::T && kLineTCloseFric != 1.0f && rel.lineFricMul < 0) rel.lineFricMul = next && *next == Ph::S ? kLineSFric : 1.0f;
   // The affricate's closure ran its slit noise at LINE_JH_CLOSE_FRIC (0.3) and
@@ -13507,7 +13532,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     open.acMs = rel.acMs;
     addEventAt(open);
   }
-  if (gRelRe || kRelRe || vlRe || plRe || diRe || dbReF || enNdRe || (vdgRelRe >= 0 && !unreleased)) {  // (LINE_G_REL_RE, LINE_K_REL_RE, LINE_VL_RE, LINE_PL_RE, LINE_DI_REL_RE, LINE_D_REL_RE_CS_F, above)
+  if (gRelRe || kRelRe || vlRe || plRe || diRe || dbReF || enNdRe || dwRe || (vdgRelRe >= 0 && !unreleased)) {  // (LINE_G_REL_RE, LINE_K_REL_RE, LINE_VL_RE, LINE_PL_RE, LINE_DI_REL_RE, LINE_D_REL_RE_CS_F, above)
     Event back{release + (gRelRe && tok.shape.gctx == 1 && kGiRelReMs >= 0 ? kGiRelReMs : diRe ? kDiRelReMs : kGRelReMs) * ms};  // (LINE_GI_REL_RE_MS, LINE_DI_REL_RE_MS)
     back.lineFricReMul = 1.0f;
     addEventAt(back);
@@ -13681,7 +13706,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   static const float kDrSlitMs = param("LINE_DR_SLIT_MS", -1.0f), kDrSlitA = param("LINE_DR_SLIT_A", -1.0f),
                      kDrFric = param("LINE_DR_FRIC", -1.0f), kDrX = param("LINE_DR_X", -1.0f);
   const bool drSlit = kBurst && tok.ph == Ph::D && next && *next == Ph::RR;
-  const float slitMs = vlG && kBurst && kVlGSlitMs >= 0 ? kVlGSlitMs : gLiqSlit && kGLiqBurstMs >= 0 ? kGLiqBurstMs : kSlitLiq ? (vlK && kVlKSlitMs > 0 ? kVlKSlitMs : kwSlit ? kKwSlitMs : kKSlitLiqMs) : kSlitFinal ? kKFinalSlitMs : dFinalSlit ? dFinalSlitMs : gFinSlit ? kGdFinSlitMsG : drSlit && kDrSlitMs >= 0 ? kDrSlitMs : trInit && kTrSlitMs >= 0 ? kTrSlitMs : kgBurstMs;
+  const float slitMs = enDw && kBurst && kDwSlitMs(female_) >= 0 ? kDwSlitMs(female_) : vlG && kBurst && kVlGSlitMs >= 0 ? kVlGSlitMs : gLiqSlit && kGLiqBurstMs >= 0 ? kGLiqBurstMs : kSlitLiq ? (vlK && kVlKSlitMs > 0 ? kVlKSlitMs : kwSlit ? kKwSlitMs : kKSlitLiqMs) : kSlitFinal ? kKFinalSlitMs : dFinalSlit ? dFinalSlitMs : gFinSlit ? kGdFinSlitMsG : drSlit && kDrSlitMs >= 0 ? kDrSlitMs : trInit && kTrSlitMs >= 0 ? kTrSlitMs : kgBurstMs;
   // (K agent 9 round J, lab; < 0: LINE_K_BURST_A / LINE_K_JET_D) the k's slit and jet before i ɪ e ɛ æ j (iː 69 %
   // wrong word-initially, heard p: "Key" -> p, "Keep" -> peeps).
   static const float kKBurstAFront = param("LINE_K_BURST_A_FRONT", -1.0f), kKJetDFront = param("LINE_K_JET_D_FRONT", -1.0f);
@@ -13747,6 +13772,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (tok.ph == Ph::K && kLineKJetD > 0) slit.lineJetD = kFrontV && kKJetDFront >= 0 ? kKJetDFront : kLineKJetD, slit.lineJetMix = 1.0f;  // (LINE_K_JET_D)
     if (vJetD > 0) slit.lineJetD = vJetD, slit.lineJetMix = 1.0f;
     if (drSlit && kDrSlitA >= 0) slit.ac = kDrSlitA;
+    if (enDw && kDwSlitA(female_) >= 0) slit.ac = kDwSlitA(female_);
+    if (enDw && kDwSlitX(female_) >= 0) slit.lineX = kDwSlitX(female_), slit.lineXClosure = true;
     if (drSlit && kDrFric >= 0) slit.lineFricMul = kDrFric;
     if (drSlit && kDrX >= 0) slit.lineX = kDrX, slit.lineXClosure = true;
     if (trInit && kTrSlitA >= 0) slit.ac = kTrSlitA;  // (LINE_TR_*: the d of a word-initial dɹ)
@@ -13830,6 +13857,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (dMed && kDmSlitX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
     if (drSlit && kDrFric >= 0) open.lineFricMul = rel.lineFricMul >= 0 ? rel.lineFricMul : 1.0f;  // (LINE_DR_FRIC)
     if (drSlit && kDrX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
+    if (enDw && kDwSlitX(female_) >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;
     if (trInit && kTrJetD >= 0) open.lineJetD = 0.0f;
     if (trInit && (kTrFric >= 0 || kTrDFric >= 0)) open.lineFricMul = rel.lineFricMul >= 0 ? rel.lineFricMul : 1.0f;
     if (trInit && kTrDSlitX >= 0) open.lineX = rel.lineX, open.lineXClosure = rel.lineXClosure;

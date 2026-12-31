@@ -118,6 +118,11 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_K_FRONT_X_CS@f", 0.7f},
     {"LINE_EN_K_FRONT_SLIT_X_CS@f", 0.75f},
     {"LINE_EN_K_FRONT_BURST_A_CS@f", 0.2f},
+    {"LINE_EN_DW_DEVOICE_CS@f", 0.85f},  // 2026-12-31: d before w, "dwell" (see puhuja.cc)
+    {"LINE_EN_DW_DEVOICE_CS@m", 0.2f},
+    {"LINE_EN_DW_FRIC_CS@f", 2.0f},
+    {"LINE_EN_DW_SLIT_A@m", 0.1f},
+    {"LINE_EN_DW_FRIC_CS@m", 4.0f},
     {"LINE_EN_DI_DEVOICE@f", 0.6f},
     {"LINE_EN_DI_REL_RE@f", 8.0f},
     {"LINE_EN_ND_DEVOICE@f", 0.6f},
