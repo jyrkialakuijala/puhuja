@@ -2314,7 +2314,7 @@ const Info kInfo[] = {
     {Cls::Nasal,    480, 1600, 2600, 150, 100, 120, 1000, 0.328f,  60, 0},    // N
     {Cls::Nasal,    480, 1900, 2400, 150, 100, 120, 1300, 0.276f,  50, 0},    // NG
     {Cls::Liquid,   360, 1300, 2800, 100, 120, 200, 270, 1.08f,  50, 0},    // L
-    {Cls::Trill,    450, 1350, 2500, 100, 150, 250, 270, 0.58f,  90, 0},    // R
+    {Cls::Trill,    450, 1350, 2500, 100, 150, 250, 270, 0.58f,  65, 0},    // R
     {Cls::Glide,    360, 2050, 2750, 120, 90, 120, 270, 0.79f,  90, 0},    // J
     {Cls::Glide,    420, 1200, 2300, 120, 90, 120, 270, 0.355f,  80, 0},    // V
     // English ɹ: low F3 gives the r colour. w: like u with rounded lips.
@@ -14655,18 +14655,23 @@ float Synth::tick() {
   float ac = acRaw >= kAcSoft ? acRaw
              : acRaw <= -kAcSoft ? 0.0f
                                  : (acRaw + kAcSoft) * (acRaw + kAcSoft) / (4 * kAcSoft);
-  // A trilled r on the line (Shape::trill): the tongue tip, held loosely against the ridge, is blown open and springs
-  // back at the trill's rate (kTrillHz); it touches the ridge for about a third of each cycle, shutting the opening,
-  // with soft edges. The first contact comes a quarter cycle into the r.
+  // A trilled r on the line (Shape::trill): the tongue tip is a mass on the spring of its muscles, which hold it against the
+  // ridge (its rest position, LINE_TIP_REST_M, lies behind the ridge's surface). The breath dammed up behind it pushes it open;
+  // the air escapes, the pressure falls, and the muscles bring it back until it strikes the ridge, where it stops. Rate,
+  // depth and the number of taps follow from the pressure and the tension: with too little breath it stays shut or open. SI units.
   if (tract_ == Tract::Line && (lineTrill_ > 0 || lineTrillAmp_ > 1e-4f)) {
-    static const float kPhase0 = param("LINE_TRILL_PHASE0", 0.25f), kShut0 = param("LINE_TRILL_SHUT", 0.35f);
-    if (lineTrillAmp_ <= 1e-4f) lineTrillPhase_ = kPhase0;
+    static const float kM = param("LINE_TIP_MASS_KG", 0.0006f), kHz = param("LINE_TIP_HZ", 20.0f), kZeta = param("LINE_TIP_DAMPING", 0.1f),
+                       kRest = param("LINE_TIP_REST_M", -0.0015f), kFace = param("LINE_TIP_FACE_M2", 1.5e-4f), kWidth = param("LINE_TIP_WIDTH_M", 0.01f), kReach = param("LINE_TIP_REACH_M", 0.004f);
+    constexpr float kPaPerDyn = 0.1f, kCm2 = 1e4f;
+    const float dt = 1.0f / fs_, w = 2.0f * kPi * kHz;
+    if (lineTrillAmp_ <= 1e-4f) { tipH_ = std::min(ac / (kCm2 * kWidth), kReach); tipV_ = 0; }
     lineTrillAmp_ += (lineTrill_ - lineTrillAmp_) * kLineTrillK_;
-    lineTrillPhase_ += kTrillHz / fs_;
-    if (lineTrillPhase_ >= 1.0f) lineTrillPhase_ -= 1.0f;
-    const float c = 0.5f * (1.0f + std::cos(2.0f * kPi * lineTrillPhase_));
-    const float shut = std::clamp((c - kShut0) / 0.3f, 0.0f, 1.0f);
-    ac *= 1.0f - lineTrillAmp_ * shut;
+    tipV_ += dt * (kLungPressure * kPaPerDyn * std::max(press_.value(), 0.0f) * po_ * kFace / kM - w * w * (tipH_ - kRest) - 2.0f * kZeta * w * tipV_);
+    tipH_ += dt * tipV_;
+    if (tipH_ < 0) { tipH_ = 0; tipV_ = std::max(tipV_, 0.0f); }
+    ac += lineTrillAmp_ * (tipH_ * kWidth * kCm2 - ac);
+    static const bool tipTrace = std::getenv("PUHUJA_TIP_TRACE") != nullptr;
+    if (tipTrace && static_cast<long long>(t_) % 48 == 0) std::fprintf(stderr, "tip %.4f %.6f %.4f %.4f\n", t_ / fs_, tipH_, po_, ac);
   }
   const float ag = std::max(ag_.tick(), 0.0f);
   {

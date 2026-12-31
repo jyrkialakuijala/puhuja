@@ -1031,7 +1031,8 @@ class Synth {
   float trillPhase_ = 0;
   float trillAmp_ = 0;    // current trill depth (follows the airflow)
   float lineTrill_ = 0;   // Event::lineTrill: how far each tap of the trill closes the line's constriction
-  float lineTrillAmp_ = 0, lineTrillPhase_ = 0;  // ... its depth now (smoothed) and its own cycle
+  float lineTrillAmp_ = 0;  // ... how far that has come (smoothed)
+  float tipH_ = 0, tipV_ = 0;  // the tongue tip's distance from the ridge (m) and its speed (m/s) in a trill
   bool lineTrillSet_ = false;  // the last token set it (the next one opens it again)
   bool lineLateralSet_ = false, lineSublingualSet_ = false;
   float kTrillDecay_ = 0, kTrillAttack_ = 0;
