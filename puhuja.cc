@@ -3130,6 +3130,17 @@ void Synth::pushCodepoint(uint32_t cp) {
       case 'x': shaped(Ph::SH, kVelarX, Ph::O, 1.0f, 0.55f); return;
       // ç: the tongue front raised to the hard palate in i's shape, the hiss through a long narrow channel.
       case 0xe7: shaped(Ph::SH, kPalatalX, Ph::I, 1.0f, 0.7f); return;
+      // Close e o ø (IpaReadings::closeMid; German eː oː øː): the tongue raised toward i, u, y. The rows of e and o are fitted to
+      // the open beginnings of English eɪ and oʊ: F1 500-560 Hz where German has 350-400 (his voice).
+      case 'e': case 'o': case 0xf8:
+        if (ipaReadings_.closeMid) {
+          static const float kE = param("LINE_CLOSE_E_MIX", 0.7f), kO = param("LINE_CLOSE_O_MIX", 0.45f), kOe = param("LINE_CLOSE_OE_MIX", 0.35f);
+          if (cp == 'e') shaped(Ph::E, -1.0f, Ph::I, kE);
+          else if (cp == 'o') shaped(Ph::O, -1.0f, Ph::U, kO);
+          else shaped(Ph::OE, -1.0f, Ph::Y, kOe);
+          return;
+        }
+        break;
       // y with the tongue raised further front, toward i (setFrontRoundedI), the lips rounded.
       case 'y':
         if (frontRoundedI_ > 0) { shaped(Ph::Y, -1.0f, Ph::I, frontRoundedI_); return; }
@@ -6015,6 +6026,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
         if (!have && emphatic(tok.shape)) have = lineShapeOf(Ph::Schwa, &sh);
         sh = have && tok.shape.shapeMix < 1.0f ? lineShapeMix(sh, as, tok.shape.shapeMix) : as;
         have = true;
+        if (tok.ph == Ph::O && asPh == Ph::U && ipaReadings_.closeMid) {  // the close o's rounder lips
+          static const float kLip = param("LINE_CLOSE_O_LIPA", 0.7f);
+          sh.aLip *= kLip;
+        }
       }
     }
     // f before a vowel: the tract is already in the vowel's shape; only the

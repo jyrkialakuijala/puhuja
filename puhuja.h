@@ -520,6 +520,8 @@ class Synth {
     bool estonianO = false;
     // ʃ: German's sch, the tongue lower and further forward (LINE_DE_SH_LOWER, LINE_DE_SH_FORWARD).
     bool germanSch = false;
+    // e o ø: the close vowels of German (LINE_CLOSE_E_MIX, _O_, _OE_); false: the rows, e and o as English begins eɪ and oʊ.
+    bool closeMid = false;
   };
   void setIpaReadings(const IpaReadings& r) { ipaReadings_ = r; }
 
