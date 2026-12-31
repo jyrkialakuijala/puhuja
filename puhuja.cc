@@ -5889,6 +5889,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // < 0: as other θ. Its hiss stood ~20 dB (4.5-9 kHz) to 30 dB (1.2-4.5 kHz) under natural readings': heard as f, t, p. A
       // louder hiss at the f's place stays f; at 0.92 a loud one, or one spread evenly over the bands, is heard as s.
       static const VoiceKnob kThLinkFric("LINE_EN_TH_LINK_FRIC", -1.0f), kThLinkX("LINE_EN_TH_LINK_X", -1.0f);
+      // (LINE_EN_TH_OUT_FRIC, _X: the same before a consonant other than a plosive, "the path must": of 48 words before m, f, w
+      // his 15 -> 23, hers 8 -> 19; before a b it lost some; more breath does not help)
+      static const VoiceKnob kThOutFric("LINE_EN_TH_OUT_FRIC", -1.0f), kThOutX("LINE_EN_TH_OUT_X", -1.0f);
+      if (tract_ == Tract::Line && tok.ph == Ph::TH && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && *next != Ph::Stop && !isVowel(*next) &&
+          info(*next).cls != Cls::Plosive) {
+        if (kThOutFric(female_) >= 0 && e.lineFricMul != 0) e.lineFricMul = kThOutFric(female_);
+        if (kThOutX(female_) > 0) e.lineX = kThOutX(female_);
+      }
       if (tract_ == Tract::Line && tok.ph == Ph::TH && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next)) {
         if (kThLinkFric(female_) >= 0 && e.lineFricMul != 0) e.lineFricMul = kThLinkFric(female_);
         if (kThLinkX(female_) > 0) e.lineX = kThLinkX(female_);

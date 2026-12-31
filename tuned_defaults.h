@@ -173,6 +173,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_B_LINK_RADIATE@m", 1.0f},
     {"LINE_EN_B_LINK_REL_AG@f", 0.1f},
     {"LINE_EN_G_LINK_REL_AG@f", 0.12f},
+    {"LINE_EN_TH_OUT_FRIC", 0.4f},
+    {"LINE_EN_TH_OUT_X", 0.92f},
     {"LINE_EN_TH_LINK_ASP@m", 8.0f},
     {"LINE_EN_TH_LINK_FRIC", 0.4f},
     {"LINE_EN_TH_LINK_X", 0.92f},
