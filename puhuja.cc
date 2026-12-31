@@ -12826,7 +12826,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // The voice came 55-59 ms after the k's release against 83 ms after the t's; a natural k has at least the t's breath.
       // At 1.6 (83 ms) a false ɹ or l after the k fell from 28 to 19 (his) and 18 to 9 (hers) of 149 unseen words. Unstressed: LINE_KV_VOT_UNSTR.
       static const VoiceKnob kEnKvVot("LINE_EN_KV_VOT", 1.6f), kEnKvVotCs("LINE_EN_KV_VOT_CS", 1.0f);
-      if (kvInit && english_ && !sungPhrase_ && curStress_) adductLine.t = release + (adductLine.t - release) * (csSpeech_ ? kEnKvVotCs(female_) : kEnKvVot(female_));
+      if (kvInit && english_ && !sungPhrase_ && curStress_) adductLine.t = release + (adductLine.t - release) * (gWord1 ? kEnKvVot(female_) : kEnKvVotCs(female_));
       if (tvInit && kTvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kTvVot;  // (LINE_TV_VOT)
       if (tMed && kTmVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kTmVot;  // (LINE_TM_VOT)
       if (trInit && kTrVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kTrVot;  // (LINE_TR_VOT)
@@ -13574,7 +13574,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // 17 -> 3 of 130 unseen words at 14 ms. A k that begins its word keeps 35: at 14 it was heard as another stop more often.
   static const VoiceKnob kEnKMidBurstMs("LINE_EN_K_MID_BURST_MS", 14.0f);
   const bool enKMid = tok.ph == Ph::K && english_ && !sungPhrase_ && !tok.wordStart && next && isVowel(*next) && kEnKMidBurstMs(female_) >= 0;
-  const float kgBurstMs = enKMid ? kEnKMidBurstMs(female_) : tok.ph == Ph::G && tok.shape.gctx == 1 && kGiBurstMs >= 0 ? kGiBurstMs : tok.ph == Ph::G && kLineGBurstMs >= 0 ? kLineGBurstMs : tok.ph == Ph::B ? kLineBBurstMs : dInit && kDiBurstMs >= 0 ? kDiBurstMs : dMed && kDmBurstMs >= 0 ? kDmBurstMs : tok.ph == Ph::D ? kLineDBurstMs : kLineKBurstMs;  // (LINE_GI_BURST_MS, LINE_DI_BURST_MS)
+  // ... and one that begins its word, in a phrase of one word / of more (_CS).
+  static const VoiceKnob kEnKInitBurstMs("LINE_EN_K_INIT_BURST_MS", -1.0f), kEnKInitBurstMsCs("LINE_EN_K_INIT_BURST_MS_CS", -1.0f);
+  const float enKInitMs = tok.ph == Ph::K && english_ && !sungPhrase_ && tok.wordStart && next && isVowel(*next) ? (gWord1 ? kEnKInitBurstMs(female_) : kEnKInitBurstMsCs(female_)) : -1.0f;
+  const float kgBurstMs = enKMid ? kEnKMidBurstMs(female_) : enKInitMs >= 0 ? enKInitMs : tok.ph == Ph::G && tok.shape.gctx == 1 && kGiBurstMs >= 0 ? kGiBurstMs : tok.ph == Ph::G && kLineGBurstMs >= 0 ? kLineGBurstMs : tok.ph == Ph::B ? kLineBBurstMs : dInit && kDiBurstMs >= 0 ? kDiBurstMs : dMed && kDmBurstMs >= 0 ? kDmBurstMs : tok.ph == Ph::D ? kLineDBurstMs : kLineKBurstMs;  // (LINE_GI_BURST_MS, LINE_DI_BURST_MS)
   const bool vSlitLiq = pi.voiced && kVstopSlitLiq > 0 && vNextLiq;
   // (D agent9 round J lab knob; 0: off) a word-final d (after a vowel, a nasal or l) opens in two steps too, through
   // the slit for LINE_D_FINAL_SLIT_MS: without it the final release made no jet whatever its frication gain

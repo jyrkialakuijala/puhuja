@@ -192,6 +192,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_Z_LINK_LATE_FRIC@f", 0.6f},
     {"LINE_EN_NG_LINK_X", 0.7f},
     {"LINE_EN_NG_LINK_PRE_X", 0.78f},
+    {"LINE_EN_K_INIT_BURST_MS@m", 28.0f},
     {"LINE_EN_VL_K_ASP@m", 0.15f},
     {"LINE_EN_VL_K_REL_FRIC@m", 0.3f},
     {"LINE_EN_VL_K_JET_D@m", 0.4f},
