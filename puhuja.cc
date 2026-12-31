@@ -5933,6 +5933,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // On for the female: her folds stopped in the z (its voice 25 dB under the male's), heard as an s. Right in sentences,
       // unseen words: at the start 0 -> 16 of 16, inside 0 -> 11 of 16; inside single words 10 -> 22 of 41. Wider than 0.15 at a
       // phrase's start it falls back to s; narrower than 0.15 in a word alone it is heard as l.
+      // In the one throat a word alone needs 0.17 of hers (29 -> 40 of 60 unseen words; at 0.13 nearly all l) and 0.13 of his (36 -> 57; heard s before).
       static const VoiceKnob kEnZAg("LINE_EN_Z_AG", -1.0f), kEnZStartAg("LINE_EN_Z_START_AG", -1.0f), kEnZOneAg("LINE_EN_Z_ONE_AG", -1.0f), kEnZRe("LINE_EN_Z_RE", 8.0f),
                              kEnZFric("LINE_EN_Z_FRIC", 1.9f), kEnZScope("LINE_EN_Z_SCOPE", 3.0f);
       if (tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::Z && next && *next != Ph::Stop) {
