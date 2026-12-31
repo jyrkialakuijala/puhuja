@@ -11721,7 +11721,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const int kBdgFinPreRow[3] = {static_cast<int>(param("LINE_BDG_FIN_PRE_ROW_B", -1.0f)),
                                          static_cast<int>(param("LINE_BDG_FIN_PRE_ROW_D", 13.117268f)),
                                          static_cast<int>(param("LINE_BDG_FIN_PRE_ROW_G", 9.0f))};
-    const bool finPre = bdgFin && kBdgFinPreMix > 0 && kBdgFinPreRow[bdgIdx] >= 0;
+    // (LINE_EN_G_OUT_PRE 1: the same for an English ɡ that ends a word before a consonant other than a stop, in sentences)
+    static const VoiceKnob kGOutPre("LINE_EN_G_OUT_PRE", 0.0f);
+    const bool gOutPre = tract_ == Tract::Line && tok.ph == Ph::G && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next &&
+                         *next != Ph::Stop && !isVowel(*next) && !unreleased && isVowel(lastPh_) && kGOutPre(female_) > 0;
+    const bool finPre = (bdgFin || gOutPre) && kBdgFinPreMix > 0 && kBdgFinPreRow[bdgIdx] >= 0;
     // (BDG-Z agent20 round R, lab; 0: off) the same for a b d g after a vowel before a z (bdgCtx 2), whatever
     // LINE_BDG_CTX says: LINE_BZ_PRE_MIX toward the rows LINE_BZ_PRE_ROW_B / _D / _G over LINE_BZ_PRE_MS (< 0: LINE_BDG_PRE_MS).
     // The dictionary (combo15) hears 26 % of these one-syllable words wrong (reference 0 %: Tubes -> toots, Dogs -> docks,
@@ -13354,6 +13358,26 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   }
   const bool shapeLevelFric = tract_ == Tract::Line && tok.shape.level != 1.0f && !unreleased && !nextFric;
   if (shapeLevelFric) rel.lineFricMul = (rel.lineFricMul >= 0 ? rel.lineFricMul : 1.0f) * tok.shape.level;
+  // An English k or ɡ that ends a word before a consonant other than a stop ("the book must", "the dog fell"), in sentences: the tongue
+  // leaves the palate LINE_EN_K_OUT_MS / LINE_EN_G_OUT_MS (0: off) before the next sound, to 0.3 cm^2 (0.12 is heard as ks, 0.8 loses
+  // the stop). Natural readings release it ~25 ms before an m; here the lips shut as the tongue opened, no burst came out: heard as
+  // t, d. With 20 ms (and LINE_EN_G_OUT_PRE): k his 7 -> 18, hers 3 -> 11, ɡ his 5 -> 21, hers 8 -> 13 of 24 words.
+  // The k only before a nasal: before f and w its burst gets out as it is.
+  if (tract_ == Tract::Line && (tok.ph == Ph::K || tok.ph == Ph::G) && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next &&
+      *next != Ph::Stop && !isVowel(*next) && !unreleased) {
+    static const VoiceKnob kKOutMs("LINE_EN_K_OUT_MS", 0.0f), kGOutMs("LINE_EN_G_OUT_MS", 0.0f);
+    const float outMs = tok.ph == Ph::G ? kGOutMs(female_) : info(*next).cls == Cls::Nasal ? kKOutMs(female_) : 0.0f;
+    if (outMs > 0) {
+      Event out{std::max(release - outMs * ms, release - 0.6 * closure)};
+      out.ac = 0.3f;
+      out.acMs = 4;
+      out.ag = out.an = -1;
+      out.lineFricMul = 1.0f;
+      out.lineFricReMul = 1.0f;
+      addEventAt(out);
+      if (rel.lineFricReMul < 0) rel.lineFricReMul = 1.0f;
+    }
+  }
   addEvent(rel);
   if (softFricFade) {  // (flap / soft d: keep lineFricFade = 0.2 through opening, then restore so the next stop's burst is not muted)
     static const float vFade = param("LINE_VFRIC_FADE", 0.92966575f), shFade = param("LINE_SH_FADE", 0.9853765f);
