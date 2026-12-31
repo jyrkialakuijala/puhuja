@@ -13465,14 +13465,16 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // the stop). Natural readings release it ~25 ms before an m; here the lips shut as the tongue opened, no burst came out: heard as
   // t, d. With 20 ms (and LINE_EN_G_OUT_PRE): k his 7 -> 18, hers 3 -> 11, ɡ his 5 -> 21, hers 8 -> 13 of 24 words.
   // His ɡ opens to LINE_EN_G_OUT_A, 0.12: in the one throat 0.3 was heard as a vowel of its own ("bagə must"), 9 -> 20 of 24.
+  // Her k lets go at LINE_EN_K_OUT_X of the tract (< 0: where it closed, 0.65), further back: 11 -> 16 of 24, heard as t less often.
   // The k only before a nasal: before f and w its burst gets out as it is.
   if (tract_ == Tract::Line && (tok.ph == Ph::K || tok.ph == Ph::G) && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next &&
       *next != Ph::Stop && !isVowel(*next) && !unreleased) {
-    static const VoiceKnob kKOutMs("LINE_EN_K_OUT_MS", 0.0f), kGOutMs("LINE_EN_G_OUT_MS", 0.0f), kGOutA("LINE_EN_G_OUT_A", 0.3f);
+    static const VoiceKnob kKOutMs("LINE_EN_K_OUT_MS", 0.0f), kGOutMs("LINE_EN_G_OUT_MS", 0.0f), kGOutA("LINE_EN_G_OUT_A", 0.3f), kKOutX("LINE_EN_K_OUT_X", -1.0f);
     const float outMs = tok.ph == Ph::G ? kGOutMs(female_) : info(*next).cls == Cls::Nasal ? kKOutMs(female_) : 0.0f;
     if (outMs > 0) {
       Event out{std::max(release - outMs * ms, release - 0.6 * closure)};
       out.ac = tok.ph == Ph::G ? kGOutA(female_) : 0.3f;
+      if (tok.ph == Ph::K && kKOutX(female_) > 0) out.lineX = kKOutX(female_);
       out.acMs = 4;
       out.ag = out.an = -1;
       out.lineFricMul = 1.0f;
