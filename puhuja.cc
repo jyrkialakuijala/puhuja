@@ -11169,6 +11169,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const bool vlInit = tract_ == Tract::Line && (tok.ph == Ph::K || tok.ph == Ph::G) && (tok.wordStart || gLiqMedial) && next &&
                       (*next == Ph::L || *next == Ph::RR);
   const bool vlK = vlInit && tok.ph == Ph::K, vlG = vlInit && tok.ph == Ph::G;
+  // An English word-initial kl kɹ, by voice (< 0: LINE_VL_K_ASP, _REL_FRIC, _JET_D): LINE_EN_VL_K_ASP its breath, _REL_FRIC the hiss of its
+  // release, _JET_D the jet's thickness. In the one throat his breath covered the k's burst, heard as p ("cream", "climb"): with 0.15, 0.3
+  // and 0.4 the k is right in 74 of 87 unseen words, 27 before. Hers was right in 82.
+  static const VoiceKnob kEnVlKAsp("LINE_EN_VL_K_ASP", -1.0f), kEnVlKRelFric("LINE_EN_VL_K_REL_FRIC", -1.0f), kEnVlKJetD("LINE_EN_VL_K_JET_D", -1.0f);
+  const bool enVlK = vlK && english_ && !sungPhrase_;
   vlInitPrev_ = vlInit;
   lastPlosivePh_ = tok.ph;
   // (PL-INITIAL agent17 round O, lab; every LINE_PL_* knob's default is off) a word-initial p before l ɹ (plInit): the
@@ -12766,7 +12771,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       if (kInitStr) rel.lineAspMul *= kKInitAsp;
       // (VELAR-L agent15 round N, lab; 1: as before) a word-initial kl kɹ's puff: its hold x LINE_VL_K_VOT, noise x LINE_VL_K_ASP.
       static const float kVlKVot = param("LINE_VL_K_VOT", 1.09694201f), kVlKAsp = param("LINE_VL_K_ASP", 1.0f);
-      if (vlK && kVlKAsp != 1.0f) rel.lineAspMul *= kVlKAsp;
+      if (enVlK && kEnVlKAsp(female_) >= 0) rel.lineAspMul *= kEnVlKAsp(female_);
+      else if (vlK && kVlKAsp != 1.0f) rel.lineAspMul *= kVlKAsp;
       // (PK-INITIAL agent19, lab; < 0: as above) LINE_K_VOT_UNSTR_INIT for a word-initial k before a vowel only (kl kɹ kw
       // kj unchanged): LINE_KV_VOT_UNSTR.
       static const float kKvVotUnstr = param("LINE_KV_VOT_UNSTR", 0.3f);  // 0.99 until 2026-11-25 (Jyrki: "k got better", "are committed": VOT 63 -> 31 ms, a reference reading 33)
@@ -13322,7 +13328,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // A spoken English word-initial k before ɑ, aʊ, aɪ, not in connected speech: its own release hiss (< 0: as the others).
   static const VoiceKnob kKOpenRelFric("LINE_EN_K_OPEN_REL_FRIC", -1.0f);
   const bool kOpen = kvInit && english_ && !sungPhrase_ && !csSpeech_ && (*next == Ph::AA || *next == Ph::A) && kKOpenRelFric(female_) >= 0;
-  const float kRelFricNf = kOpen ? kKOpenRelFric(female_) : vlK && kVlKRelFric >= 0 ? kVlKRelFric : kvInit && kKvRelFric >= 0 ? kKvRelFric : tok.wordStart && kKInitRelFric >= 0 ? kKInitRelFric : english_ ? kLineKRelFric(female_) : 0.28579373f;
+  const float kRelFricNf = kOpen ? kKOpenRelFric(female_) : enVlK && kEnVlKRelFric(female_) >= 0 ? kEnVlKRelFric(female_) : vlK && kVlKRelFric >= 0 ? kVlKRelFric : kvInit && kKvRelFric >= 0 ? kKvRelFric : tok.wordStart && kKInitRelFric >= 0 ? kKInitRelFric : english_ ? kLineKRelFric(female_) : 0.28579373f;
   // (POST-L-STOP agent22 round T, lab; 1: as before) the release hiss of a t / k after a coda liquid (pl2Ctx) x
   // LINE_PL2_REL_FRIC_T / _K (the t after ɹ: burst -15.7 dB re the word peak, a male reference voice -20; the k -25, the reference -21).
   static const float kPl2RelFricT = param("LINE_PL2_REL_FRIC_T", 0.9311134f), kPl2RelFricK = param("LINE_PL2_REL_FRIC_K", 1.0f);
@@ -13799,7 +13805,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     addEvent(slit);
   } else if (vJetD > 0 || kFinalJet || kLiqJet) {  // (no slit: the jet rides on the release, back to the slit's own below)
     Event jet{release};
-    jet.lineJetD = kFinalJet ? kKFinalJetD : kLiqJet ? (vlK && kVlKJetD > 0 ? kVlKJetD : kKLiqJetD) : vJetD;
+    jet.lineJetD = kFinalJet ? kKFinalJetD : kLiqJet ? (enVlK && kEnVlKJetD(female_) > 0 ? kEnVlKJetD(female_) : vlK && kVlKJetD > 0 ? kVlKJetD : kKLiqJetD) : vJetD;
     jet.lineJetMix = 1.0f;
     addEvent(jet);
     Event back{release + (kLiqJet && kKLiqJetMs >= 0 ? kKLiqJetMs : rel.acMs + 10.0f) * ms};
