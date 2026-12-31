@@ -5510,11 +5510,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
   }
   if (tract_ == Tract::Line)
     e.lineFricFade = tok.ph == Ph::ZH && !inAffricate_ && kLineZhFade >= 0 ? kLineZhFade : tok.ph == Ph::Z && kLineZFade >= 0 ? kLineZFade : tok.ph == Ph::DH && kLineDhFade >= 0 ? kLineDhFade : tok.ph == Ph::Z || tok.ph == Ph::ZH || tok.ph == Ph::VV || tok.ph == Ph::DH ? kVFricFade : tok.ph == Ph::SH ? shFade : 1.0f;
-  // An English ŋ that ends a word before a vowel ("the king is"), in sentences: its place LINE_EN_NG_LINK_X and the place of the tongue's
+  // An English ŋ that ends a word inside a phrase ("the king is", "the king fell"), in sentences: its place LINE_EN_NG_LINK_X and the place of the tongue's
   // hump on the way to it LINE_EN_NG_LINK_PRE_X (< 0: LINE_NG_X, LINE_NG_PRE_X), a little further forward than elsewhere: there it was
-  // heard as n. Right with 0.70 and 0.78: hers 9 -> 33, his 30 -> 40 of 44 words. Further back (0.58) every one is an n.
+  // heard as n. Right with 0.70 and 0.78: before a vowel hers 9 -> 33, his 30 -> 40 of 44 words, before f m
+  // hers 49 -> 55, his 44 -> 52 of 64. Further back (0.58) every one is an n. At the end of a phrase ("good morning") as elsewhere.
   static const VoiceKnob kNgLinkX("LINE_EN_NG_LINK_X", -1.0f), kNgLinkPreX("LINE_EN_NG_LINK_PRE_X", -1.0f);
-  const bool ngLink = tract_ == Tract::Line && tok.ph == Ph::NG && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next);
+  const bool ngLink = tract_ == Tract::Line && tok.ph == Ph::NG && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && *next != Ph::Stop;
   const float ngPlace = ngLink && kNgLinkX(female_) > 0 ? kNgLinkX(female_) : lineNgPlace(lastPh_, next);
   e.lineX = tok.ph == Ph::NG ? ngPlace : linePlaceOf(tok.ph);
   // (N-INIT agent26 round X, lab; < 0: LINE_N_X) a word-initial n's place; LINE_NI_X_F the female voice's (< 0:
