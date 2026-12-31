@@ -12819,6 +12819,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       if (enPvStart) adductLine.t = release + (adductLine.t - release) * kEnPvVot;
       else if (pvInit && kPvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kPvVot;  // (LINE_PV_VOT)
       if (kvInit && kKvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kKvVot;  // (LINE_KV_VOT)
+      // A stressed English k that begins a word before a vowel: its breath x LINE_EN_KV_VOT, in connected speech x LINE_EN_KV_VOT_CS.
+      // The voice came 55-59 ms after the k's release against 83 ms after the t's; a natural k has at least the t's breath.
+      // At 1.6 (83 ms) a false ɹ or l after the k fell from 28 to 19 (his) and 18 to 9 (hers) of 149 unseen words. Unstressed: LINE_KV_VOT_UNSTR.
+      static const VoiceKnob kEnKvVot("LINE_EN_KV_VOT", 1.6f), kEnKvVotCs("LINE_EN_KV_VOT_CS", 1.0f);
+      if (kvInit && english_ && !sungPhrase_ && curStress_) adductLine.t = release + (adductLine.t - release) * (csSpeech_ ? kEnKvVotCs(female_) : kEnKvVot(female_));
       if (tvInit && kTvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kTvVot;  // (LINE_TV_VOT)
       if (tMed && kTmVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kTmVot;  // (LINE_TM_VOT)
       if (trInit && kTrVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kTrVot;  // (LINE_TR_VOT)
