@@ -5510,7 +5510,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
   }
   if (tract_ == Tract::Line)
     e.lineFricFade = tok.ph == Ph::ZH && !inAffricate_ && kLineZhFade >= 0 ? kLineZhFade : tok.ph == Ph::Z && kLineZFade >= 0 ? kLineZFade : tok.ph == Ph::DH && kLineDhFade >= 0 ? kLineDhFade : tok.ph == Ph::Z || tok.ph == Ph::ZH || tok.ph == Ph::VV || tok.ph == Ph::DH ? kVFricFade : tok.ph == Ph::SH ? shFade : 1.0f;
-  e.lineX = tok.ph == Ph::NG ? lineNgPlace(lastPh_, next) : linePlaceOf(tok.ph);
+  // An English ŋ that ends a word before a vowel ("the king is"), in sentences: its place LINE_EN_NG_LINK_X and the place of the tongue's
+  // hump on the way to it LINE_EN_NG_LINK_PRE_X (< 0: LINE_NG_X, LINE_NG_PRE_X), a little further forward than elsewhere: there it was
+  // heard as n. Right with 0.70 and 0.78: hers 9 -> 33, his 30 -> 40 of 44 words. Further back (0.58) every one is an n.
+  static const VoiceKnob kNgLinkX("LINE_EN_NG_LINK_X", -1.0f), kNgLinkPreX("LINE_EN_NG_LINK_PRE_X", -1.0f);
+  const bool ngLink = tract_ == Tract::Line && tok.ph == Ph::NG && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next);
+  const float ngPlace = ngLink && kNgLinkX(female_) > 0 ? kNgLinkX(female_) : lineNgPlace(lastPh_, next);
+  e.lineX = tok.ph == Ph::NG ? ngPlace : linePlaceOf(tok.ph);
   // (N-INIT agent26 round X, lab; < 0: LINE_N_X) a word-initial n's place; LINE_NI_X_F the female voice's (< 0:
   // LINE_NI_X). The initial n heard as m (combo21 gate: 38 of 1416 initial-n word-draws, iː 18 / 92, ɪ 8 / 128, j 6 / 40,
   // back vowels 0) follows the place: gate-like runs on the 354 initial-n words (4 draws): 0.75 -> m 109, 0.80 34, 0.83
@@ -9916,7 +9922,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     const float mApA = mFin && kMFinApA >= 0 ? kMFinApA : female_ && kMApAF >= 0 ? kMApAF : kLineMApproachA;
     ap.ac = ehNAp ? kEhNApA : isM ? mApA : isN ? kLineNApproachA : kLineNgApproachA;
     ap.acMs = static_cast<float>((e.t - ap.t) / ms);
-    ap.lineX = tok.ph == Ph::NG ? (kNgApX >= 0 ? kNgApX : lineNgPlace(lastPh_, next)) : isN && kLineNApproachX > 0 ? kLineNApproachX : linePlaceOf(tok.ph);
+    ap.lineX = tok.ph == Ph::NG ? (kNgApX >= 0 ? kNgApX : ngPlace) : isN && kLineNApproachX > 0 ? kLineNApproachX : linePlaceOf(tok.ph);
     if (tok.shape.place >= 0) ap.lineX = tok.shape.place;  // (ɲ: the palatal closure)
     if (tok.ph == Ph::NG && kNgApHw >= 0) ap.lineHw = kNgApHw;
     ap.lineXClosure = true;
@@ -9939,7 +9945,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     static const float kAhNgPreShaped = param("LINE_AH_NGPRE_SHAPED", 0.0f);
     if (tract_ == Tract::Line && tok.ph == Ph::NG && kNgPreW > 0 && prevWasVowel_ && lineShapeOf(lastPh_, &v)) {
       if (lastPh_ == Ph::AH && kAhNgPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false, english_ && !sungPhrase_);
-      v.xc = kNgPreX >= 0 ? kNgPreX : lineNgPlace(lastPh_, next);
+      v.xc = ngLink && kNgLinkPreX(female_) > 0 ? kNgLinkPreX(female_) : kNgPreX >= 0 ? kNgPreX : ngPlace;
       v.ac = kNgPreAc;
       // (FN-PLACE agent27 round Y, lab; < 0: as above) after ɪ the pinch's place LINE_NG_PRE_X_IH and opening
       // LINE_NG_PRE_AC_IH: -ing heard -in (Giving -> given, Paying -> pain, Ing -> in; combo22 ŋ after ɪ 23 of 3240).
