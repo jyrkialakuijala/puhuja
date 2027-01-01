@@ -268,6 +268,7 @@ void deSetup(Synth& s) {
   s.setFrontRoundedI(kYI);
   Synth::IpaReadings r;
   r.closeMid = true;
+  r.germanShort = true;  // ɔ ʊ ɛ
   r.germanSch = true;  // ʃ: LINE_DE_SH_LOWER, LINE_DE_SH_FORWARD
   s.setIpaReadings(r);
 }

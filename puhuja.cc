@@ -5950,7 +5950,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // In the one throat a word alone needs 0.17 of hers (29 -> 40 of 60 unseen words; at 0.13 nearly all l) and 0.13 of his (36 -> 57; heard s before).
       static const VoiceKnob kEnZAg("LINE_EN_Z_AG", -1.0f), kEnZStartAg("LINE_EN_Z_START_AG", -1.0f), kEnZOneAg("LINE_EN_Z_ONE_AG", -1.0f), kEnZRe("LINE_EN_Z_RE", 8.0f),
                              kEnZFric("LINE_EN_Z_FRIC", 1.9f), kEnZScope("LINE_EN_Z_SCOPE", 3.0f);
-      if (tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::Z && next && *next != Ph::Stop) {
+      static const VoiceKnob kDeZ("LINE_DE_Z", 1.0f);  // German too: his z right in 25 -> 32 % of 75 unseen words; hers no gain (@f 0)
+      if (tract_ == Tract::Line && (english_ || (ipaReadings_.germanSch && kDeZ(female_) > 0)) && !sungPhrase_ && tok.ph == Ph::Z && next && *next != Ph::Stop) {
         const float zAg = !prevWasPause_ ? kEnZAg(female_) : gWord1 && kEnZOneAg(female_) >= 0 ? kEnZOneAg(female_) : kEnZStartAg(female_);
         const int scope = static_cast<int>(kEnZScope(female_));
         if (zAg >= 0 && (scope >= 3 || (isVowel(*next) && (scope >= 2 || tok.wordStart)))) {
@@ -6031,6 +6032,22 @@ void Synth::emit(const Token& tok, const Ph* next) {
           sh.aLip *= kLip;
         }
       }
+    }
+    // German short ɔ and ʊ said as themselves (IpaReadings::germanShort): darker than the shared rows, which are the English vowels'
+    // (F2 1130-1420 and 1300-1520 Hz, heard as a, ö and ü): rounder lips, a narrower constriction behind the tongue.
+    if (have && ipaReadings_.germanShort && !tok.shape.shapeAs && shapePh == tok.ph && (tok.ph == Ph::AO || tok.ph == Ph::UH) && !sungPhrase_) {
+      static const float kOLip = param("LINE_DE_AO_LIPA", 0.68f), kOAc = param("LINE_DE_AO_AC", 0.39f), kOX = param("LINE_DE_AO_DX", 0.0f),
+                         kULip = param("LINE_DE_UH_LIPA", 0.34f), kUAc = param("LINE_DE_UH_AC", 0.46f), kUX = param("LINE_DE_UH_DX", -0.155f);
+      const bool o = tok.ph == Ph::AO;
+      sh.aLip *= o ? kOLip : kULip;
+      sh.ac *= o ? kOAc : kUAc;
+      sh.xc += o ? kOX : kUX;
+      sh.sc = lineVowelStrength(sh.xc, sh.wc, sh.length);
+    }
+    // German ɛ less open (F1 667 -> 620 Hz hers, heard as a: "Männer" as "meine"): a wider throat behind the tongue.
+    if (have && ipaReadings_.germanShort && !tok.shape.shapeAs && shapePh == tok.ph && tok.ph == Ph::EH && !sungPhrase_) {
+      static const float kEPh = param("LINE_DE_EH_APH", 1.58f);
+      sh.aPharynx *= kEPh;
     }
     // f before a vowel: the tract is already in the vowel's shape; only the
     // lower lip makes the f against the upper teeth, and opens into the vowel
@@ -6215,14 +6232,6 @@ void Synth::emit(const Token& tok, const Ph* next) {
       }
       // (R-POSTVOCALIC agent14 round M, lab) the coda ɹ's own knobs: rCodaShape().
       if (isVowel(lastPh_) && !(next && isVowel(*next)) && rCodaScope(lastPh_)) rCodaShape(&sh, english_);
-      // ... an English ɹ after ɔ: the mouth in front of the tongue, and the lips, x these; at the end of a phrase ("more") and before a consonant
-      // ("port") (1: off).
-      static const VoiceKnob kEnAoREndAor("LINE_EN_AO_R_END_AOR", 1.0f), kEnAoRConsAor("LINE_EN_AO_R_CONS_AOR", 1.0f), kEnAoRConsLipA("LINE_EN_AO_R_CONS_LIPA", 1.0f);
-      if (english_ && !sungPhrase_ && lastPh_ == Ph::AO && !(next && isVowel(*next))) {
-        const bool end = !next || *next == Ph::Stop;
-        sh.aOral *= end ? kEnAoREndAor(female_) : kEnAoRConsAor(female_);
-        if (!end) sh.aLip *= kEnAoRConsLipA(female_);
-      }
       // (AO-L agent21 round S, lab; 0: off) the ɹ after an ɔ mixed toward ɑ by LINE_R_AFTER_AO_AA (a lighter r: F1 stays
       // up; "warm" -> "worm", "court" -> "curt": the ɹ took the ɔ's place as an ɝ).
       static const float kRAfterAoAa = param("LINE_R_AFTER_AO_AA", 0.0f);
