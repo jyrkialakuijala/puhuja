@@ -295,6 +295,20 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_VQF_3_ALIP", -0.22181f},
     {"LINE_EN_VQF_3_AOR", -0.155851f},
     {"LINE_EN_VQF_3_APH", 0.447155f},
+    // English u in the one throat (2027-01-01), more open, fitted on words with u; his and, by LINE_EN_VQF_4_*, her offsets
+    {"LINE_EN_V4_XC", 0.263986f},
+    {"LINE_EN_V4_AC", 1.60166f},
+    {"LINE_EN_V4_WC", 0.757483f},
+    {"LINE_EN_V4_ALIP", 1.12501f},
+    {"LINE_EN_V4_APH", 10.1787f},
+    {"LINE_EN_V4_AOR", 2.25992f},
+    {"LINE_EN_V4_LLIP", 2.25588f},
+    {"LINE_EN_V4_LEN", 18.4479f},
+    {"LINE_EN_VQF_4_XC", 0.0138424f},
+    {"LINE_EN_VQF_4_AC", 0.0916699f},
+    {"LINE_EN_VQF_4_ALIP", -0.342567f},
+    {"LINE_EN_VQF_4_AOR", -0.792776f},
+    {"LINE_EN_VQF_4_APH", 0.308168f},
   };
   return m;
 }
