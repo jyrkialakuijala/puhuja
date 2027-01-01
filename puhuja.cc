@@ -1862,8 +1862,11 @@ float lineKPlace(Ph ph, Ph vowel) {
 // apart (2350 / 3450). LINE_NG_X_FRONT: the place after i ɪ e ɛ æ y ø j (< 0: LINE_NG_X); LINE_NG_X_KG: the share of
 // the way to a following k's or g's own place (0: none, 1: homorganic; the k after ŋ sits at LINE_K_X_FRONT after a
 // front vowel, the g at LINE_G_X, while ŋ was at 0.62).
-float lineNgPlace(Ph prev, const Ph* next) {
-  static const float front = param("LINE_NG_X_FRONT", -1.0f), kg = param("LINE_NG_X_KG", 0.0f);
+// LINE_EN_NG_X_KG: that share in spoken English ("bank", "finger"). At 1 the ŋ is made where its k or g is, as in natural readings; at 0
+// it was heard as n: of 165 unseen words his right in 103 -> 117, hers in 90 -> 101.
+float lineNgPlace(Ph prev, const Ph* next, bool spokenEnglish) {
+  static const float front = param("LINE_NG_X_FRONT", -1.0f), kgAll = param("LINE_NG_X_KG", 0.0f), kgEn = param("LINE_EN_NG_X_KG", 1.0f);
+  const float kg = spokenEnglish ? kgEn : kgAll;
   float x = linePlaceOf(Ph::NG);
   const bool frontV = prev == Ph::I || prev == Ph::E || prev == Ph::AE || prev == Ph::Y || prev == Ph::OE ||
                       prev == Ph::IH || prev == Ph::EH || prev == Ph::J;
@@ -5404,6 +5407,15 @@ void Synth::emit(const Token& tok, const Ph* next) {
       aero.ag = kEnVvAg(female_);
       if (e.lineFricMul > 0) e.lineFricMul *= kEnVvFric(female_);
     }
+    // A spoken English v inside a word ("heavy", "silver"): its lip gap x LINE_EN_V_MED_AC (in place of LINE_V_AC_MED) and glottis
+    // LINE_EN_V_MED_AG (cm^2; < 0: LINE_AG_V). Hers was heard as b, m, l or ð:
+    // without the wider glottis there was too little breath for the hiss. Of 151 unseen ones hers right in 107 -> 131, his in 137 -> 146.
+    static const VoiceKnob kEnVMedAc("LINE_EN_V_MED_AC", 0.7f), kEnVMedAg("LINE_EN_V_MED_AG", -1.0f);
+    if (english_ && !sungPhrase_ && !tok.wordStart && !nextWordStart_ && !prevWasPause_ && !vFinal) {
+      if (e.ac > 0 && am > 0 && kEnVMedAc(female_) > 0) e.ac *= kEnVMedAc(female_) / am;
+      // ... the glottis only before a vowel, l, ɹ, m or n: before a d or z ("absolved", "reeves") it made an f.
+      if (kEnVMedAg(female_) >= 0 && next && (isVowel(*next) || *next == Ph::L || *next == Ph::RR || *next == Ph::M || *next == Ph::N)) aero.ag = kEnVMedAg(female_);
+    }
   }
   // (VFRIC-INITIAL agent17 round O, lab; 1: off) a phrase-initial z's hiss gain and slit, as LINE_V_FRIC_INIT / _AC_INIT.
   { static const float kZFricInit = param("LINE_Z_FRIC_INIT", 1.0f), kZAcInit = param("LINE_Z_AC_INIT", 1.0f);
@@ -5627,7 +5639,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // hers 49 -> 55, his 44 -> 52 of 64. Further back (0.58) every one is an n. At the end of a phrase ("good morning") as elsewhere.
   static const VoiceKnob kNgLinkX("LINE_EN_NG_LINK_X", -1.0f), kNgLinkPreX("LINE_EN_NG_LINK_PRE_X", -1.0f);
   const bool ngLink = tract_ == Tract::Line && tok.ph == Ph::NG && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && *next != Ph::Stop;
-  const float ngPlace = ngLink && kNgLinkX(female_) > 0 ? kNgLinkX(female_) : lineNgPlace(lastPh_, next);
+  const float ngPlace = ngLink && kNgLinkX(female_) > 0 ? kNgLinkX(female_) : lineNgPlace(lastPh_, next, english_ && !sungPhrase_);
   e.lineX = tok.ph == Ph::NG ? ngPlace : linePlaceOf(tok.ph);
   // (N-INIT agent26 round X, lab; < 0: LINE_N_X) a word-initial n's place; LINE_NI_X_F the female voice's (< 0:
   // LINE_NI_X). The initial n heard as m (combo21 gate: 38 of 1416 initial-n word-draws, iː 18 / 92, ɪ 8 / 128, j 6 / 40,
@@ -6255,7 +6267,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // A spoken English ɹ after a k b d g f of its word and before a vowel ("bread", "free", "degree"): its lip opening x LINE_EN_CR_R_LIPA
       // and throat x LINE_EN_CR_R_APH, in place of LINE_R_LIPA and LINE_R_APH. In natural readings it begins dark, with rounded
       // lips; ours stood bright and weak, and was heard as l or as the vowel of "her".
-      static const VoiceKnob kEnCrRLipA("LINE_EN_CR_R_LIPA", 1.0128866f), kEnCrRAph("LINE_EN_CR_R_APH", 0.5249215f);
+      static const VoiceKnob kEnCrRLipA("LINE_EN_CR_R_LIPA", 0.4f), kEnCrRAph("LINE_EN_CR_R_APH", 0.5249215f);
       const bool enCrR = english_ && !sungPhrase_ && !tok.wordStart && next && isVowel(*next) &&
                          (lastPh_ == Ph::K || lastPh_ == Ph::B || lastPh_ == Ph::D || lastPh_ == Ph::G || lastPh_ == Ph::F);
       const float rLipA = enCrR ? kEnCrRLipA(female_) : kRLipA, rAph = enCrR ? kEnCrRAph(female_) : kRAph;
@@ -6962,8 +6974,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
       TractShape o;
       if (mx > 0 && lineShapeOf(tok.ph == Ph::AE ? Ph::EH : Ph::IH, &o)) sh = lineShapeMix(sh, o, mx);
       // ... and the æ LINE_NG_PRE_AE_I_MIX toward i ("bank" as [beɪŋk], 0: off).
+      // LINE_EN_NG_PRE_AE_I_MIX: in spoken English, when the ŋ does not end its word (in "gang" his ŋ was then heard as n). At 0.6 the vowel of "bank" was heard as ɪ or ɛ: of 120 unseen words his right in
+      // 52 -> 106, hers in 55 -> 91; at 0 it is heard as ʌ or ɑ in some ("shank").
       static const float kNgPreAeIMix = param("LINE_NG_PRE_AE_I_MIX", 0.6f);
-      if (tok.ph == Ph::AE && kNgPreAeIMix > 0 && lineShapeOf(Ph::I, &o)) sh = lineShapeMix(sh, o, kNgPreAeIMix);
+      static const VoiceKnob kEnNgPreAeIMix("LINE_EN_NG_PRE_AE_I_MIX", 0.3f);
+      const float aeI = english_ && !sungPhrase_ && tok.shape.aeNgMed ? kEnNgPreAeIMix(female_) : kNgPreAeIMix;
+      if (tok.ph == Ph::AE && aeI > 0 && lineShapeOf(Ph::I, &o)) sh = lineShapeMix(sh, o, aeI);
     }
     if (have && tok.ph == Ph::IH && lastPh_ == Ph::A) ayEndShape(&sh);
     if (have && tok.ph == Ph::AA && next && *next == Ph::RR) {

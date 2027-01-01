@@ -168,6 +168,10 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_VZ_FRIC@m", 8.0f},
     {"LINE_EN_VZ_LATE_FRIC@m", 0.6f},
     {"LINE_EN_VV_AG@f", 0.16f},
+    {"LINE_EN_CR_R_APH@f", 0.25f},  // her English ɹ after k b d g f: a narrower throat (heard as l 28 -> 5 of 130 unseen words)
+    {"LINE_EN_RCOLOR_FRONT_AT@f", 0.75f},  // her English ɹ between vowels ("Erica", "very"), heard as l: see puhuja.cc
+    {"LINE_EN_R_VV_AC@f", 0.8f},
+    {"LINE_EN_V_MED_AG@f", 0.21f},  // her English v inside a word ("heavy"): see puhuja.cc
     {"LINE_EN_Z_AG@f", 0.152f},
     {"LINE_EN_Z_START_AG@f", 0.145f},
     {"LINE_DE_Z@f", 0.0f},

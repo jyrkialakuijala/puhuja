@@ -4584,6 +4584,7 @@ void EnglishReader::sayPhrase(char end) {
         if (baseName(tokens[i]) == "T" && i > 0 && isVowelToken(tokens[i - 1]) && i + 1 < tokens.size() && isVowelToken(tokens[i + 1]) &&
             kEnglishTokens[tokens[i + 1] - 0x80][strlen(kEnglishTokens[tokens[i + 1] - 0x80]) - 1] == '0')
           shape.tMed = true;  // (TD-MED agent27 round Y: the line's LINE_TM_* knobs)
+        if (i + 2 < tokens.size() && baseName(tokens[i]) == "AE" && baseName(tokens[i + 1]) == "NG") shape.aeNgMed = true;
         // The final unstressed n's context for the line (Shape::nctx; N agent13 round L): 1 the unstressed vowel right
         // before the word's final n, 2 that n ("Gavin", "Linen", "Aspen": the -in / -en heard as -ing).
         {
