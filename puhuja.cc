@@ -10385,7 +10385,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // 0.7 cm^2 110 / 846, 104 / 864 (l 32; aesthetics.fspeed on 12 ɹz words m 197 / f 251, base 179 / 248).
     static const float kRzApMs = param("LINE_RZ_AP_MS", 0.0f), kRzApA = param("LINE_RZ_AP_A", -1.0f);
     const bool rzAp = tok.ph == Ph::Z && lastPh_ == Ph::RR;
-    const float apMs = rzAp && kRzApMs >= 0 ? kRzApMs : tok.ph == Ph::Z && zApMs >= 0 ? zApMs : tok.ph == Ph::VV && vApMs >= 0 ? vApMs : frApMs;
+    // An English s after a vowel: its approach time (< 0: LINE_FRIC_APPROACH_MS). Over 25 ms the sound dropped for about 10 ms
+    // before the hiss (-25 dB re the word's peak, -17 in natural readings; "passing", "costume") and a t was heard: hers in 17
+    // of 225 unseen words, in one step 1.
+    static const VoiceKnob kEnSApMs("LINE_EN_S_APPROACH_MS", 0.0f);
+    const bool enSAp = tok.ph == Ph::S && english_ && !sungPhrase_ && isVowel(lastPh_) && kEnSApMs(female_) >= 0;
+    const float apMs = enSAp ? kEnSApMs(female_) : rzAp && kRzApMs >= 0 ? kRzApMs : tok.ph == Ph::Z && zApMs >= 0 ? zApMs : tok.ph == Ph::VV && vApMs >= 0 ? vApMs : frApMs;
     // ... not after an m with LINE_M_FRIC_AP 0 (round J, M agent; 1: as before): the approach moved the closure from the
     // lips to the z's place over the m's last 25 ms while the port was open, an n's murmur ("seems" -> scenes, "cams"
     // -> cans; m before z 28 % wrong, heard as n 87 of 120). Lab: worse (m errors +30 alone, +43 with LINE_M_SHAPE).
