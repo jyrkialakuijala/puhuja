@@ -13794,6 +13794,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (dMed && kDmBurstA >= 0) slit.ac = kDmBurstA;  // (LINE_DM_BURST_A)
     if (kFrontV && kKBurstAFront >= 0) slit.ac = kKBurstAFront;
     if (enKfA >= 0) slit.ac = enKfA;
+    // An English k that begins a word said alone, before ɜ or a back vowel: its slit's area (< 0: LINE_K_BURST_A). Through the wider slit
+    // the release was low and diffuse, heard as p ("coal", "curl"): of 149 unseen words k was right in 107 -> 128 (his), 108 -> 121 (hers).
+    // Before i and eɪ the narrow slit is heard as a t.
+    static const VoiceKnob kEnKBackA("LINE_EN_K_BACK_BURST_A", 0.12f);
+    if (kvInit && !kvFront && english_ && !sungPhrase_ && gWord1 && kEnKBackA(female_) >= 0) slit.ac = kEnKBackA(female_);
     // A spoken English word-initial k before ɑ, aʊ, aɪ (< 0: as above): its slit area, _CS in connected speech (csSpeech_).
     // The wide slits (0.23; 0.36 / 0.61 m / f in connected speech) were heard as p: "Cars are loud" began with a k in 2 of 32
     // for the male, with 0.12 in 30; inside a sentence m 16 -> 32, f 22 -> 31; 150 unseen words, his k 115 -> 143, the words
