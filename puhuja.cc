@@ -7190,8 +7190,26 @@ void Synth::emit(const Token& tok, const Ph* next) {
         const float relW = pRel ? kShapePauseW * kPRelW : kShapePauseW;
         lineKeys_.push_back({t0 + pHold * dur, lastKeyShape_});
         lineKeys_.push_back({t0 + relAt * dur, sh});
-        addShapeDemand(t0, t0 + pHold * dur, lastKeyShape_, lastPh_, 1.0f);
-        addShapeDemand(t0 + relAt * dur, t0 + dur, sh, Ph::Stop, relW);
+        // A pause is made of short pieces, and each asked for the last sound's shape and then for the neutral one: the mouth
+        // left a final vowel 9 ms into the pause while the voice still sounded ("Hoagie.": F2 2295 -> 1905 Hz, heard with a
+        // j or u after it; "more" with an oʊ). LINE_EN_END_HOLD_MS (0: off): after an English final vowel the neutral shape is
+        // asked for only this long after the pause began; the last shape is held until then. Likewise after a final ɹ
+        // (LINE_EN_END_HOLD_R_MS); a final l was heard less well so, a final nasal no better (_L_MS, _N_MS: off).
+        static const VoiceKnob kEnEndHoldMs("LINE_EN_END_HOLD_MS", 300.0f), kEnEndHoldLMs("LINE_EN_END_HOLD_L_MS", 0.0f),
+            kEnEndHoldRMs("LINE_EN_END_HOLD_R_MS", 200.0f), kEnEndHoldNMs("LINE_EN_END_HOLD_N_MS", 0.0f);  // (after l, ɹ, a nasal)
+        if (lastPh_ != Ph::Stop) {
+          const bool nasal = lastPh_ == Ph::M || lastPh_ == Ph::N || lastPh_ == Ph::NG;
+          const float ms = isVowel(lastPh_) ? kEnEndHoldMs(female_) : lastPh_ == Ph::L ? kEnEndHoldLMs(female_)
+                         : lastPh_ == Ph::RR ? kEnEndHoldRMs(female_) : nasal ? kEnEndHoldNMs(female_) : 0.0f;
+          endHoldT_ = english_ && !sungPhrase_ && ms > 0 ? t0 + ms * 0.001 * fs_ : -1;
+        }
+        if (endHoldT_ > t0) {
+          addShapeDemand(t0, std::min(t0 + dur, endHoldT_), lastKeyShape_, Ph::Stop, 1.0f);
+          if (endHoldT_ < t0 + dur) addShapeDemand(endHoldT_, t0 + dur, sh, Ph::Stop, relW);
+        } else {
+          addShapeDemand(t0, t0 + pHold * dur, lastKeyShape_, lastPh_, 1.0f);
+          addShapeDemand(t0 + relAt * dur, t0 + dur, sh, Ph::Stop, relW);
+        }
       } else {
         // The ɑ's hold keys at these shares instead of 0.3 / 0.7 (LINE_AA_KEY_FROM / _TO, -1 = as every vowel; 2026-11-10 AA agent:
         // does the coda alveolar's coarticulation pull the ɑ's F2 up?).

@@ -1089,6 +1089,7 @@ class Synth {
   double relaxAt_ = -1;  // when the current pause's mouth relaxes (samples; -1: none due)
   bool pauseAfterM_ = false;  // an m came before the current pause (LINE_REOPEN_MS)
   double pauseEventT_ = -1;  // the current pause's first event (samples)
+  double endHoldT_ = -1;  // (LINE_EN_END_HOLD_MS) the mouth keeps a final vowel's shape until this time
   Event pendingKick_{0};  // the glottis closing back after a voiced stop's release kick
   bool hasPendingKick_ = false;
   // Per-instance fs_-dependent filter coefficients (computed from fs_ in Synth::Synth / lazily on first use).
