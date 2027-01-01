@@ -150,6 +150,10 @@ void itSetup(Synth& s) {
   s.setAspiration(kAsp > 0);  // unaspirated p t k
   static const float kFric = param("LANG_FRIC_GAIN", 4.5f);  // the frication level the English reader uses
   s.setFricationGain(kFric);
+  Synth::IpaReadings r;
+  r.closeMid = true;  // close e o, beside ɛ ɔ
+  r.closeE = 0.5f;    // raised as far as the German e, final e is heard as i ("matrice" as "matrici")
+  s.setIpaReadings(r);
 }
 
 // -------------------------------- German
@@ -426,6 +430,9 @@ void frSetup(Synth& s) {
   s.setAspiration(kAsp > 0);
   static const float kFric = param("LANG_FRIC_GAIN", 4.5f);  // the frication level the English reader uses
   s.setFricationGain(kFric);
+  Synth::IpaReadings r;
+  r.closeMid = true;  // close o ø; e is said as ɪ (FR_VOWELS)
+  s.setIpaReadings(r);
 }
 
 const Language kLanguages[] = {

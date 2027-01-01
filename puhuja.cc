@@ -3135,7 +3135,7 @@ void Synth::pushCodepoint(uint32_t cp) {
       case 'e': case 'o': case 0xf8:
         if (ipaReadings_.closeMid) {
           static const float kE = param("LINE_CLOSE_E_MIX", 0.7f), kO = param("LINE_CLOSE_O_MIX", 0.45f), kOe = param("LINE_CLOSE_OE_MIX", 0.35f);
-          if (cp == 'e') shaped(Ph::E, -1.0f, Ph::I, kE);
+          if (cp == 'e') shaped(Ph::E, -1.0f, Ph::I, kE * ipaReadings_.closeE);
           else if (cp == 'o') shaped(Ph::O, -1.0f, Ph::U, kO);
           else shaped(Ph::OE, -1.0f, Ph::Y, kOe);
           return;
@@ -6215,6 +6215,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
       }
       // (R-POSTVOCALIC agent14 round M, lab) the coda ɹ's own knobs: rCodaShape().
       if (isVowel(lastPh_) && !(next && isVowel(*next)) && rCodaScope(lastPh_)) rCodaShape(&sh, english_);
+      // ... an English ɹ after ɔ: the mouth in front of the tongue, and the lips, x these; at the end of a phrase ("more") and before a consonant
+      // ("port") (1: off).
+      static const VoiceKnob kEnAoREndAor("LINE_EN_AO_R_END_AOR", 1.0f), kEnAoRConsAor("LINE_EN_AO_R_CONS_AOR", 1.0f), kEnAoRConsLipA("LINE_EN_AO_R_CONS_LIPA", 1.0f);
+      if (english_ && !sungPhrase_ && lastPh_ == Ph::AO && !(next && isVowel(*next))) {
+        const bool end = !next || *next == Ph::Stop;
+        sh.aOral *= end ? kEnAoREndAor(female_) : kEnAoRConsAor(female_);
+        if (!end) sh.aLip *= kEnAoRConsLipA(female_);
+      }
       // (AO-L agent21 round S, lab; 0: off) the ɹ after an ɔ mixed toward ɑ by LINE_R_AFTER_AO_AA (a lighter r: F1 stays
       // up; "warm" -> "worm", "court" -> "curt": the ɹ took the ɔ's place as an ɝ).
       static const float kRAfterAoAa = param("LINE_R_AFTER_AO_AA", 0.0f);
