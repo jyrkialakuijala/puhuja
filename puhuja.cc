@@ -11281,10 +11281,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // words with k before æ, m 35 -> 124, f 95 -> 139. Single words gain only before æ. (The female's values: tuned_defaults.h.)
   static const VoiceKnob kEnKaeX("LINE_EN_K_AE_X", 0.66f), kEnKaeSlitX("LINE_EN_K_AE_SLIT_X", 0.7f), kEnKaeA("LINE_EN_K_AE_BURST_A", 0.12f),
       kEnKfXCs("LINE_EN_K_FRONT_X_CS", 0.66f), kEnKfSlitXCs("LINE_EN_K_FRONT_SLIT_X_CS", 0.7f), kEnKfACs("LINE_EN_K_FRONT_BURST_A_CS", 0.12f);
-  const bool enKf = kvFront && english_ && !sungPhrase_ && (csSpeech_ || *next == Ph::AE);
-  const float enKfX = !enKf ? -1.0f : csSpeech_ ? kEnKfXCs(female_) : kEnKaeX(female_);
-  const float enKfSlitX = !enKf ? -1.0f : csSpeech_ ? kEnKfSlitXCs(female_) : kEnKaeSlitX(female_);
-  const float enKfA = !enKf ? -1.0f : csSpeech_ ? kEnKfACs(female_) : kEnKaeA(female_);
+  // ... and before i ɪ e in a word said alone (< 0: as above; before ɛ it gained nothing).
+  static const VoiceKnob kEnKf1X("LINE_EN_K_FRONT_X", -1.0f), kEnKf1SlitX("LINE_EN_K_FRONT_SLIT_X", -1.0f), kEnKf1A("LINE_EN_K_FRONT_BURST_A", -1.0f);
+  const bool enKf1 = kvFront && english_ && !sungPhrase_ && gWord1 && *next != Ph::AE && *next != Ph::EH && kEnKf1X(female_) >= 0;
+  const bool enKf = enKf1 || (kvFront && english_ && !sungPhrase_ && (csSpeech_ || *next == Ph::AE));
+  const float enKfX = !enKf ? -1.0f : enKf1 ? kEnKf1X(female_) : csSpeech_ ? kEnKfXCs(female_) : kEnKaeX(female_);
+  const float enKfSlitX = !enKf ? -1.0f : enKf1 ? kEnKf1SlitX(female_) : csSpeech_ ? kEnKfSlitXCs(female_) : kEnKaeSlitX(female_);
+  const float enKfA = !enKf ? -1.0f : enKf1 ? kEnKf1A(female_) : csSpeech_ ? kEnKfACs(female_) : kEnKaeA(female_);
   // (PTK-PLACE-2 agent26 round X, lab; every LINE_TV_* / LINE_KV_*_ER knob's default is off) a word-initial t before a
   // vowel (tvInit) and a word-initial k before ɜ (kvEr). The dictionary (combo21) heard the initial k as p 45 of 1988
   // ("Keys" -> peace, "Curl" -> pearl, "Kirby" -> perby), the initial t as p 23 of 652 ("Tiles" -> piles, "Tool" ->
@@ -13799,6 +13802,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // Before i and eɪ the narrow slit is heard as a t.
     static const VoiceKnob kEnKBackA("LINE_EN_K_BACK_BURST_A", 0.12f);
     if (kvInit && !kvFront && english_ && !sungPhrase_ && gWord1 && kEnKBackA(female_) >= 0) slit.ac = kEnKBackA(female_);
+    // ... and where it begins the first word of a longer phrase that does not count as connected speech (the female's, CSW_FIRST_F).
+    static const VoiceKnob kEnKBackAStart("LINE_EN_K_BACK_BURST_A_START", -1.0f);
+    if (kvInit && !kvFront && english_ && !sungPhrase_ && !gWord1 && !csSpeech_ && kEnKBackAStart(female_) >= 0) slit.ac = kEnKBackAStart(female_);
     // A spoken English word-initial k before ɑ, aʊ, aɪ (< 0: as above): its slit area, _CS in connected speech (csSpeech_).
     // The wide slits (0.23; 0.36 / 0.61 m / f in connected speech) were heard as p: "Cars are loud" began with a k in 2 of 32
     // for the male, with 0.12 in 30; inside a sentence m 16 -> 32, f 22 -> 31; 150 unseen words, his k 115 -> 143, the words

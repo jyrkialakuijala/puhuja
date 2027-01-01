@@ -112,9 +112,9 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_GM_X@f", 0.71f},  // 2026-12-29: her g inside a word before a vowel was heard as d; 200 unseen words, g right 104 -> 124 of 211
     {"LINE_EN_K_OPEN_BURST_A@m", 0.12f},  // 2026-12-30: k before ɑ, aʊ, aɪ (see puhuja.cc)
     {"LINE_EN_K_OPEN_REL_FRIC@f", 0.3f},  // likewise: her k right 134 -> 140 of 150 unseen words
-    {"LINE_EN_K_AE_X@f", 0.7f},  // 2026-12-30: her k before æ, and in connected speech before i ɪ e ɛ æ (see puhuja.cc)
-    {"LINE_EN_K_AE_SLIT_X@f", 0.75f},
-    {"LINE_EN_K_AE_BURST_A@f", 0.2f},
+    {"LINE_EN_K_AE_X@f", 0.66f},  // 2026-12-30: her k before æ, and in connected speech before i ɪ e ɛ æ (see puhuja.cc)
+    {"LINE_EN_K_AE_SLIT_X@f", 0.7f},
+    {"LINE_EN_K_AE_BURST_A@f", 0.12f},
     {"LINE_EN_K_FRONT_X_CS@f", 0.7f},
     {"LINE_EN_K_FRONT_SLIT_X_CS@f", 0.75f},
     {"LINE_EN_K_FRONT_BURST_A_CS@f", 0.2f},
@@ -193,6 +193,10 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_NG_LINK_X", 0.7f},
     {"LINE_EN_NG_LINK_PRE_X", 0.78f},
     {"LINE_EN_K_INIT_BURST_MS@m", 28.0f},
+    {"LINE_EN_K_BACK_BURST_A_START@f", 0.12f},  // her first word of a sentence: k right 25 -> 28 of 32
+    {"LINE_EN_K_FRONT_X@m", 0.68f},  // his k before i ɪ eɪ in a word alone, heard p: right 23 -> 31 of 39 unseen words
+    {"LINE_EN_K_FRONT_SLIT_X@m", 0.74f},
+    {"LINE_EN_K_FRONT_BURST_A@m", 0.15f},
     {"LINE_EN_VL_K_ASP@m", 0.15f},
     {"LINE_EN_VL_K_REL_FRIC@m", 0.3f},
     {"LINE_EN_VL_K_JET_D@m", 0.4f},
