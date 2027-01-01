@@ -400,6 +400,9 @@ const float kLineKPuffMedial = param("LINE_K_PUFF_MEDIAL", -1.0f);  // a word-me
 const float kLineKPuffLpr = param("LINE_K_PUFF_LPR", -1.0f);        // the k puff's band (< 0: the glottal default, as LINE_P_PUFF_LPR)
 const float kLineFinalKAsp = param("LINE_FINAL_K_ASP", -1.0f);      // a final k's release hiss (< 0: LINE_FINAL_ASP)
 const float kLineFinalKAspMs = param("LINE_FINAL_K_ASP_MS", -1.0f); // ... its length (< 0: LINE_FINAL_ASP_MS)
+// An English final k's own release hiss and length: a stronger puff, in natural readings the release is 15-40 dB louder than ours was.
+float finalKAsp(bool english) { static const float k = param("LINE_EN_FINAL_K_ASP", 2.0f); return english && k >= 0 ? k : kLineFinalKAsp; }
+float finalKAspMs(bool english) { static const float k = param("LINE_EN_FINAL_K_ASP_MS", 110.0f); return english && k >= 0 ? k : kLineFinalKAspMs; }
 // A k after s ("school", "ask", "discuss": heard as p 180 of 968): English leaves it unaspirated; > 0: a puff
 // anyway, its hold x this (0: as before, no puff).
 const float kLineSkAsp = param("LINE_SK_ASP", 0.0f);
@@ -8234,6 +8237,21 @@ void Synth::emit(const Token& tok, const Ph* next) {
             addShapeDemand(t0 + at * dur, t0 + std::min(1.0, at + 0.15) * dur, late, tok.ph, rcK ? wv * kRcW : wv, rcK ? kRcPlaceW : 0.0f);
           }
         }
+        // An English back vowel into a k ("lock", "duck", "book", "talk"): over its last LINE_EN_K_ANT_MS the tongue already narrows the mouth at
+        // the k's place (LINE_EN_K_ANT_X of the tract) to LINE_EN_K_ANT_AC cm^2, with LINE_EN_K_ANT of a vowel's weight (0: off). In natural
+        // readings F2 and F3 approach each other before the closure; ours stood still and a final k was heard as t, d or p. With
+        // LINE_EN_FINAL_K_ASP, of 167 words without oʊ and u: his k right in 78 -> 134, hers of 194 with oʊ in 61 -> 123. LINE_EN_K_ANT_SET: after which vowels (1 ɑ, 2 ʊ,
+        // 4 ʌ, 8 ɔ, 16 the end of oʊ: hers only, his was heard as l). After æ and ɛ the k became a g.
+        static const VoiceKnob kEnVelAnt("LINE_EN_K_ANT", 1.0f), kEnVelX("LINE_EN_K_ANT_X", 0.62f), kEnVelAc("LINE_EN_K_ANT_AC", 0.6f), kEnVelMs("LINE_EN_K_ANT_MS", 30.0f),
+                               kEnVelSet("LINE_EN_K_ANT_SET", 15.0f);
+        const int velBit = tok.ph == Ph::AA ? 1 : tok.ph == Ph::UH ? (lastPh_ == Ph::O ? 16 : 2) : tok.ph == Ph::AH ? 4 : tok.ph == Ph::AO ? 8 : 0;
+        if ((velBit & static_cast<int>(kEnVelSet(female_))) && next && *next == Ph::K && english_ && !sungPhrase_ && kEnVelAnt(female_) > 0) {
+          TractShape pinch = late;
+          pinch.xc = kEnVelX(female_);
+          pinch.ac = std::min(pinch.ac, kEnVelAc(female_));
+          pinch.sc = lineVowelStrength(pinch.xc, pinch.wc, pinch.length);
+          addShapeDemand(std::max<double>(t0 + 0.4 * dur, t0 + dur - kEnVelMs(female_) * ms), t0 + dur, pinch, tok.ph, kEnVelAnt(female_), 1.0f);
+        }
         lastKeyShape_ = late;
         haveLastKeyShape_ = true;
       }
@@ -13224,8 +13242,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // ms of noise), the hiss ending with the breath.
     // (POST-L-STOP agent22 round T, lab; 1: as before) x LINE_PL2_ASP after a coda liquid (pl2Ctx).
     static const float kPl2Asp = param("LINE_PL2_ASP", 1.0f);
-    const float finalAspMul = pl2Ctx && kPl2Asp != 1.0f ? kPl2Asp * (tok.ph == Ph::P && kLineFinalPAsp >= 0 ? kLineFinalPAsp : tok.ph == Ph::K && kLineFinalKAsp >= 0 ? kLineFinalKAsp : tok.ph == Ph::T && kLineFinalTAsp >= 0 ? kLineFinalTAsp : kLineFinalAspMul) : tok.ph == Ph::P && kLineFinalPAsp >= 0 ? kLineFinalPAsp : tok.ph == Ph::K && kLineFinalKAsp >= 0 ? kLineFinalKAsp : tok.ph == Ph::T && kLineFinalTAsp >= 0 ? kLineFinalTAsp : kLineFinalAspMul;
-    const float finalAspMs = tok.ph == Ph::P && kLineFinalPAspMs >= 0 ? kLineFinalPAspMs : tok.ph == Ph::K && kLineFinalKAspMs >= 0 ? kLineFinalKAspMs : tok.ph == Ph::T && kLineFinalTAspMs >= 0 ? kLineFinalTAspMs : kLineFinalAspMs;
+    const float finalAspMul = pl2Ctx && kPl2Asp != 1.0f ? kPl2Asp * (tok.ph == Ph::P && kLineFinalPAsp >= 0 ? kLineFinalPAsp : tok.ph == Ph::K && finalKAsp(english_ && !sungPhrase_) >= 0 ? finalKAsp(english_ && !sungPhrase_) : tok.ph == Ph::T && kLineFinalTAsp >= 0 ? kLineFinalTAsp : kLineFinalAspMul) : tok.ph == Ph::P && kLineFinalPAsp >= 0 ? kLineFinalPAsp : tok.ph == Ph::K && finalKAsp(english_ && !sungPhrase_) >= 0 ? finalKAsp(english_ && !sungPhrase_) : tok.ph == Ph::T && kLineFinalTAsp >= 0 ? kLineFinalTAsp : kLineFinalAspMul;
+    const float finalAspMs = tok.ph == Ph::P && kLineFinalPAspMs >= 0 ? kLineFinalPAspMs : tok.ph == Ph::K && finalKAspMs(english_ && !sungPhrase_) >= 0 ? finalKAspMs(english_ && !sungPhrase_) : tok.ph == Ph::T && kLineFinalTAspMs >= 0 ? kLineFinalTAspMs : kLineFinalAspMs;
     if (finalAspMul != 1.0f) {
       rel.lineAspMul = finalAspMul;
       pendingAspEnd_ = Event{release + (finalAspMs + std::max(kLineFinalPressMs, 0.0f)) * ms};
@@ -14167,7 +14185,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       addEvent(ease);
     }
     if (kLineFinalClose > 0) {
-      Event glClose{release + (tok.ph == Ph::P && kLineFinalPAspMs >= 0 ? kLineFinalPAspMs : tok.ph == Ph::K && kLineFinalKAspMs >= 0 ? kLineFinalKAspMs : tok.ph == Ph::T && kLineFinalTAspMs >= 0 ? kLineFinalTAspMs : kLineFinalAspMs) * ms};
+      Event glClose{release + (tok.ph == Ph::P && kLineFinalPAspMs >= 0 ? kLineFinalPAspMs : tok.ph == Ph::K && finalKAspMs(english_ && !sungPhrase_) >= 0 ? finalKAspMs(english_ && !sungPhrase_) : tok.ph == Ph::T && kLineFinalTAspMs >= 0 ? kLineFinalTAspMs : kLineFinalAspMs) * ms};
       glClose.ag = 0;
       glClose.agMs = kLineStopGlottalMs;
       addEvent(glClose);

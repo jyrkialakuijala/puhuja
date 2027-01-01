@@ -112,6 +112,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_GM_X@f", 0.71f},  // 2026-12-29: her g inside a word before a vowel was heard as d; 200 unseen words, g right 104 -> 124 of 211
     {"LINE_EN_K_OPEN_BURST_A@m", 0.12f},  // 2026-12-30: k before ɑ, aʊ, aɪ (see puhuja.cc)
     {"LINE_EN_K_OPEN_REL_FRIC@f", 0.3f},  // likewise: her k right 134 -> 140 of 150 unseen words
+    {"LINE_EN_K_ANT_SET@f", 31.0f},  // 2027-01-01: her oʊ too moves toward a k (see puhuja.cc)
     {"LINE_EN_K_AE_X@f", 0.66f},  // 2026-12-30: her k before æ, and in connected speech before i ɪ e ɛ æ (see puhuja.cc)
     {"LINE_EN_K_AE_SLIT_X@f", 0.7f},
     {"LINE_EN_K_AE_BURST_A@f", 0.12f},
