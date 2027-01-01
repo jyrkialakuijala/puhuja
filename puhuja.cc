@@ -5217,6 +5217,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // s passes at most 175 cm^3/s at 7 cmH2O where a spoken s runs 300-500, and
   // its hiss sat 18 dB under the vowels (reference 5-7), 2026-11-02.
   if (tract_ == Tract::Line) e.ac = lineSlit(tok.ph, e.ac);
+  // An English ɹ between vowels: its own opening, cm^2 (< 0: LINE_R_AC). Hers dipped 10 dB against 3 in natural readings and was heard
+  // as an l ("Erich"); with LINE_EN_RCOLOR_FRONT_AT the l went 25 -> 2 of 144, the ɹ right 99 -> 112 (240 words).
+  static const VoiceKnob kEnRVvAc("LINE_EN_R_VV_AC", -1.0f);
+  if (tract_ == Tract::Line && tok.ph == Ph::RR && english_ && !sungPhrase_ && isVowel(lastPh_) && next && isVowel(*next) && kEnRVvAc(female_) >= 0) e.ac = kEnRVvAc(female_);
   // A lowered fricative (ʁ̞): its slit wider (Shape::acScale), keeping more of the voice and less of the hiss.
   if (tract_ == Tract::Line && tok.shape.acScale != 1.0f && info(tok.ph).cls == Cls::Fricative) e.ac *= tok.shape.acScale;
   // (F-INIT agent26 round X, lab; 1 / < 0: as before) a word-initial f before a vowel: its slit x LINE_FI_AC (its gain,
@@ -6246,9 +6250,16 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // LINE_EN_R_START_ONSET_MS) keeps it dark until the tongue moves on. (1 and < 0: as other ɹ)
       static const VoiceKnob kREnStartLipA("LINE_EN_R_START_LIPA", 0.4f);
       if (english_ && !sungPhrase_ && tok.wordStart && prevWasPause_) sh.aLip *= kREnStartLipA(female_);
-      if (kRLipA != 1.0f) sh.aLip *= kRLipA;
+      // A spoken English ɹ after a k b d g f of its word and before a vowel ("bread", "free", "degree"): its lip opening x LINE_EN_CR_R_LIPA
+      // and throat x LINE_EN_CR_R_APH, in place of LINE_R_LIPA and LINE_R_APH. In natural readings it begins dark, with rounded
+      // lips; ours stood bright and weak, and was heard as l or as the vowel of "her".
+      static const VoiceKnob kEnCrRLipA("LINE_EN_CR_R_LIPA", 1.0128866f), kEnCrRAph("LINE_EN_CR_R_APH", 0.5249215f);
+      const bool enCrR = english_ && !sungPhrase_ && !tok.wordStart && next && isVowel(*next) &&
+                         (lastPh_ == Ph::K || lastPh_ == Ph::B || lastPh_ == Ph::D || lastPh_ == Ph::G || lastPh_ == Ph::F);
+      const float rLipA = enCrR ? kEnCrRLipA(female_) : kRLipA, rAph = enCrR ? kEnCrRAph(female_) : kRAph;
+      if (rLipA != 1.0f) sh.aLip *= rLipA;
       if (kRLipL != 1.0f) sh.lLip *= kRLipL;
-      if (kRAph != 1.0f) sh.aPharynx *= kRAph;
+      if (rAph != 1.0f) sh.aPharynx *= rAph;
       if (kRWc > 0) { sh.wc = kRWc; sh.sc = lineVowelStrength(sh.xc, sh.wc, sh.length); }
       // (R agent round F, lab) the ɹ after a plosive ("bring", "tree": 1644 of the 2665 ɹ errors, F3 1800-2000 where
       // the reference's holds 1490-1550): its pharynx, lip area, oral (front, sublingual) area x these; 1: as before.
@@ -8247,8 +8258,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
             // ... and its late key before an l at LINE_AO_L_AT (< 0: as above): the ɔ holds its F1 longer before the l
             // (a reference reading's "all" keeps F1 540-580 Hz to 80 % of the ɔ; puhuja's fell from 60 %: "Paul" -> "pole").
             static const float kAoLAt = param("LINE_AO_L_AT", -1.0f);
+            // An English front vowel before ɹ ("mirror", "Erich") moves toward it from here on (< 0: LINE_RCOLOR_FRONT_AT, 0.91). Her F3
+            // stood at 3100 Hz until 40 ms before the ɹ and then jumped; in natural readings it glides down.
+            static const VoiceKnob kEnRcFrontAt("LINE_EN_RCOLOR_FRONT_AT", -1.0f);
+            const float rcFrontAt = english_ && !sungPhrase_ && next && *next == Ph::RR && kEnRcFrontAt(female_) >= 0 ? kEnRcFrontAt(female_) : kRColourFrontAt;
             const double at = tok.ph == Ph::AO && next && *next == Ph::RR && kAoRAt >= 0 ? kAoRAt :
-                              tok.ph == Ph::AO && next && *next == Ph::L && kAoLAt >= 0 ? kAoLAt : ihsKey && kIhsLateAt >= 0 ? kIhsLateAt : ihoKey && kIhoLateAt >= 0 ? kIhoLateAt : tok.ph == Ph::EH && ehAt >= 0 ? ehAt : uhAlone && kUhRAt >= 0 && next && *next == Ph::RR ? kUhRAt : open && kRColourOpenAt >= 0 ? kRColourOpenAt : frontVowel(tok.ph) && kRColourFrontAt >= 0 ? kRColourFrontAt : kRColourAt;
+                              tok.ph == Ph::AO && next && *next == Ph::L && kAoLAt >= 0 ? kAoLAt : ihsKey && kIhsLateAt >= 0 ? kIhsLateAt : ihoKey && kIhoLateAt >= 0 ? kIhoLateAt : tok.ph == Ph::EH && ehAt >= 0 ? ehAt : uhAlone && kUhRAt >= 0 && next && *next == Ph::RR ? kUhRAt : open && kRColourOpenAt >= 0 ? kRColourOpenAt : frontVowel(tok.ph) && rcFrontAt >= 0 ? rcFrontAt : kRColourAt;
             // (round-I ʌ agent, lab) LINE_AH_W weighs the ʌ's two demands here too (its late key, LINE_AH_OFF_SCHWA,
             // lands in this branch).
             static const float kAhW2 = param("LINE_AH_W", 3.2515117f);
