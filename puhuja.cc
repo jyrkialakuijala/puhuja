@@ -7215,7 +7215,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
           // (round I EH agent, lab; < 0: as the front vowels) the ɛ's own r-colour share: LINE_EH_R_MIX.
           static const float kEhRMix = param("LINE_EH_R_MIX", -1.0f);
           // (AO-L agent21 round S, lab; < 0: as the back vowels, LINE_RCOLOR_MIX) the ɔ's own r-colour share: LINE_AO_R_MIX.
-          static const float kAoRMix = param("LINE_AO_R_MIX", 0.52976433f);
+          static const VoiceKnob kEnAoRMix("LINE_EN_AO_R_MIX", -1.0f);  // (English; < 0: LINE_AO_R_MIX; see LINE_EN_AO_R_AT)
+          static const float kAoRMix0 = param("LINE_AO_R_MIX", 0.52976433f);
+          const float kAoRMix = english_ && !sungPhrase_ && kEnAoRMix(female_) >= 0 ? kEnAoRMix(female_) : kAoRMix0;
           const float mix = tok.ph == Ph::AO && kAoRMix >= 0 ? kAoRMix : tok.ph == Ph::EH && kEhRMix >= 0 ? kEhRMix : uhAlone && kUhRMix >= 0 ? kUhRMix : open && kRColourOpenMix >= 0 ? kRColourOpenMix : frontVowel(tok.ph) && kRColourFrontMix >= 0 ? kRColourFrontMix : kRColourMix;
           // (R-POSTVOCALIC agent14 round M, lab; 0: off) LINE_RCOLOR_CODA 1: the colouring heads for the ɜ row with the
           // coda ɹ's knobs (rCodaShape) applied, so a fronted coda ɹ does not drag the vowel's F2 down first.
@@ -7247,7 +7249,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
                              kAoRLipA = param("LINE_AO_R_LIPA", 1.0f), kAoRKeepX = param("LINE_AO_R_KEEPX", -1.0f);
           if (tok.ph == Ph::AO) {
             TractShape aa;
-            if (kAoRLateAa > 0 && lineShapeOf(Ph::AA, &aa)) late = lineShapeMix(late, aa, kAoRLateAa);
+            static const VoiceKnob kEnAoRLateAa("LINE_EN_AO_R_LATE_AA", 0.3f);  // (English; < 0: LINE_AO_R_LATE_AA)
+            const float lateAa = english_ && !sungPhrase_ && kEnAoRLateAa(female_) >= 0 ? kEnAoRLateAa(female_) : kAoRLateAa;
+            if (lateAa > 0 && lineShapeOf(Ph::AA, &aa)) late = lineShapeMix(late, aa, lateAa);
             if (kAoRKeepX >= 0) { late.xc = sh.xc + (late.xc - sh.xc) * kAoRKeepX; late.sc = lineVowelStrength(late.xc, late.wc, late.length); }
             if (kAoRAph != 1.0f) late.aPharynx *= kAoRAph;
             if (kAoRLipA != 1.0f) late.aLip *= kAoRLipA;
@@ -8173,7 +8177,13 @@ void Synth::emit(const Token& tok, const Ph* next) {
             const float ehAt = next && *next == Ph::RR ? kEhRAt : ehNas && kEhNLateAt >= 0 ? kEhNLateAt : kEhLateAt;
             // (AO-L agent21 round S, lab; < 0: LINE_RCOLOR_AT) the ɔ's r-coloured key at LINE_AO_R_AT before an ɹ: the reference's
             // ɔ holds F3 at 2300-2400 Hz through 60-70 % of "warm", "torn", "court"; puhuja's fell from 40 %.
-            static const float kAoRAt = param("LINE_AO_R_AT", 0.9231f);
+            // English (< 0: LINE_AO_R_AT): at 0.92 F3 stayed at 2700 Hz through two thirds of "port" and the short ɹ was lost or heard as ʊ
+            // or ɜ; in natural readings F3 falls through the whole vowel while F1 stays near 500 Hz. At 0.8 with LINE_EN_AO_R_LATE_AA 0.3 (without
+            // it F1 falls and the word is heard with ɜ): 120 unseen words -8.76 +- 2.58 (his), -5.90 +- 2.48 points (hers), the ɹ before a
+            // consonant right in 55 -> 102 of 154 (a larger share: ɔ heard as ɑ).
+            static const VoiceKnob kEnAoRAt("LINE_EN_AO_R_AT", 0.8f);
+            static const float kAoRAt0 = param("LINE_AO_R_AT", 0.9231f);
+            const float kAoRAt = english_ && !sungPhrase_ && kEnAoRAt(female_) >= 0 ? kEnAoRAt(female_) : kAoRAt0;
             // ... and its late key before an l at LINE_AO_L_AT (< 0: as above): the ɔ holds its F1 longer before the l
             // (a reference reading's "all" keeps F1 540-580 Hz to 80 % of the ɔ; puhuja's fell from 60 %: "Paul" -> "pole").
             static const float kAoLAt = param("LINE_AO_L_AT", -1.0f);
