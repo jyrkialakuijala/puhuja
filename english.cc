@@ -1859,6 +1859,14 @@ std::vector<std::vector<float>> EnglishReader::durations() const {
     if (now > 0)
       for (int q = 0; q < n; ++q) out[t[q].w][t[q].i] *= f[q] * all / now;
   }
+  // The l of a final "ld" ("gold", "old") x EN_LD_L_LEN (1: as the model gives it).
+  static const VoiceKnob kLdLLen("EN_LD_L_LEN", 0.65f);
+  if (words > 0 && out[words - 1].size() >= 2 && kLdLLen(synth_.female()) != 1.0f) {
+    const Word& d = phrase_[words - 1];
+    const size_t e = out[words - 1].size();
+    const auto is = [&](size_t i, const char* x) { return std::string(kEnglishTokens[d.tokens[i] - 0x80]) == x; };
+    if (is(e - 1, "D") && is(e - 2, "L")) out[words - 1][e - 2] *= kLdLLen(synth_.female());
+  }
   return out;
 }
 

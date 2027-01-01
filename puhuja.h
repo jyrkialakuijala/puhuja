@@ -771,7 +771,7 @@ class Synth {
   // thread or several, do not take each other's (from pajupilli's copy, 2026-12-09).
   struct Switches {
     int vowWordSel = 0;
-    bool word1 = false, csNow = false, female = false;
+    bool word1 = false, csNow = false, female = false, englishRows = false;
     float redTongue = 1, redLip = 1, redJaw = 1, csScale = 1, fScale = 1;
   };
   struct SwitchesHeld;

@@ -303,8 +303,31 @@ static void lineVowelsWord(float mix, LineVowelRow* out) {
 thread_local int vowWordSel = 0;  // (per thread, and each voice's own while it works: Synth::Switches; from pajupilli's copy, 2026-12-09)
 // (VOWDICT agent36) the current token belongs to a phrase of one word (Synth::emit sets it per token; the _W knobs)
 thread_local bool gWord1 = false;
+// The current token is English speech (Synth::emit sets it per token): English has vowel rows of its own.
+thread_local bool gEnglishRows = false;
+// kLineVowels with English's own values: LINE_EN_V<n>_* (a row's values, F1 F2 F3 its formants in lineShapeFor's blend), set in
+// tuned_defaults.h; one that is not set is the row's that all languages share. The judge of the fits knows English vowels only.
+static const LineVowelRow* englishVowelRows() {
+  static LineVowelRow rows[kLineVowelN];
+  static const bool init = [] {
+    for (int i = 0; i < kLineVowelN; ++i) {
+      LineVowelRow r = kLineVowels[i];
+      auto own = [&](const char* part, float* v) {
+        char name[48];
+        std::snprintf(name, sizeof name, "LINE_EN_V%d_%s", r.ph, part);
+        *v = param(name, *v);
+      };
+      own("XC", &r.xc), own("AC", &r.ac), own("WC", &r.wc), own("ALIP", &r.aLip), own("APH", &r.aPharynx), own("AOR", &r.aOral);
+      own("LLIP", &r.lLip), own("ALAR", &r.aLarynx), own("LEN", &r.length), own("F1", &r.f1), own("F2", &r.f2), own("F3", &r.f3);
+      rows[i] = r;
+    }
+    return true;
+  }();
+  (void)init;
+  return rows;
+}
 static const LineVowelRow* lineVowelRows() {
-  if (vowWordSel == 0) return kLineVowels;
+  if (vowWordSel == 0) return gEnglishRows ? englishVowelRows() : kLineVowels;
   static const float kMix = param("VOWW_MIX", 0.0f), kF = param("VOWW_F", 1.0f);
   static LineVowelRow m[kLineVowelN], f[kLineVowelN];
   static const bool init = (lineVowelsWord(kMix, m), lineVowelsWord(kMix * kF, f), true);
@@ -1455,12 +1478,12 @@ thread_local float vqfScale = 1.0f;
 static Synth::Switches threadSwitches() {
   Synth::Switches s;
   s.vowWordSel = vowWordSel, s.word1 = gWord1, s.csNow = vqCsNow, s.female = vqFemale;
-  s.redTongue = gRedTongueW, s.redLip = gRedLipW, s.redJaw = gRedJawW, s.csScale = vqCsScale, s.fScale = vqfScale;
+  s.redTongue = gRedTongueW, s.redLip = gRedLipW, s.redJaw = gRedJawW, s.csScale = vqCsScale, s.fScale = vqfScale, s.englishRows = gEnglishRows;
   return s;
 }
 static void setThreadSwitches(const Synth::Switches& s) {
   vowWordSel = s.vowWordSel, gWord1 = s.word1, vqCsNow = s.csNow, vqFemale = s.female;
-  gRedTongueW = s.redTongue, gRedLipW = s.redLip, gRedJawW = s.redJaw, vqCsScale = s.csScale, vqfScale = s.fScale;
+  gRedTongueW = s.redTongue, gRedLipW = s.redLip, gRedJawW = s.redJaw, vqCsScale = s.csScale, vqfScale = s.fScale, gEnglishRows = s.englishRows;
 }
 void vowelQuality(Ph ph, TractShape* s, bool colour) {
   struct T {
@@ -1523,7 +1546,22 @@ void vowelQuality(Ph ph, TractShape* s, bool colour) {
         }
     }
   };
-  static const TF tf;
+  static const TF tfAll;
+  // (English's own: LINE_EN_VQF_<n>_*, as LINE_EN_V<n>_* in englishVowelRows)
+  struct TFEnglish : TF {
+    TFEnglish() {
+      static const char* const kPart[5] = {"XC", "AC", "ALIP", "AOR", "APH"};
+      for (const auto& r : kLineVowels)
+        for (int j = 0; j < 5; ++j) {
+          char name[48];
+          std::snprintf(name, sizeof name, "LINE_EN_VQF_%d_%s", r.ph, kPart[j]);
+          v[r.ph][j] = param(name, v[r.ph][j]);
+          on = on || v[r.ph][j] != 0;
+        }
+    }
+  };
+  static const TFEnglish tfEnglish;
+  const TF& tf = gEnglishRows ? tfEnglish : tfAll;
   static const float kF = param("LINE_VQ_F", 0.0f);
   if (static_cast<int>(ph) > static_cast<int>(Ph::ER)) return;
   const bool fOn = vqFemale && tf.on && vqCsScale != 0;
@@ -4667,6 +4705,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     addEventAt(q);
   }
   curPh_ = tok.ph;
+  gEnglishRows = english_ && !sungPhrase_;
   const int wordsBefore = wordsSincePause_;  // (a pause token still belongs to the phrase it ends)
   const int leftBefore = curPhraseLeft_;
   if (tok.ph == Ph::Stop) wordsSincePause_ = 0, curPhraseLeft_ = 0;
@@ -11697,6 +11736,15 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // -28..-32. ndFinal scopes the knobs below to it.
   const bool ndFinal = tract_ == Tract::Line && tok.ph == Ph::D && tok.shape.dctx == 3 && prevWasNasal_ && !unreleased &&
                        (!next || *next == Ph::Stop);
+  // An English d after l before a pause ("gold", "old"): the tongue seals, pressure builds up behind it and is let out through a narrow
+  // slit, then breath (natural readings: a burst 5-15 dB under the vowel at 1.5-5.5 kHz and 60-100 ms of breath). With the breath eased and a slow
+  // opening, as for the other final voiced stops, it was 22-31 dB under. LINE_EN_LD_SLIT_MS: the slit's time (0: off, as before), _SLIT_A its area
+  // (cm^2; < 0: LINE_D_BURST_A), _PRESS the breath through the closure and the release, _REL_AG the glottis after it (cm^2; 0: shut as at any pause)
+  // held _REL_HOLD_MS.
+  static const VoiceKnob kEnLdSlitMs("LINE_EN_LD_SLIT_MS", 12.0f), kEnLdSlitA("LINE_EN_LD_SLIT_A", -1.0f), kEnLdPress("LINE_EN_LD_PRESS", 1.0f),
+                         kEnLdRelAg("LINE_EN_LD_REL_AG", 0.1f), kEnLdRelHoldMs("LINE_EN_LD_REL_HOLD_MS", 60.0f);
+  const bool ldFinal = tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && tok.shape.dctx == 3 && lastPh_ == Ph::L && !unreleased &&
+                       (!next || *next == Ph::Stop) && kEnLdSlitMs(female_) > 0;
   // LINE_ND_VEL_MS: the velum closes this long before its release (< 0: LINE_NASAL_STOP_VEL_MS).
   static const float kNdVelMs = param("LINE_ND_VEL_MS", -1.0f);
   const float nasalVelMs = ndFinal && kNdVelMs >= 0 ? kNdVelMs : enNd && enNdVelMs >= 0 ? enNdVelMs : kNasalStopVelMs;
@@ -12173,7 +12221,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const float kBdgFinPress = param("LINE_BDG_FIN_PRESS", -1.0f);  // (FINAL-BDG agent18; < 0: as above) a final b d g's
     // (G-FINAL-2 agent27 round Y, lab; < 0: as above) a final g's after a back vowel (LINE_GF_PRESS).
     static const float kGfPress = param("LINE_GF_PRESS", -1.0f);
-    const float vstopPress = ndFinal && kNdVstopPress >= 0 ? kNdVstopPress : gfBack && kGfPress >= 0 ? kGfPress
+    const float vstopPress = ldFinal ? kEnLdPress(female_) : ndFinal && kNdVstopPress >= 0 ? kNdVstopPress : gfBack && kGfPress >= 0 ? kGfPress
                              : bdgFin && kBdgFinPress >= 0 ? kBdgFinPress : kLineFinalVstopPress;
     if (tract_ == Tract::Line && nextIsPause && pi.voiced && vstopPress < 1.0f && close.press < 0) {
       close.press = vstopPress;
@@ -12765,9 +12813,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // shut over 40 ms as at any pause.
   static const float kNdRelAg = param("LINE_ND_REL_AG", 0.0f), kNdRelAgMs = param("LINE_ND_REL_AG_MS", 5.0f),
                      kNdRelHoldMs = param("LINE_ND_REL_HOLD_MS", 40.0f);
-  const bool ndRelShut = nextIsPause && ndFinal && kNdRelAg > 0;
+  const bool ldRelShut = ldFinal && kEnLdRelAg(female_) > 0;
+  const bool ndRelShut = (nextIsPause && ndFinal && kNdRelAg > 0) || ldRelShut;
   if (ndRelShut) {
-    rel.ag = kNdRelAg;
+    rel.ag = ldRelShut ? kEnLdRelAg(female_) : kNdRelAg;
     rel.agMs = kNdRelAgMs;
   } else if (nextIsPause) {
     rel.ag = 0;
@@ -13222,7 +13271,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const float kNdVPressLeadMs = param("LINE_ND_VPRESS_LEAD_MS", -1.0f), kNdVPressFloor = param("LINE_ND_VPRESS_FLOOR", -1.0f);
     // (FINAL-BDG agent18; < 0: as above) a final b d g after a vowel's own lead and floor
     static const float kBdgFinVpLeadMs = param("LINE_BDG_FIN_VPLEAD_MS", -1.0f), kBdgFinVpFloor = param("LINE_BDG_FIN_VPFLOOR", -1.0f);
-    const float vpLeadMs = ndFinal && kNdVPressLeadMs >= 0 ? kNdVPressLeadMs : bdgFin && kBdgFinVpLeadMs >= 0 ? kBdgFinVpLeadMs : kLineFinalVPressLeadMs;
+    const float vpLeadMs = ldFinal ? 0.0f : ndFinal && kNdVPressLeadMs >= 0 ? kNdVPressLeadMs : bdgFin && kBdgFinVpLeadMs >= 0 ? kBdgFinVpLeadMs : kLineFinalVPressLeadMs;
     if (tract_ == Tract::Line && nextIsPause && pi.voiced && !unreleased && vpLeadMs > 0) {
       Event ease{std::max(release - vpLeadMs * ms, t_ + 1.0)};
       ease.press = ndFinal && kNdVPressFloor >= 0 ? kNdVPressFloor : bdgFin && kBdgFinVpFloor >= 0 ? kBdgFinVpFloor : kLineFinalVPressFloor;
@@ -13621,7 +13670,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     addEventAt(fadeBack);
   }
   if (ndRelShut) {
-    Event shut{release + kNdRelHoldMs * ms};
+    Event shut{release + (ldRelShut ? kEnLdRelHoldMs(female_) : kNdRelHoldMs) * ms};
     shut.ag = 0;
     shut.agMs = 40;
     addEventAt(shut);
@@ -13700,7 +13749,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                      kNdJetD = param("LINE_ND_JET_D", -1.0f), kNdSlitX = param("LINE_ND_SLIT_X", -1.0f);
   // (FINAL-GD agent21 round S, lab; 0: off) the same slit for a word-final d after a vowel only: LINE_GD_FIN_SLIT_MS_D.
   static const float kGdFinSlitMsD = param("LINE_GD_FIN_SLIT_MS_D", 0.0f);
-  const float dFinalSlitMs = ndFinal && kNdSlitMs >= 0 ? kNdSlitMs : bdgFin && tok.ph == Ph::D && kGdFinSlitMsD > 0 ? kGdFinSlitMsD : kDFinalSlitMs;
+  const float dFinalSlitMs = ldFinal ? kEnLdSlitMs(female_) : ndFinal && kNdSlitMs >= 0 ? kNdSlitMs : bdgFin && tok.ph == Ph::D && kGdFinSlitMsD > 0 ? kGdFinSlitMsD : kDFinalSlitMs;
   const bool dFinalSlit = tract_ == Tract::Line && dFinalSlitMs > 0 && tok.ph == Ph::D && !unreleased &&
                           (tok.shape.dctx == 3 || tok.shape.dctx == 4) && !(next && info(*next).cls == Cls::Fricative);
   // (K agent 9 round J, lab; 0: off) the k's velar slit also before l ɹ w j (LINE_K_SLIT_LIQ_MS, at the k's own place
@@ -13936,6 +13985,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (kSlitLiq && kKSlitLiqJetD >= 0) slit.lineJetD = kKSlitLiqJetD, slit.lineJetMix = 1.0f;
     if (kFrontV && kSlitXFrontK >= 0) slit.lineX = kSlitXFrontK, slit.lineXClosure = true;
     if (kvEr && kKvSlitXEr >= 0) slit.lineX = kKvSlitXEr, slit.lineXClosure = true;  // (LINE_KV_SLIT_X_ER)
+    if (ldFinal && kEnLdSlitA(female_) >= 0) slit.ac = kEnLdSlitA(female_);
     if (ndFinal && dFinalSlit && kNdSlitA >= 0) slit.ac = kNdSlitA;
     if (ndFinal && dFinalSlit && kNdJetD > 0) slit.lineJetD = kNdJetD, slit.lineJetMix = 1.0f;
     if (ndFinal && dFinalSlit && kNdSlitX >= 0) slit.lineX = kNdSlitX, slit.lineXClosure = true;

@@ -281,6 +281,20 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"EN_ACC_DIP_ST_F", 5.54938957f},  // force1 (2026-12-04)
     {"LINE_CAV_4_HL", -0.143411762f},  // force1 (2026-12-04)
     {"RED_S_N_W", 0.150000006f},  // fast5 (2026-12-17)
+    // English o in the one throat (2027-01-01), fitted on words with o and sentences with "go"; his and, by LINE_EN_VQF_3_*, her offsets
+    {"LINE_EN_V3_XC", 0.386885f},
+    {"LINE_EN_V3_AC", 1.51091f},
+    {"LINE_EN_V3_WC", 2.63628f},
+    {"LINE_EN_V3_ALIP", 1.66876f},
+    {"LINE_EN_V3_APH", 1.3405f},
+    {"LINE_EN_V3_AOR", 4.97922f},
+    {"LINE_EN_V3_LLIP", 0.917671f},
+    {"LINE_EN_V3_LEN", 18.2543f},
+    {"LINE_EN_VQF_3_XC", -0.00554858f},
+    {"LINE_EN_VQF_3_AC", 0.329692f},
+    {"LINE_EN_VQF_3_ALIP", -0.22181f},
+    {"LINE_EN_VQF_3_AOR", -0.155851f},
+    {"LINE_EN_VQF_3_APH", 0.447155f},
   };
   return m;
 }
