@@ -11250,6 +11250,12 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // and 0.4 the k is right in 74 of 87 unseen words, 27 before. Hers was right in 82.
   static const VoiceKnob kEnVlKAsp("LINE_EN_VL_K_ASP", -1.0f), kEnVlKRelFric("LINE_EN_VL_K_REL_FRIC", -1.0f), kEnVlKJetD("LINE_EN_VL_K_JET_D", -1.0f);
   const bool enVlK = vlK && english_ && !sungPhrase_;
+  // An English k before ɹ that begins a phrase ("cripple", "creep"): released through a narrow slit for LINE_EN_KR_SLIT_MS, the voice starting
+  // later (its hold x LINE_EN_KR_VOT; < 0: LINE_VL_K_SLIT_MS, _VOT). It was heard as p or ɡ; through the slit alone the p went but his
+  // became a ɡ. Of 166 words, half of them unseen, his right in 127 -> 154, hers in 155 -> 165.
+  // Inside a phrase hers was right in 15 of 16 words without it, in 11 with it.
+  static const float kEnKrSlitMs = param("LINE_EN_KR_SLIT_MS", 25.0f), kEnKrVot = param("LINE_EN_KR_VOT", 1.5f);
+  const bool enKr = enVlK && *next == Ph::RR && prevWasPause_;
   vlInitPrev_ = vlInit;
   lastPlosivePh_ = tok.ph;
   // (PL-INITIAL agent17 round O, lab; every LINE_PL_* knob's default is off) a word-initial p before l ɹ (plInit): the
@@ -12861,9 +12867,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // (PK-INITIAL agent19, lab; < 0: as above) LINE_K_VOT_UNSTR_INIT for a word-initial k before a vowel only (kl kɹ kw
       // kj unchanged): LINE_KV_VOT_UNSTR.
       static const float kKvVotUnstr = param("LINE_KV_VOT_UNSTR", 0.3f);  // 0.99 until 2026-11-25 (Jyrki: "k got better", "are committed": VOT 63 -> 31 ms, a reference reading 33)
+      // ... and where an English phrase begins with it ("collect" was heard as "gollect"; natural readings have a clear k there): its hold
+      // (< 0: as above). Of 97 words his k right in 73 -> 80, hers in 68 -> 83; at 1 hers was heard as s.
+      static const float kEnKvVotStart = param("LINE_EN_KV_VOT_UNSTR_START", 0.6f);
+      const float kvUnstr = english_ && !sungPhrase_ && prevWasPause_ && kEnKvVotStart >= 0 ? kEnKvVotStart : kKvVotUnstr;
       // LINE_PV_VOT_UNSTR the same for a word-initial p before a vowel (unstressed initial p heard b 25 %: "Parade" -> bread).
       static const float kPvVotUnstr = param("LINE_PV_VOT_UNSTR", 1.1047819f);
-      const float unstrHold = tvInit && kTvVotUnstr >= 0 ? kTvVotUnstr : pvInit && kPvVotUnstr >= 0 ? kPvVotUnstr : kvInit && kKvVotUnstr >= 0 ? kKvVotUnstr : tok.ph == Ph::K && tok.wordStart && kKVotUnstrInit >= 0 ? kKVotUnstrInit : kLineVotHoldUnstressed;
+      const float unstrHold = tvInit && kTvVotUnstr >= 0 ? kTvVotUnstr : pvInit && kPvVotUnstr >= 0 ? kPvVotUnstr : kvInit && kvUnstr >= 0 ? kvUnstr : tok.ph == Ph::K && tok.wordStart && kKVotUnstrInit >= 0 ? kKVotUnstrInit : kLineVotHoldUnstressed;
       // (Y agent round G, lab; 1: as before) a p t k before j: the puff's noise x LINE_J_ASP, its hold x LINE_J_VOT
       // (an English pj kj devoices the j: [pçʊ]).
       static const float kJAsp = param("LINE_J_ASP", 1.0f), kJVot = param("LINE_J_VOT", 1.0f);
@@ -12895,7 +12905,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       static const float kEnPStartFull = param("LINE_EN_P_START_FULL", 1.0f);
       const bool enPStart = kEnPStartFull > 0 && tok.ph == Ph::P && english_ && !sungPhrase_ && tok.wordStart && prevWasPause_;
       const float pVotHold = csSpeech_ && !enPStart && kPVotHoldCs >= 0 && (!female_ || kPVotCsFemale > 0.5f) ? kPVotHoldCs : kLinePVotHoldMs;
-      Event adductLine{release + (tok.ph == Ph::P && pVotHold >= 0 ? pVotHold : tok.ph == Ph::K && kLineKVotHoldMs >= 0 ? kLineKVotHoldMs : tok.ph == Ph::T && kLineTVotHoldMs >= 0 ? kLineTVotHoldMs : kLineVotHoldMs) * (curStress_ ? 1.0f : unstrHold) * (pLiq ? kLinePLiqVot : 1.0f) * (tLiq ? kLineTLiqVot : 1.0f) * (enKLiqStart ? kEnKLiqStartVot(female_) : kLiq ? kKLiqVot : 1.0f) * (kInitStr ? kKInitVot : 1.0f) * (vlK ? kVlKVot : 1.0f) * (lastPh_ == Ph::S ? kLineSkAsp : 1.0f) * (wNext ? kWVot : 1.0f) * (plInit ? (enPlStart ? kEnPlVot : kPlVot) : 1.0f) * ms};
+      Event adductLine{release + (tok.ph == Ph::P && pVotHold >= 0 ? pVotHold : tok.ph == Ph::K && kLineKVotHoldMs >= 0 ? kLineKVotHoldMs : tok.ph == Ph::T && kLineTVotHoldMs >= 0 ? kLineTVotHoldMs : kLineVotHoldMs) * (curStress_ ? 1.0f : unstrHold) * (pLiq ? kLinePLiqVot : 1.0f) * (tLiq ? kLineTLiqVot : 1.0f) * (enKLiqStart ? kEnKLiqStartVot(female_) : kLiq ? kKLiqVot : 1.0f) * (kInitStr ? kKInitVot : 1.0f) * (enKr && kEnKrVot >= 0 ? kEnKrVot : vlK ? kVlKVot : 1.0f) * (lastPh_ == Ph::S ? kLineSkAsp : 1.0f) * (wNext ? kWVot : 1.0f) * (plInit ? (enPlStart ? kEnPlVot : kPlVot) : 1.0f) * ms};
       if (stopJ && kJVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kJVot;
       if (enPvStart) adductLine.t = release + (adductLine.t - release) * kEnPvVot;
       else if (pvInit && kPvVot != 1.0f) adductLine.t = release + (adductLine.t - release) * kPvVot;  // (LINE_PV_VOT)
@@ -13680,7 +13690,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // test heard it as t (Back -> add, Book -> boot, Cork -> court): the final-k list went 22/39 -> 29/39 male
   // and 15/39 -> 25/39 female, final t and the top-100 control unchanged or better; 0 and 10 measured worse.)
   // (VELAR-L agent15 round N, lab; 0: off) the same slit for a word-initial kl kɹ only: LINE_VL_K_SLIT_MS.
-  static const float kVlKSlitMs = param("LINE_VL_K_SLIT_MS", 0.0f);
+  static const float kVlKSlitMs0 = param("LINE_VL_K_SLIT_MS", 0.0f);
+  const float kVlKSlitMs = enKr && kEnKrSlitMs >= 0 ? kEnKrSlitMs : kVlKSlitMs0;
   static const VoiceKnob kEnKwSlitMs("LINE_EN_KW_SLIT_MS", -1.0f);
   static const float kKwSlitMs0 = param("LINE_KW_SLIT_MS", 0.0f);  // (CL-INIT agent20 round R: see LINE_TR_SLIT_X; 0: off)
   const float kKwSlitMs = english_ && !sungPhrase_ && kEnKwSlitMs(female_) >= 0 ? kEnKwSlitMs(female_) : kKwSlitMs0;
