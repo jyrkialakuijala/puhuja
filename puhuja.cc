@@ -8405,7 +8405,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // open: no voice and no hiss for 25 ms, heard as a t ("fashion" with tʃ).
   { static const float kAbSh = param("SH_AB_MS_SH", 60.061856f), kAbS = param("SH_AB_MS_S", -1.0f);
     static const VoiceKnob kEnShAb("LINE_EN_SH_AB_MS", 35.0f);
-    const float ab = tok.ph == Ph::SH ? (enShWord && kEnShWordAb(female_) >= 0 ? kEnShWordAb(female_) : english_ && !sungPhrase_ && kEnShAb(female_) >= 0 ? kEnShAb(female_) : kAbSh) : tok.ph == Ph::S && next && *next != Ph::Stop ? kAbS : -1.0f;
+    // An English s (< 0: SH_AB_MS_S): over 35 ms neither voice nor hiss was heard for about 10 ms, and a t or n seemed to come before the s
+    // ("lessons", "costume"): before 34 of 158 s inside unseen words, over 20 ms before 23. f and θ likewise (< 0: as before).
+    static const VoiceKnob kEnSAb("LINE_EN_S_AB_MS", 20.0f), kEnFAb("LINE_EN_F_AB_MS", -1.0f), kEnThAb("LINE_EN_TH_AB_MS", -1.0f);
+    const float ab = tok.ph == Ph::SH ? (enShWord && kEnShWordAb(female_) >= 0 ? kEnShWordAb(female_) : english_ && !sungPhrase_ && kEnShAb(female_) >= 0 ? kEnShAb(female_) : kAbSh) : tok.ph == Ph::S && next && *next != Ph::Stop ? (english_ && !sungPhrase_ && kEnSAb(female_) >= 0 ? kEnSAb(female_) : kAbS) : tok.ph == Ph::F && next && *next != Ph::Stop && english_ && !sungPhrase_ ? kEnFAb(female_) : tok.ph == Ph::TH && next && *next != Ph::Stop && english_ && !sungPhrase_ ? kEnThAb(female_) : -1.0f;
     if (tract_ == Tract::Line && ab >= 0 && isVowel(lastPh_) && !prevWasPause_ && !inAffricate_ && aero.ag > kAgBreathy) e.agMs = ab; }
   e.aspGain = in.cls == Cls::H ? hAspirationGain_ * kHGain : kAspirationGain * kAspirationTiltGain;
   if (lineHAsp_ && in.cls != Cls::H) {  // after a voiceless h: the noise gain back
