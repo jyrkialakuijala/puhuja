@@ -5498,7 +5498,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   if (tract_ == Tract::Line && kLineZReScale != 1.0f) e.lineFricReMul = tok.ph == Ph::Z || (tok.ph == Ph::Stop && zBeforePause_) ? kLineZReScale : 1.0f;  // (kept into the pause while the slit is still narrow)
   // Z-FINAL agent13 round L (lab; 1: off): the same for a phrase-final z alone (and its pause), x LINE_FINAL_Z_RE: the
   // hiss starts earlier under the voice while the folds still run (the reference's final z: 20-40 ms of overlap, puhuja 0-10).
-  static const float kLineFinalZRe0 = param("LINE_FINAL_Z_RE", 1.0f), kEnFinalZRe = param("LINE_EN_FINAL_Z_RE", 2.2f);
+  static const float kLineFinalZRe0 = param("LINE_FINAL_Z_RE", 1.0f), kEnFinalZRe = param("LINE_EN_FINAL_Z_RE", 8.0f);
   const float kLineFinalZRe = english_ && !sungPhrase_ && kEnFinalZRe >= 0 ? kEnFinalZRe : kLineFinalZRe0;
   if (tract_ == Tract::Line && kLineFinalZRe != 1.0f) {
     const bool fz = tok.ph == Ph::Z && (!next || *next == Ph::Stop);
@@ -8372,6 +8372,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
   }
   e.agMs = tract_ == Tract::Line && in.cls == Cls::Fricative && aero.ag > kAgBreathy ? kLineAbductMs : kGlottalMs;
   if (tract_ == Tract::Line && tok.ph == Ph::Z && kZAbductMs >= 0 && aero.ag > kAgBreathy) e.agMs = kZAbductMs;
+  // ... an English z before a pause (< 0: as before): with the cords slower than the tongue the voice went on behind the slit with no
+  // hiss yet, 20 ms of a d ("crashes", "coolers"). With this and LINE_EN_FINAL_Z_RE 8 (2.2 before) a false sound before her z fell from 30 to 8 of
+  // 86 unseen words.
+  static const VoiceKnob kEnZFinalAbductMs("LINE_EN_Z_FINAL_ABDUCT_MS", 30.0f);
+  if (tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::Z && (!next || *next == Ph::Stop) && kEnZFinalAbductMs(female_) >= 0 && aero.ag > kAgBreathy)
+    e.agMs = kEnZFinalAbductMs(female_);
   { static const float kVmZAbMs = param("LINE_VM_Z_AB_MS", -1.0f);  // (MED-Z agent24; < 0: off) a medial z's glottis opening time
     if (tract_ == Tract::Line && vmMed && tok.ph == Ph::Z && kVmZAbMs >= 0 && aero.ag > kAgBreathy) e.agMs = kVmZAbMs; }
   // (ZS-CONTRAST agent22 round T, lab; < 0: LINE_ABDUCT_MS) a phrase-final s's glottal opening time: the voice ran on
