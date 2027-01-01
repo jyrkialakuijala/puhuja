@@ -1427,8 +1427,8 @@ void LangReader::frenchPhrase() {
   // The r (FR_R): 3 ʁ̞, the uvular fricative lowered (a wide slit: voiced, weak noise); 0 the plain ʁ (a strong
   // hiss); 1 the tapped r; 2 ɣ, a velar fricative.
   static const int kR = static_cast<int>(param("FR_R", 3.0f));
-  // The nasal vowels' mouth (FR_NASAL_Q 1): Parisian ɑ̃ is rounded toward ɒ, ɔ̃ close to o, ɛ̃ open toward æ.
-  static const float kNasalQ = param("FR_NASAL_Q", 0.0f);
+  // The nasal vowels' mouth (FR_NASAL_Q; 0: the oral vowels' shapes, heard as a): Parisian ɑ̃ is rounded toward ɒ, ɔ̃ close to o, ɛ̃ open toward æ.
+  static const float kNasalQ = param("FR_NASAL_Q", 1.0f);
   for (U& x : u) {
     if (x.text == "ʁ" && kR == 1) x.text = "ɾ";
     else if (x.text == "ʁ" && kR == 3) x.text = "ʁ̞";
