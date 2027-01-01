@@ -523,6 +523,7 @@ class Synth {
     bool germanShort = false;  // short ɔ ʊ darker, ɛ less open than the English ones (LINE_DE_AO_*, LINE_DE_UH_*, LINE_DE_EH_APH)
     // e o ø: the close vowels of German, French, Italian (LINE_CLOSE_E_MIX, _O_, _OE_); false: the rows, e and o as English begins eɪ and oʊ.
     bool closeMid = false;
+    bool hissedV = false;  // v after a pause: the English narrow slit (LINE_HISSED_V_AC_START); false: LINE_V_AC_INIT
     float closeE = 1.0f;  // closeMid: the share of LINE_CLOSE_E_MIX that e is raised
   };
   void setIpaReadings(const IpaReadings& r) { ipaReadings_ = r; }

@@ -152,6 +152,7 @@ void itSetup(Synth& s) {
   s.setFricationGain(kFric);
   Synth::IpaReadings r;
   r.closeMid = true;  // close e o, beside ɛ ɔ
+  r.hissedV = true;  // v after a pause
   r.closeE = 0.5f;    // raised as far as the German e, final e is heard as i ("matrice" as "matrici")
   s.setIpaReadings(r);
 }
@@ -270,6 +271,7 @@ void deSetup(Synth& s) {
   r.closeMid = true;
   r.germanShort = true;  // ɔ ʊ ɛ
   r.germanSch = true;  // ʃ: LINE_DE_SH_LOWER, LINE_DE_SH_FORWARD
+  r.hissedV = true;  // v after a pause
   s.setIpaReadings(r);
 }
 
@@ -433,6 +435,7 @@ void frSetup(Synth& s) {
   s.setFricationGain(kFric);
   Synth::IpaReadings r;
   r.closeMid = true;  // close o ø; e is said as ɪ (FR_VOWELS)
+  r.hissedV = true;  // v after a pause
   s.setIpaReadings(r);
 }
 
