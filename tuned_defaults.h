@@ -194,6 +194,9 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_NG_LINK_PRE_X", 0.78f},
     {"LINE_EN_K_INIT_BURST_MS@m", 28.0f},
     {"LINE_EN_K_BACK_BURST_A_START@f", 0.12f},  // her first word of a sentence: k right 25 -> 28 of 32
+    {"LINE_EN_KW_SLIT_MS@m", 25.0f},  // his k before w, heard t: right 19 -> 37 of 59 unseen words, at the start of a sentence 4 -> 15 of 16
+    {"LINE_EN_KW_ASP@m", 0.4f},
+    {"LINE_EN_KW_REL_AC@f", 0.5f},  // hers: 35 -> 43 of 59
     {"LINE_EN_K_FRONT_X@m", 0.68f},  // his k before i ɪ eɪ in a word alone, heard p: right 23 -> 31 of 39 unseen words
     {"LINE_EN_K_FRONT_SLIT_X@m", 0.74f},
     {"LINE_EN_K_FRONT_BURST_A@m", 0.15f},

@@ -12485,6 +12485,10 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       // the t / k: its burst -21..-23 dB re the vowel, the reference's -5..-10; "Twin" -> when, "Quinn" -> win).
       static const float kTwRelAc = param("LINE_TW_REL_AC", 1.0f), kTwRelX = param("LINE_TW_REL_X", -1.0f);
       if (twInit && kTwRelAc != 1.0f) rel.ac *= kTwRelAc;
+      // An English k before w at the start of a word ("quarter", heard with a t): its release area x this, and below its breath (LINE_EN_KW_ASP) and
+      // its slit's length (LINE_EN_KW_SLIT_MS, < 0: LINE_KW_SLIT_MS).
+      static const VoiceKnob kEnKwRelAc("LINE_EN_KW_REL_AC", 1.0f);
+      if (twInit && tok.ph == Ph::K && english_ && !sungPhrase_) rel.ac *= kEnKwRelAc(female_);
       // ... and its release place LINE_TW_REL_X (< 0: as above; lab: LINE_W_REL_X 0.87 for every w after a stop took the
       // word-initial kw errors 20.5 -> 7.5 of 116).
       if (twInit && kTwRelX >= 0) rel.lineX = kTwRelX;
@@ -12780,6 +12784,8 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                          kTwVot = param("LINE_TW_VOT", 1.0f);
       if (trInit && kTrAsp != 1.0f) rel.lineAspMul *= kTrAsp;
       if (twInit && kTwAsp != 1.0f) rel.lineAspMul *= kTwAsp;
+      static const VoiceKnob kEnKwAsp("LINE_EN_KW_ASP", 1.0f);
+      if (twInit && tok.ph == Ph::K && english_ && !sungPhrase_) rel.lineAspMul *= kEnKwAsp(female_);
       // (K agent 9 round J, lab; 1: as before) a k before l ɹ w j: the puff's hold x LINE_K_LIQ_VOT, its noise x
       // LINE_K_LIQ_ASP (the liquid devoiced, as the p's and t's): kɹ was heard as gɹ 21 times, p 58 ("Cross" -> gross).
       // A word-initial unstressed k's hold x LINE_K_VOT_UNSTR_INIT instead of LINE_VOT_HOLD_UNSTR (< 0: as that):
@@ -13627,7 +13633,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // and 15/39 -> 25/39 female, final t and the top-100 control unchanged or better; 0 and 10 measured worse.)
   // (VELAR-L agent15 round N, lab; 0: off) the same slit for a word-initial kl kɹ only: LINE_VL_K_SLIT_MS.
   static const float kVlKSlitMs = param("LINE_VL_K_SLIT_MS", 0.0f);
-  static const float kKwSlitMs = param("LINE_KW_SLIT_MS", 0.0f);  // (CL-INIT agent20 round R: see LINE_TR_SLIT_X; 0: off)
+  static const VoiceKnob kEnKwSlitMs("LINE_EN_KW_SLIT_MS", -1.0f);
+  static const float kKwSlitMs0 = param("LINE_KW_SLIT_MS", 0.0f);  // (CL-INIT agent20 round R: see LINE_TR_SLIT_X; 0: off)
+  const float kKwSlitMs = english_ && !sungPhrase_ && kEnKwSlitMs(female_) >= 0 ? kEnKwSlitMs(female_) : kKwSlitMs0;
   const bool kwSlit = twInit && tok.ph == Ph::K && kKwSlitMs > 0;
   const bool kSlitLiq = tract_ == Tract::Line && tok.ph == Ph::K && (kKSlitLiqMs > 0 || (vlK && kVlKSlitMs > 0) || kwSlit) && !unreleased && vNextLiq;
   const bool kSlitFinal = tract_ == Tract::Line && tok.ph == Ph::K && kKFinalSlitMs > 0 && !unreleased && nextIsPause;
