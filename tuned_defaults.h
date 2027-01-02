@@ -172,6 +172,8 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_RCOLOR_FRONT_AT@f", 0.75f},  // her English ɹ between vowels ("Erica", "very"), heard as l: see puhuja.cc
     {"LINE_EN_R_VV_AC@f", 0.8f},
     {"LINE_EN_V_MED_AG@f", 0.21f},  // her English v inside a word ("heavy"): see puhuja.cc
+    {"LINE_EN_AA_R_MIX@f", 0.2f},  // her English ɑ before ɹ ("farm", "barn"), heard as aɪ: see puhuja.cc
+    {"LINE_EN_M_SHAPE_MIX@f", 0.9f},  // her English m, heard as n: see puhuja.cc
     {"LINE_EN_Z_AG@f", 0.152f},
     {"LINE_EN_Z_START_AG@f", 0.145f},
     {"LINE_DE_Z@f", 0.0f},

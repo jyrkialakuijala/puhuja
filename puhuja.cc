@@ -6216,7 +6216,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
         const Ph nb = vNext ? *next : isVowel(lastPh_) ? lastPh_ : Ph::Schwa;
         have = lineShapeOf(nb, &sh);
         static const Ph kRows[5] = {Ph::O, Ph::U, Ph::UH, Ph::AO, Ph::Schwa};
-        const float mix = !vNext && kMShapeFinalMix >= 0 ? kMShapeFinalMix : kMShapeMix;
+        // LINE_EN_M_SHAPE_MIX: that mix before a vowel in spoken English (< 0: LINE_M_SHAPE_MIX). Hers was heard as n ("menudo", "chemical"): of
+        // 413 unseen ones right in 315 -> 353. Not before ɛ, which it turned into eɪ or æ ("mellon"). His m was right already, and his vowels suffer.
+        static const VoiceKnob kEnMShapeMix("LINE_EN_M_SHAPE_MIX", -1.0f);
+        const float vMix = english_ && !sungPhrase_ && !(next && *next == Ph::EH) && kEnMShapeMix(female_) >= 0 ? kEnMShapeMix(female_) : kMShapeMix;
+        const float mix = !vNext && kMShapeFinalMix >= 0 ? kMShapeFinalMix : vMix;
         TractShape r;
         if (have && mix > 0 && lineShapeOf(kRows[std::clamp(kMShapeRow, 0, 4)], &r)) sh = lineShapeMix(sh, r, std::min(mix, 1.0f));
         // ... its lips x LINE_M_LIPL long (protruded: every formant lower in the transitions; 1: the row's)
@@ -7308,7 +7312,12 @@ void Synth::emit(const Token& tok, const Ph* next) {
           static const VoiceKnob kEnAoRMix("LINE_EN_AO_R_MIX", -1.0f);  // (English; < 0: LINE_AO_R_MIX; see LINE_EN_AO_R_AT)
           static const float kAoRMix0 = param("LINE_AO_R_MIX", 0.52976433f);
           const float kAoRMix = english_ && !sungPhrase_ && kEnAoRMix(female_) >= 0 ? kEnAoRMix(female_) : kAoRMix0;
-          const float mix = tok.ph == Ph::AO && kAoRMix >= 0 ? kAoRMix : tok.ph == Ph::EH && kEhRMix >= 0 ? kEhRMix : uhAlone && kUhRMix >= 0 ? kUhRMix : open && kRColourOpenMix >= 0 ? kRColourOpenMix : frontVowel(tok.ph) && kRColourFrontMix >= 0 ? kRColourFrontMix : kRColourMix;
+          // An English ɑ before ɹ: its own r-colour share (< 0: LINE_RCOLOR_OPEN_MIX). On the way to the ɜ row her tongue passed forward
+          // under a high F3, and "farm", "barn" were heard with aɪ; a larger or earlier share makes more of it.
+          // At 0.2 hers right in 101 -> 125 of 151 unseen words, their error -3.42 +- 1.61 points; his is level.
+          static const VoiceKnob kEnAaRMix("LINE_EN_AA_R_MIX", -1.0f);
+          const float openMix = tok.ph == Ph::AA && english_ && !sungPhrase_ && kEnAaRMix(female_) >= 0 ? kEnAaRMix(female_) : kRColourOpenMix;
+          const float mix = tok.ph == Ph::AO && kAoRMix >= 0 ? kAoRMix : tok.ph == Ph::EH && kEhRMix >= 0 ? kEhRMix : uhAlone && kUhRMix >= 0 ? kUhRMix : open && openMix >= 0 ? openMix : frontVowel(tok.ph) && kRColourFrontMix >= 0 ? kRColourFrontMix : kRColourMix;
           // (R-POSTVOCALIC agent14 round M, lab; 0: off) LINE_RCOLOR_CODA 1: the colouring heads for the ɜ row with the
           // coda ɹ's knobs (rCodaShape) applied, so a fronted coda ɹ does not drag the vowel's F2 down first.
           static const float kRcCoda = param("LINE_RCOLOR_CODA", 0.0f);
