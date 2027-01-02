@@ -330,7 +330,13 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_VQF_12_ALIP", -0.4723f},
     {"LINE_EN_VQF_12_AOR", 0.207504f},
     {"LINE_EN_VQF_12_APH", -0.0417745f},
-    {"LINE_EN_AO_BORROW_SHARED@f", 11.0f},  // her aʊ ends on English ɔ ("out", "now": heard whole 98 of 110, with the shared one 69)
+    // stressed English ʌ ("cup", "drunk"), further back in the mouth with a wider throat: heard as æ or a before
+    {"LINE_EN_V13_XC", 0.92662f}, {"LINE_EN_V13_AC", 6.6371f}, {"LINE_EN_V13_WC", 1.976f}, {"LINE_EN_V13_ALIP", 5.9652f},
+    {"LINE_EN_V13_APH", 3.7722f}, {"LINE_EN_V13_AOR", 4.4957f}, {"LINE_EN_V13_LLIP", 2.078f}, {"LINE_EN_V13_LEN", 18.5f},
+    {"LINE_EN_VQF_13_XC", 0.0048637f}, {"LINE_EN_VQF_13_AC", 0.22674f}, {"LINE_EN_VQF_13_ALIP", -0.27702f}, {"LINE_EN_VQF_13_AOR", -0.074596f},
+    {"LINE_EN_VQF_13_APH", 0.57065f},
+    {"LINE_EN_NG_PRE_X_AH", 0.80f}, {"LINE_EN_NG_PRE_AH_W", 0.6f},  // the ŋ after it ("young"): see puhuja.cc
+    {"LINE_EN_AO_BORROW_SHARED@f", 27.0f},  // without 4: her aʊ ends on English ɔ ("out", "now": heard whole 98 of 110, with the shared one 69)
   };
   return m;
 }

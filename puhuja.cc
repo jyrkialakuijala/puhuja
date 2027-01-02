@@ -4320,6 +4320,16 @@ bool borrowedAo(int vowel, TractShape* out) {
   gEnglishRows = own;
   return have;
 }
+// The vowel's shape that a velar contact is laid over (k g before it, 16; ŋ after it, 32). The contacts were tuned with the ʌ that all
+// languages share: over English's own ʌ "gum" was heard as "bum" and "young" as "yun". With its bit in LINE_EN_AO_BORROW_SHARED the
+// contact keeps the shared row.
+bool velarUnderShape(Ph vowel, int contact, TractShape* out) {
+  const bool own = gEnglishRows;
+  if (vowel == Ph::AH && (gSharedAo & contact)) gEnglishRows = false;
+  const bool have = lineShapeOf(vowel, out);
+  gEnglishRows = own;
+  return have;
+}
 // The o start: the ə mix (LINE_OW_START_AH, 0.5 as before), then toward ɔ (LINE_OW_START_AO), lip area / length x
 // LINE_OW_START_LIP / _LIPL.
 const float kLineOwStartAh = param("LINE_OW_START_AH", 0.5167296f);
@@ -4720,7 +4730,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   }
   curPh_ = tok.ph;
   gEnglishRows = english_ && !sungPhrase_;
-  static const VoiceKnob kSharedAo("LINE_EN_AO_BORROW_SHARED", 15.0f);
+  static const VoiceKnob kSharedAo("LINE_EN_AO_BORROW_SHARED", 31.0f);
   gSharedAo = int(kSharedAo(female_));
   const int wordsBefore = wordsSincePause_;  // (a pause token still belongs to the phrase it ends)
   const int leftBefore = curPhraseLeft_;
@@ -10219,7 +10229,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // (AH agent24 round V, lab; 0: off) LINE_AH_NGPRE_SHAPED 1: after a ʌ the pinch is laid over the ʌ's own shape
     // (ahShape), not its raw row (as LINE_AH_NPRE_SHAPED for the n).
     static const float kAhNgPreShaped = param("LINE_AH_NGPRE_SHAPED", 0.0f);
-    if (tract_ == Tract::Line && tok.ph == Ph::NG && kNgPreW > 0 && prevWasVowel_ && lineShapeOf(lastPh_, &v)) {
+    if (tract_ == Tract::Line && tok.ph == Ph::NG && kNgPreW > 0 && prevWasVowel_ && velarUnderShape(lastPh_, 32, &v)) {
       if (lastPh_ == Ph::AH && kAhNgPreShaped > 0) ahShape(&v, Ph::Stop, &tok.ph, female_, false, english_ && !sungPhrase_);
       v.xc = ngLink && kNgLinkPreX(female_) > 0 ? kNgLinkPreX(female_) : kNgPreX >= 0 ? kNgPreX : ngPlace;
       v.ac = kNgPreAc;
@@ -10228,6 +10238,11 @@ void Synth::emit(const Token& tok, const Ph* next) {
       static const float kNgPreXIh = param("LINE_NG_PRE_X_IH", -1.0f), kNgPreAcIh = param("LINE_NG_PRE_AC_IH", -1.0f);
       if (lastPh_ == Ph::IH && kNgPreXIh >= 0) v.xc = kNgPreXIh;
       if (lastPh_ == Ph::IH && kNgPreAcIh >= 0) v.ac = kNgPreAcIh;
+      // LINE_EN_NG_PRE_X_AH, LINE_EN_NG_PRE_AH_W (< 0: as above): the pinch's place and weight after ʌ in spoken English ("young",
+      // "drunk"), whose own ʌ row lies further back: at the general ones the ŋ was heard as n.
+      static const VoiceKnob kEnNgPreXAh("LINE_EN_NG_PRE_X_AH", -1.0f), kEnNgPreAhW("LINE_EN_NG_PRE_AH_W", -1.0f);
+      const bool ahEn = lastPh_ == Ph::AH && english_ && !sungPhrase_;
+      if (ahEn && !ngLink && kEnNgPreXAh(female_) >= 0) v.xc = kEnNgPreXAh(female_);
       // (NG-M-FINAL agent23 round U, lab; 2: as before) the pinch's half-width LINE_NG_PRE_WC.
       static const float kNgPreWc = param("LINE_NG_PRE_WC", 1.706611f);
       v.wc = kNgPreWc;
@@ -10240,7 +10255,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
       // After æ and ʌ the weight is LINE_NG_PRE_AE_W, LINE_NG_PRE_AH_W (< 0: LINE_NG_PRE_SHAPE): the pinch made the æ's F2 dip and
       // jump back, and the ʌ's rise as into an n.
       static const float kNgPreAeW = param("LINE_NG_PRE_AE_W", 0.0f), kNgPreAhW = param("LINE_NG_PRE_AH_W", -1.0f);
-      const float w = back && kNgPreBackW >= 0 ? kNgPreBackW
+      const float w = ahEn && kEnNgPreAhW(female_) >= 0 ? kEnNgPreAhW(female_)
+                      : back && kNgPreBackW >= 0 ? kNgPreBackW
                       : lastPh_ == Ph::AE && kNgPreAeW >= 0 ? kNgPreAeW
                       : lastPh_ == Ph::AH && kNgPreAhW >= 0 ? kNgPreAhW : kNgPreW;
       if (w > 0) addShapeDemand(std::max(e.t - kNgPreMs * ms, phonemeStart_ + 1), e.t + dur, v, Ph::J, w);
@@ -14200,7 +14216,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     // knob and only in the hump's channels (as for j), so F2 and F3 leave the
     // release together and part into the vowel.
     TractShape v;
-    if (lineShapeOf(*next, &v)) {
+    if (velarUnderShape(*next, 16, &v)) {
       // The k's own (LINE_K_REL_MS / _AC / _SHAPE, lab knobs 2026-11-10, K agent 2; < 0: the k g ones): the k's puff
       // lasts ~40 ms, so a 25 ms pinch was over before the voice began, and the voiced F2 started flat at the
       // vowel's (Coat 1320 Hz, Could 1290) where the reference's starts at the velar locus and falls (1780 -> 1090, 2240 -> 910).
