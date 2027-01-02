@@ -313,6 +313,20 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_VQF_4_ALIP", -0.342567f},
     {"LINE_EN_VQF_4_AOR", -0.792776f},
     {"LINE_EN_VQF_4_APH", 0.308168f},
+    // English ɔ in the one throat (2027-01-02), fitted on words with ɔ; his and, by LINE_EN_VQF_12_*, her offsets
+    {"LINE_EN_V12_XC", 0.336906f},
+    {"LINE_EN_V12_AC", 0.161434f},
+    {"LINE_EN_V12_WC", 2.66949f},
+    {"LINE_EN_V12_ALIP", 0.657443f},
+    {"LINE_EN_V12_APH", 1.53469f},
+    {"LINE_EN_V12_AOR", 9.42864f},
+    {"LINE_EN_V12_LLIP", 1.7731f},
+    {"LINE_EN_V12_LEN", 18.2511f},
+    {"LINE_EN_VQF_12_XC", 0.02187f},
+    {"LINE_EN_VQF_12_AC", 0.110368f},
+    {"LINE_EN_VQF_12_ALIP", -0.4723f},
+    {"LINE_EN_VQF_12_AOR", 0.207504f},
+    {"LINE_EN_VQF_12_APH", -0.0417745f},
   };
   return m;
 }
