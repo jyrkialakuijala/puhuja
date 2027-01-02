@@ -7270,6 +7270,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
           const float ms = isVowel(lastPh_) ? kEnEndHoldMs(female_) : lastPh_ == Ph::L ? kEnEndHoldLMs(female_)
                          : lastPh_ == Ph::RR ? kEnEndHoldRMs(female_) : nasal ? kEnEndHoldNMs(female_) : 0.0f;
           endHoldT_ = english_ && !sungPhrase_ && ms > 0 ? t0 + ms * 0.001 * fs_ : -1;
+          if (isVowel(lastPh_) && t0 < nasalVowelEndT_) endHoldT_ = nasalVowelEndT_;  // a nasal vowel: the mouth as long as the velum
         }
         if (endHoldT_ > t0) {
           addShapeDemand(t0, std::min(t0 + dur, endHoldT_), lastKeyShape_, Ph::Stop, 1.0f);
@@ -8645,6 +8646,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
   }
   e.an = aero.an;
   e.anMs = kBoundaryMs;
+  // A pause after a nasal vowel (French "on", "an"): the velum stays down until the voice has died away. It shut in 30 ms while
+  // the folds still sounded for 80: the end of "saison" was an oral vowel of another colour, heard as a separate n.
+  if (tok.ph == Ph::Stop && e.t < nasalVowelEndT_) e.an = -1;
   // (TRANS agent28 round Z, lab; 0: as before) a nasal's own velum opening over TRANS_NAS_ON_MS (the velum is slow:
   // puhuja's vowels jumped in F2 at nasal boundaries 4-13x as often as a reference reading's).
   {
@@ -8759,6 +8763,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
     static const float kNasalVowelPort = param("LINE_NASAL_VOWEL_PORT", 1.0f);
     e.an = kAnNasal * kNasalVowelPort * tok.shape.nasal;
     e.anMs = 30.0f;
+    static const float kEndHoldMs = param("LINE_NASAL_VOWEL_END_MS", 300.0f);  // (0: shut as the pause begins)
+    nasalVowelEndT_ = sungPhrase_ || kEndHoldMs <= 0 ? -1 : e.t + dur + kEndHoldMs * ms;
     // (pajupilli's copy, CHANGES.md 2026-12-09: a classical singer's nasal vowel, the velum high through the vowel and
     // lowered only at its end: Shape::nasalHold, nasalLateMs. The defaults leave the speaker's as it is.)
     if (tok.shape.nasalHold < 1.0f) {
