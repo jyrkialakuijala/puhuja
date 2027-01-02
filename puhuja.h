@@ -1068,6 +1068,7 @@ class Synth {
   float thPauseCarry_ = -1.0f;  // the θ's hiss gain carried through the pause after it (LINE_TH_PAUSE_CARRY; < 0: none)
   bool thPauseLpr_ = false;  // the pause after a θ is low-passed (LINE_TH_PAUSE_LPR)
   float thCarry_ = -1.0f;  // the θ's hiss gain carried into the next token / pause (LINE_TH_FRIC_CARRY; < 0: none)
+  bool afterThWord_ = false, thWordNow_ = false;  // the token after an English θ that begins a word; that θ itself
   bool lineHSpec_ = false;  // an h set its own breath colour / gain / press (LINE_H_GFC, LINE_H_BREATH, LINE_H_LPR, LINE_H_PRESS): the next sound resets them
   bool noiseForce_ = false;  // the plan's lineNoiseForce
   bool lineHAsp_ = false;  // a voiceless h set lineAspMul: the next sound resets it

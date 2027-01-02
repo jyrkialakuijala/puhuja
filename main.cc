@@ -20,6 +20,7 @@
 //               damped target-following, or a spline through the targets
 
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -678,7 +679,12 @@ int main(int argc, char** argv) {
     langReader = std::make_unique<puhuja::LangReader>(synth, *lang);
   }
   puhuja::FinnishNumbers finnishNumbers;  // (here, not in Synth::pushText, which also reads phonemes)
+  bool openEnd = false;  // (the text so far ends in a word, not in punctuation or a line end)
   auto feed = [&](const char* s) {
+    for (const char* p = s; *p; ++p) {
+      const unsigned char c = *p;
+      if (c != ' ') openEnd = std::isalnum(c) || c >= 0x80 || c == ']';
+    }
     if (reader) reader->push(s); else if (langReader) langReader->push(s); else synth.pushText(finnishNumbers.push(s));
   };
   synth.pushText(" ");  // short lead-in silence
@@ -734,6 +740,9 @@ int main(int argc, char** argv) {
     if (langReader) langReader->flush();
   }
   if (!reader && !langReader) synth.pushText(finnishNumbers.flush());
+  // A Finnish or English text without an end mark (puhuja -en "hand") ends with the pause of a full stop: without it the output stopped inside the last
+  // sound, 0.2 s short, and a final d or t was never let go.
+  if (openEnd && !langReader) synth.pushText(".");
   synth.pushText(" ");  // let the last vowel fade out
   synth.finish();
   // PUHUJA_STOP_AFTER=s: end the output s seconds after the last sound's label (the fade-out after it is not

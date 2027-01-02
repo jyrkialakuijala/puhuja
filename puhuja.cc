@@ -1741,8 +1741,11 @@ void ayEndShape(TractShape* sh) {
 
 // The place and the hiss gain of a spoken English θ that begins a word (<= 0: as other θ); used by its own event and by the
 // release of a stop before it.
-float enThWordX(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_X", 0.92f); return k(female); }
-float enThWordFric(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_FRIC", 0.4f); return k(female); }
+float enThWordX(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_X", 0.935f); return k(female); }
+float enThWordFric(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_FRIC", 4.0f); return k(female); }
+// The slit of such a θ (x other θ's): the tongue between the teeth leaves a wide, flat gap right at the lips, with no cavity in front of it, and
+// the breath makes a broad, even noise from 1 to 12 kHz there. Through the narrow slit it was a thin hiss above 5 kHz.
+float enThWordAc(bool female) { static const VoiceKnob k("LINE_EN_TH_WORD_AC", 2.5f); return k(female); }
 
 // The voiced hiss of a spoken English ʤ that begins a word inside a phrase: the glottis at its release (cm^2; < 0: LINE_JH_AG), the hiss
 // threshold (jet Re x) and the hiss gain (x) that a hiss under voiced folds needs, as for the z (LINE_EN_Z_AG). On for the male: his voice fell
@@ -5164,8 +5167,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
   static const VoiceKnob kEnShWordAb("LINE_EN_SH_WORD_AB_MS", 30.0f), kEnShWordX("LINE_EN_SH_WORD_X", 0.70f);
   const bool enShWord = tract_ == Tract::Line && shV && english_ && !sungPhrase_ && tok.wordStart && !prevWasPause_;
   // A spoken English θ that begins a word was heard as f (or b, t after a stop): the slit a little further back
-  // (LINE_EN_TH_WORD_X; 0.91 is an s, 0.936 an f), a weaker hiss (LINE_EN_TH_WORD_FRIC, in place of LINE_TH_FRIC and the
-  // connected-speech gains) and the tongue behind it as far forward as ɪ's (LINE_EN_TH_WORD_FRONT). Its length: EN_TH_WORD_LEN.
+  // (LINE_EN_TH_WORD_X; 0.925 is an s, 0.945 an f), its own hiss through a wider slit (LINE_EN_TH_WORD_FRIC, in place of
+  // LINE_TH_FRIC and the connected-speech gains, and LINE_EN_TH_WORD_AC) and the tongue behind it as far forward as ɪ's (LINE_EN_TH_WORD_FRONT). Its length: EN_TH_WORD_LEN.
   // Not at the end or in the middle of a word, where it turned some θ to s. (X, FRIC <= 0, FRONT < 0: as other θ)
   static const VoiceKnob kEnThWordFront("LINE_EN_TH_WORD_FRONT", 1.0f);
   const bool enThWord = tract_ == Tract::Line && tok.ph == Ph::TH && english_ && !sungPhrase_ && tok.wordStart;
@@ -5243,6 +5246,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
   // s passes at most 175 cm^3/s at 7 cmH2O where a spoken s runs 300-500, and
   // its hiss sat 18 dB under the vowels (reference 5-7), 2026-11-02.
   if (tract_ == Tract::Line) e.ac = lineSlit(tok.ph, e.ac);
+  if (enThWord) e.ac *= enThWordAc(female_);
   // An English ɹ between vowels: its own opening, cm^2 (< 0: LINE_R_AC). Hers dipped 10 dB against 3 in natural readings and was heard
   // as an l ("Erich"); with LINE_EN_RCOLOR_FRONT_AT the l went 25 -> 2 of 144, the ɹ right 99 -> 112 (240 words).
   static const VoiceKnob kEnRVvAc("LINE_EN_R_VV_AC", -1.0f);
@@ -5455,6 +5459,14 @@ void Synth::emit(const Token& tok, const Ph* next) {
       else if (in.cls != Cls::Stop) thCarry_ = -1.0f;
       if (thCarry_ >= 0 && e.lineFricMul == 1.0f) e.lineFricMul = thCarry_;
       if (std::getenv("PUHUJA_LINE_TRACE")) std::fprintf(stderr, "thcarry t %.3f cls %d last %d mul %.3f\n", e.t / fs_, static_cast<int>(in.cls), static_cast<int>(lastPh_), e.lineFricMul);
+    } }
+  // ... and after an English θ that begins a word, x this of its own gain (LINE_EN_TH_WORD_FRIC): the breath goes on hissing while the tongue
+  // draws back from between the teeth. Without it the noise fell 15 dB for 10-20 ms before the vowel, where a natural reading's goes on or swells.
+  afterThWord_ = thWordNow_;
+  thWordNow_ = enThWord;
+  { static const VoiceKnob kEnThWordCarry("LINE_EN_TH_WORD_CARRY", 1.0f);
+    if (tract_ == Tract::Line && kEnThWordCarry(female_) > 0) {
+      if (afterThWord_ && !enThWord && e.lineFricMul == 1.0f) e.lineFricMul = enThWordFric(female_) * kEnThWordCarry(female_);
     } }
   // LINE_TH_PAUSE_CARRY (TH agent7, round H; 0: off): only the pause after a θ keeps x this of its gain (LINE_TH_FRIC), not
   // the vowel after it (the +10 dB end burst into a vowel is a cue the listener uses: LINE_TH_FRIC_CARRY cost 20 errors), while
@@ -8589,7 +8601,10 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // (LINE_EN_TH_LINK_ASP: the same for an English θ that ends a word before a vowel, in sentences; < 0: as other θ)
     static const VoiceKnob kThLinkAsp("LINE_EN_TH_LINK_ASP", -1.0f);
     const bool thLink = tok.ph == Ph::TH && csSpeech_ && english_ && !sungPhrase_ && !tok.wordStart && nextWordStart_ && next && isVowel(*next);
-    const float thAsp = thLink && kThLinkAsp(female_) >= 0 ? kThLinkAsp(female_) : kLineThAsp;
+    // (LINE_EN_TH_WORD_ASP: the same for an English θ that begins a word; < 0: as other θ)
+    static const VoiceKnob kEnThWordAsp("LINE_EN_TH_WORD_ASP", 6.0f);
+    const bool thWordAsp = english_ && !sungPhrase_ && tok.wordStart && kEnThWordAsp(female_) >= 0;
+    const float thAsp = thLink && kThLinkAsp(female_) >= 0 ? kThLinkAsp(female_) : thWordAsp ? kEnThWordAsp(female_) : kLineThAsp;
     if (tract_ == Tract::Line && tok.ph == Ph::TH && thAsp != 1.0f) { e.lineAspMul = thAsp; lineHAsp_ = true; }
     // (LINE_EN_F_LINK_ASP: likewise for an English f that ends a word before a vowel, in sentences; < 0: as other f)
     static const VoiceKnob kFLinkAsp("LINE_EN_F_LINK_ASP", -1.0f);
@@ -9825,6 +9840,9 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // LINE_TH_ADDUCT_LEAD_MS before the opening (below; LINE_ADDUCT_LEAD_MS 15 put the voice under the θ's last 15 ms).
     static const float kThAdductMs = param("LINE_TH_ADDUCT_MS", -1.0f);
     if (lastPh_ == Ph::TH && kThAdductMs >= 0) e.agMs = kThAdductMs;
+    // ... and after an English θ that begins a word (< 0: as above): closing before the tongue let go, they cut the breath off while the slit was still narrow.
+    static const VoiceKnob kEnThWordAdductMs("LINE_EN_TH_WORD_ADDUCT_MS", 12.0f), kEnThWordAdductLeadMs("LINE_EN_TH_WORD_ADDUCT_LEAD_MS", 0.0f);
+    if (afterThWord_ && kEnThWordAdductMs(female_) >= 0) e.agMs = kEnThWordAdductMs(female_);
     if (kLineRestartMs > 0) {
       // ... or, what the string folds actually need: a moment pressed shut
       // first, as after a pause, from which they start within a cycle (the
@@ -9870,7 +9888,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     // LINE_FI_ADDUCT_LEAD_MS before the opening (the reference's initial f: its hiss runs on 10-20 ms into the voice).
     static const float kFiAdductMs = param("LINE_FI_ADDUCT_MS", -1.0f), kFiAdductLeadMs = param("LINE_FI_ADDUCT_LEAD_MS", -1.0f);
     if (afterFi_ && kFiAdductMs >= 0) e.agMs = kFiAdductMs;
-    const float adductLeadMs = afterFi_ && kFiAdductLeadMs >= 0 ? kFiAdductLeadMs : afterChi_ && kChiAdductLeadMs >= 0 ? kChiAdductLeadMs : afterJh_ == 0 && kJhAdductLeadMs >= 0 ? kJhAdductLeadMs : lastPh_ == Ph::TH && kThAdductLeadMs >= 0 ? kThAdductLeadMs : kLineAdductLeadMs;
+    const float adductLeadMs = afterThWord_ && kEnThWordAdductLeadMs(female_) >= 0 ? kEnThWordAdductLeadMs(female_) : afterFi_ && kFiAdductLeadMs >= 0 ? kFiAdductLeadMs : afterChi_ && kChiAdductLeadMs >= 0 ? kChiAdductLeadMs : afterJh_ == 0 && kJhAdductLeadMs >= 0 ? kJhAdductLeadMs : lastPh_ == Ph::TH && kThAdductLeadMs >= 0 ? kThAdductLeadMs : kLineAdductLeadMs;
     if (adductLeadMs > 0 && e.ag >= 0) {
       Event adduct{std::max(e.t - adductLeadMs * ms, phonemeStart_ + 1.0)};
       adduct.ag = e.ag;
@@ -11652,7 +11670,11 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // LINE_EN_ND_DEVOICE_CS in connected speech (< 0: the same): at a single word's 0.6 "shandy" there became "shanty".
   static const VoiceKnob kEnNdDevoice("LINE_EN_ND_DEVOICE", -1.0f), kEnNdDevoiceCs("LINE_EN_ND_DEVOICE_CS", -1.0f);
   const float ndDevoice = csSpeech_ && kEnNdDevoiceCs(female_) >= 0 ? kEnNdDevoiceCs(female_) : kEnNdDevoice(female_);
-  if (tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && prevWasNasal_ && lastPh_ == Ph::N && ndDevoice >= 0)
+  // LINE_EN_ND_FINAL_ONLY 1: the LINE_EN_ND_* values only for a d that ends its word before a pause ("hand"). His d there was not heard
+  // in 4 of 5 words, as the nose stayed open to the release; inside a word ("candle") his is better without them.
+  static const VoiceKnob kEnNdFinalOnly("LINE_EN_ND_FINAL_ONLY", 0.0f);
+  const bool enNdHere = kEnNdFinalOnly(female_) <= 0 || (tok.shape.dctx == 3 && (!next || *next == Ph::Stop));
+  if (tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && prevWasNasal_ && lastPh_ == Ph::N && ndDevoice >= 0 && enNdHere)
     pi.closureAg = kAgVoice + ndDevoice * (kAgOpen - kAgVoice);
   if (enDw && dwDevoice >= 0) pi.closureAg = kAgVoice + dwDevoice * (kAgOpen - kAgVoice);
   if (englishGD && dInit && diDevoice >= 0) pi.closureAg = kAgVoice + diDevoice * (kAgOpen - kAgVoice);  // (LINE_DI_DEVOICE)
@@ -11814,7 +11836,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   const float enNdVelMs = csSpeech_ && kEnNdVelMsCs(female_) >= 0 ? kEnNdVelMsCs(female_) : kEnNdVelMs(female_);
   const float enNdFric = csSpeech_ && kEnNdFricCs(female_) >= 0 ? kEnNdFricCs(female_) : kEnNdFric(female_);
   const bool enNd = tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && prevWasNasal_ && lastPh_ == Ph::N &&
-                    !unreleased && !(next && info(*next).cls == Cls::Fricative);
+                    !unreleased && !(next && info(*next).cls == Cls::Fricative) && enNdHere;
   const bool nasalVel = tract_ == Tract::Line && kNasalStopVelMs > 0 && homorganicNasal && pi.voiced && !unreleased;
   // D-AFTER-N agent15 round N (lab knobs; < 0 / 0: off): a word-final d after a nasal before a pause (english.cc
   // Shape::dctx 3; "cleaned", "banned", "end"). The dictionary deleted it or heard nd as ŋk (48 of 205 words: Cleaned ->
@@ -11831,8 +11853,13 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // held _REL_HOLD_MS.
   static const VoiceKnob kEnLdSlitMs("LINE_EN_LD_SLIT_MS", 12.0f), kEnLdSlitA("LINE_EN_LD_SLIT_A", -1.0f), kEnLdPress("LINE_EN_LD_PRESS", 1.0f),
                          kEnLdRelAg("LINE_EN_LD_REL_AG", 0.1f), kEnLdRelHoldMs("LINE_EN_LD_REL_HOLD_MS", 60.0f);
-  const bool ldFinal = tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && tok.shape.dctx == 3 && lastPh_ == Ph::L && !unreleased &&
-                       (!next || *next == Ph::Stop) && kEnLdSlitMs(female_) > 0;
+  // LINE_EN_ND_FIN_RELEASE 1: the same release for an English d after n before a pause ("hand", "friend"). Its opening made no burst at all, and the
+  // d was not heard, where natural readings of such words said alone always keep it.
+  // Hers: 88 -> 101 right of 120 unseen words; at the end of a sentence the error of such words 17 -> 2 %, his too (LINE_EN_ND_FINAL_ONLY).
+  // LINE_EN_ND_FIN_PRESS: the breath through its closure and release (x; < 0: LINE_EN_LD_PRESS).
+  static const VoiceKnob kEnNdFinRelease("LINE_EN_ND_FIN_RELEASE", 0.0f), kEnNdFinPress("LINE_EN_ND_FIN_PRESS", -1.0f);
+  const bool ldFinal = tract_ == Tract::Line && english_ && !sungPhrase_ && tok.ph == Ph::D && tok.shape.dctx == 3 && !unreleased &&
+                       (lastPh_ == Ph::L || (lastPh_ == Ph::N && kEnNdFinRelease(female_) > 0)) && (!next || *next == Ph::Stop) && kEnLdSlitMs(female_) > 0;
   // LINE_ND_VEL_MS: the velum closes this long before its release (< 0: LINE_NASAL_STOP_VEL_MS).
   static const float kNdVelMs = param("LINE_ND_VEL_MS", -1.0f);
   const float nasalVelMs = ndFinal && kNdVelMs >= 0 ? kNdVelMs : enNd && enNdVelMs >= 0 ? enNdVelMs : kNasalStopVelMs;
@@ -12309,7 +12336,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const float kBdgFinPress = param("LINE_BDG_FIN_PRESS", -1.0f);  // (FINAL-BDG agent18; < 0: as above) a final b d g's
     // (G-FINAL-2 agent27 round Y, lab; < 0: as above) a final g's after a back vowel (LINE_GF_PRESS).
     static const float kGfPress = param("LINE_GF_PRESS", -1.0f);
-    const float vstopPress = ldFinal ? kEnLdPress(female_) : finHum ? kFinHumPress(female_) : ndFinal && kNdVstopPress >= 0 ? kNdVstopPress : gfBack && kGfPress >= 0 ? kGfPress
+    const float vstopPress = ldFinal ? (lastPh_ == Ph::N && kEnNdFinPress(female_) >= 0 ? kEnNdFinPress(female_) : kEnLdPress(female_)) : finHum ? kFinHumPress(female_) : ndFinal && kNdVstopPress >= 0 ? kNdVstopPress : gfBack && kGfPress >= 0 ? kGfPress
                              : bdgFin && kBdgFinPress >= 0 ? kBdgFinPress : kLineFinalVstopPress;
     if (tract_ == Tract::Line && nextIsPause && pi.voiced && vstopPress < 1.0f && close.press < 0) {
       close.press = vstopPress;
@@ -12802,6 +12829,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
       if (tract_ == Tract::Line && english_ && !sungPhrase_ && nextWordStart_) {
         if (enThWordX(female_) > 0) rel.lineX = enThWordX(female_);
         if (enThWordFric(female_) > 0) rel.lineFricMul = enThWordFric(female_);
+        rel.ac *= enThWordAc(female_);
       }
     }
     if (tract_ == Tract::Line) {

@@ -135,6 +135,16 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_ND_VEL_MS@f", 60.0f},
     {"LINE_EN_ND_VEL_MS_CS@f", 22.0f},
     {"LINE_EN_ND_VEL_RAMP_MS@f", 8.0f},
+    {"LINE_EN_ND_FIN_RELEASE@f", 1.0f},  // her d at the end of "hand", "friend": let go with a burst, as in "gold"
+    // ... his: the nose shut before the release, as hers, but only at the end of a word before a pause.
+    {"LINE_EN_ND_FIN_RELEASE@m", 1.0f},
+    {"LINE_EN_ND_FIN_PRESS@m", 0.65f},
+    {"LINE_EN_ND_FINAL_ONLY@m", 1.0f},
+    {"LINE_EN_ND_DEVOICE@m", 0.6f},
+    {"LINE_EN_ND_FRIC@m", 2.0f},
+    {"LINE_EN_ND_REL_RE@m", 15.0f},
+    {"LINE_EN_ND_VEL_MS@m", 60.0f},
+    {"LINE_EN_ND_VEL_RAMP_MS@m", 8.0f},
     {"LINE_EN_VB_BURST@f", 5.0f},
     {"LINE_EN_VB_RADIATE@m", 1.0f},
     {"LINE_EN_VB_REL_RE@f", 10.0f},
