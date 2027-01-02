@@ -2048,8 +2048,9 @@ float VocalTractLine::substep(float u0) {
   static const float kExpPhys = param("LINE_EXPAND_PHYS", 1.0f);
   bool physOn = false;
   if (kExpPhys > 0) {
-    static const float kExpC = param("LINE_EXPAND_C", 3.0e-3f), kExpR = param("LINE_EXPAND_R", 15.0f), kExpM = param("LINE_EXPAND_M", 0.002f),
+    static const float kExpC0 = param("LINE_EXPAND_C", 3.0e-3f), kExpR0 = param("LINE_EXPAND_R", 15.0f), kExpM = param("LINE_EXPAND_M", 0.002f),
                        kExpRet = param("LINE_EXPAND_RET", 4.716981f), kExpAmin = param("LINE_EXPAND_AMIN", 0.5f), kExpFRef = param("LINE_EXPAND_FREF", 0.0f);
+    const float kExpC = expandOwnC_ > 0 ? expandOwnC_ : kExpC0, kExpR = expandOwnR_ > 0 ? expandOwnR_ : kExpR0;  // (setExpandTissue)
     // (a closure only: through a z or ð the sink stays the servo's relief valve above LINE_EXPAND_HOLD of the lungs;
     // the element there drew 3-5 cm^3 out of the fricative, "Fees." "These." "Cruise.": the dictionary's final z)
     const bool on = expandFlow_ > 0 && expandClosure_;

@@ -99,6 +99,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_HF_BW@m", 300.0f},  // owner 2026-12-22, by ear, these three: narrower F2 / F3 (1.7-2.7 kHz about 240 -> 185 Hz)
     {"LINE_HF_FC@m", 8000.0f},
     {"LINE_PIRIFORM_Q@m", 12.0f},
+    {"LINE_EN_FIN_HUM_C@m", 0.006f},  // 2027-01-01: final b d g hum to the release ("bag", "tub"; female: off)
     {"RED_FULL@m", 0.5f},  // owner 2026-12-22, by ear: full vowels darker beside r and l
     {"CREAK_END_JIT@f", 0.02f},  // owner 2026-12-25: a tenth of the creak that matched the readings (male 0.01, puhuja.cc)
     {"CREAK_END_SHIM@f", 0.03f},  // likewise (male 0.02)

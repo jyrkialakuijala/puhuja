@@ -301,6 +301,8 @@ class VocalTractLine {
   // the rounding of ʃ. Set before setShape.
   void setConstriction(float halfWidth, float lipCap) { humpHw_ = halfWidth; lipCap_ = lipCap; }
   void setHumpNorm(float k) { humpNorm_ = k; }
+  // LINE_EXPAND_C (cm^5/dyn) and LINE_EXPAND_R (dyn s/cm^5) of this closure's yielding wall (0: the shared ones)
+  void setExpandTissue(float c, float r) { expandOwnC_ = c; expandOwnR_ = r; }
   void setExpandRadiate(float gain) { expandRad_ = gain; }  // added to LINE_EXPAND_RADIATE (eased over 5 ms)
   void setNoiseForce(bool on) { noiseForce_ = on; }  // the jet noise as a force (LINE_NOISE_FORCE_HZ)
   void setExpandLp(float hz) { expandLpHz_ = hz; }  // LINE_EXPAND_LP for now (< 0: LINE_EXPAND_LP; BDG-Z agent20, LINE_BZ_EXPAND_LP)  // LINE_HUMP_NORM's power for now (< 0: LINE_HUMP_NORM; P agent 10, LINE_P_LIQ_NORM)
@@ -422,6 +424,7 @@ class VocalTractLine {
   float lipCapLn_ = 2.9957323f;  // (LINE_LIP_CAP_GLIDE_MS: the rounding now, ln cm^2; ln 20: none)
   float humpNorm_ = -1.0f;  // (setHumpNorm)
   float expandRad_ = 0.0f, expandRadNow_ = 0.0f;  // (setExpandRadiate)
+  float expandOwnC_ = 0.0f, expandOwnR_ = 0.0f;  // (setExpandTissue)
   float expandLpHz_ = -1.0f;  // (setExpandLp)
   float jetD_ = 0, jetMix_ = 1, slitScale_ = 1, jetSmoothMs_ = -1, jetFcMin_ = 0, jetFcMax_ = 0;
   float fricLpr_ = 0;

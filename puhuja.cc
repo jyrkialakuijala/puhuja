@@ -4044,7 +4044,7 @@ static uint64_t eventFields(const Event& e) {
   bit(e.lineJetD >= 0); bit(e.lineX >= 0); bit(e.aspBurst); bit(e.creak >= 0); bit(e.expand >= 0);
   bit(e.inhaleMs > 0); bit(e.speech >= 0); bit(e.lineFricReSmooth >= 0); bit(e.lineHumpNorm > -1.5f);
   bit(e.lineExpandLp > -1.5f);
-  bit(e.lineExpandRad >= 0);
+  bit(e.lineExpandRad >= 0 || e.lineExpandC >= 0);
   bit(e.lineNoiseForce >= 0);
   bit(e.lineExpOffFric >= 0);
   bit(e.lineNoiseLp >= 0);
@@ -11655,6 +11655,16 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   // (FINAL-BDG agent18 round P, lab knobs LINE_BDG_FIN_*; all off by default) a word-final b d g after a vowel
   // (bdgCtx 1), whatever LINE_BDG_CTX says: the dictionary (combo13) hears 13.5 % of them wrong (reference 5.9 %).
   const bool bdgFin = bdgCtx == 1;
+  // His English b d g after a vowel, at the end of a phrase: the voice hums on behind the closed mouth until the release, as
+  // in natural readings (70-250 Hz 10-16 dB under the vowel for 50-160 ms). It was gone 20 ms into the closure, and a silent
+  // closure makes "bag" a "back". It takes all of it together: the folds stay close (LINE_EN_FIN_HUM_AG, cm^2), the breath
+  // does not ease (_PRESS), the wall behind the closure yields more easily (_C, cm^5/dyn; _R, dyn s/cm^5), and its flow is
+  // heard through cheeks and neck (_RAD_B, _D, _G: most for g; a loud hum makes a b an m). _C 0: off, as in her voice,
+  // whose final b d g are heard right without it and turned nasal with it.
+  static const VoiceKnob kFinHumC("LINE_EN_FIN_HUM_C", 0.0f), kFinHumR("LINE_EN_FIN_HUM_R", 5.0f), kFinHumAg("LINE_EN_FIN_HUM_AG", 0.015f), kFinHumPress("LINE_EN_FIN_HUM_PRESS", 1.0f),
+      kFinHumRadB("LINE_EN_FIN_HUM_RAD_B", 0.0f), kFinHumRadD("LINE_EN_FIN_HUM_RAD_D", 0.1f), kFinHumRadG("LINE_EN_FIN_HUM_RAD_G", 0.12f);
+  const bool finHum = bdgFin && kFinHumC(female_) > 0 && english_ && !sungPhrase_;
+  const float finHumRad = (tok.ph == Ph::B ? kFinHumRadB : tok.ph == Ph::D ? kFinHumRadD : kFinHumRadG)(female_);
   const int bdgIdx = tok.ph == Ph::B ? 0 : tok.ph == Ph::D ? 1 : 2;
   {  // (LINE_BDG_CL_AG, < 0: off) the closure glottis there (cm^2): the reference's and a reference reading's closures keep a voice bar
      // 10-15 dB under the vowel to the release; puhuja's died 30 ms in ("Web": -12 -> -43 dB).
@@ -11662,6 +11672,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     if (bdgOn && kBdgClAg >= 0) pi.closureAg = kBdgClAg;
     static const float kBdgFinClAg = param("LINE_BDG_FIN_CL_AG", -1.0f);  // (agent18) ... a final one's (cm^2; < 0: off)
     if (bdgFin && kBdgFinClAg >= 0) pi.closureAg = kBdgFinClAg;
+    if (finHum) pi.closureAg = kFinHumAg(female_);
     static const float kBzClAg = param("LINE_BZ_CL_AG", -1.0f);  // (BDG-Z agent20; < 0: off) ... one before a z's (cm^2; lab 0.03: noise)
     if (bzCtx && kBzClAg >= 0) pi.closureAg = kBzClAg;
   }
@@ -12269,7 +12280,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const float kBdgFinPress = param("LINE_BDG_FIN_PRESS", -1.0f);  // (FINAL-BDG agent18; < 0: as above) a final b d g's
     // (G-FINAL-2 agent27 round Y, lab; < 0: as above) a final g's after a back vowel (LINE_GF_PRESS).
     static const float kGfPress = param("LINE_GF_PRESS", -1.0f);
-    const float vstopPress = ldFinal ? kEnLdPress(female_) : ndFinal && kNdVstopPress >= 0 ? kNdVstopPress : gfBack && kGfPress >= 0 ? kGfPress
+    const float vstopPress = ldFinal ? kEnLdPress(female_) : finHum ? kFinHumPress(female_) : ndFinal && kNdVstopPress >= 0 ? kNdVstopPress : gfBack && kGfPress >= 0 ? kGfPress
                              : bdgFin && kBdgFinPress >= 0 ? kBdgFinPress : kLineFinalVstopPress;
     if (tract_ == Tract::Line && nextIsPause && pi.voiced && vstopPress < 1.0f && close.press < 0) {
       close.press = vstopPress;
@@ -12360,6 +12371,9 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
                                         param("LINE_BDG_FIN_EXP_G", -1.0f)};
     if (bdgFin && kBdgFinExp[bdgIdx] >= 0) close.lineExpand = std::max(kBdgFinExp[bdgIdx], 1e-3f);
     if (vdRadiate > 0) close.lineExpandRad = vdRadiate;
+    close.lineExpandC = finHum ? kFinHumC(female_) : 0.0f;
+    close.lineExpandR = finHum ? kFinHumR(female_) : 0.0f;
+    if (finHum) close.lineExpandRad = finHumRad;
   }
   close.acMs = sealMs;
   close.an = nasalVel ? -1.0f : 0.0f;  // (LINE_NASAL_STOP_VEL_MS: the velum stays open, closed below)
@@ -12577,7 +12591,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
   rel.expandMs = kVoicedExpansionReleaseMs;
   { static const float kBzExpandLp2 = param("LINE_BZ_EXPAND_LP", -1.0f);  // (BDG-Z agent20) back to LINE_EXPAND_LP
     if (bzCtx && kBzExpandLp2 >= 0) rel.lineExpandLp = -1.0f; }
-  if (vdRadiate > 0) rel.lineExpandRad = 0.0f;
+  if (vdRadiate > 0 || finHum) rel.lineExpandRad = 0.0f;
   {  // (D agent9 round J lab knob; <= 1: off) the cavity walls' expansion sink through a z after a d, from the d's release
     static const float kDzZExpand2 = param("LINE_DZ_Z_EXPAND", 0.0f);
     if (tract_ == Tract::Line && tok.ph == Ph::D && next && *next == Ph::Z && kDzZExpand2 > 1.0f) { rel.expand = kDzZExpand2; rel.expandMs = 10; }
@@ -13319,7 +13333,7 @@ void Synth::emitPlosive(const Token& tok, const Ph* next) {
     static const float kNdVPressLeadMs = param("LINE_ND_VPRESS_LEAD_MS", -1.0f), kNdVPressFloor = param("LINE_ND_VPRESS_FLOOR", -1.0f);
     // (FINAL-BDG agent18; < 0: as above) a final b d g after a vowel's own lead and floor
     static const float kBdgFinVpLeadMs = param("LINE_BDG_FIN_VPLEAD_MS", -1.0f), kBdgFinVpFloor = param("LINE_BDG_FIN_VPFLOOR", -1.0f);
-    const float vpLeadMs = ldFinal ? 0.0f : ndFinal && kNdVPressLeadMs >= 0 ? kNdVPressLeadMs : bdgFin && kBdgFinVpLeadMs >= 0 ? kBdgFinVpLeadMs : kLineFinalVPressLeadMs;
+    const float vpLeadMs = ldFinal || finHum ? 0.0f : ndFinal && kNdVPressLeadMs >= 0 ? kNdVPressLeadMs : bdgFin && kBdgFinVpLeadMs >= 0 ? kBdgFinVpLeadMs : kLineFinalVPressLeadMs;
     if (tract_ == Tract::Line && nextIsPause && pi.voiced && !unreleased && vpLeadMs > 0) {
       Event ease{std::max(release - vpLeadMs * ms, t_ + 1.0)};
       ease.press = ndFinal && kNdVPressFloor >= 0 ? kNdVPressFloor : bdgFin && kBdgFinVpFloor >= 0 ? kBdgFinVpFloor : kLineFinalVPressFloor;
@@ -14769,6 +14783,7 @@ float Synth::tick() {
     if (e.lineHumpNorm > -1.5f) line_.setHumpNorm(e.lineHumpNorm);
     if (e.lineExpandLp > -1.5f) line_.setExpandLp(e.lineExpandLp);
     if (e.lineExpandRad >= 0) line_.setExpandRadiate(e.lineExpandRad);
+    if (e.lineExpandC >= 0) line_.setExpandTissue(e.lineExpandC, e.lineExpandR);
     if (e.lineNoiseForce >= 0) line_.setNoiseForce(e.lineNoiseForce > 0);
     if (e.lineExpOffFric >= 0) line_.setExpandOffAllowed(e.lineExpOffFric > 0);
     if (e.lineGlotFc >= 0) line_.setGlotFcScale(e.lineGlotFc);

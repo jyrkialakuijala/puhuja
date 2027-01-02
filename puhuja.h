@@ -154,6 +154,7 @@ struct Event {
   // time belonged to whichever stop was planned last (fed 7 bytes at a time, other samples: chunk invariance, 2026-12-10)
   int8_t lineExpOffFric = -1;
   float lineExpandRad = -1;  // how much of the flow into the yielding wall behind a closure radiates (< 0: unchanged; LINE_EN_VD_RADIATE)
+  float lineExpandC = -1, lineExpandR = 0;  // this closure's own yielding wall (0: the shared one; C < 0: unchanged; LINE_EN_FIN_HUM_C, _R)
   float lineExpandLp = -2;  // the voiced closure's expansion low-pass (Hz; -1: LINE_EXPAND_LP again; < -1: unchanged; BDG-Z agent20)
   float lineNoiseForce = -1;  // the jet noise as a force (LINE_NOISE_FORCE_HZ; 1: on, 0: off; < 0: unchanged)
   float lineHumpNorm = -2;  // the hump's sampling norm power on the line (-1: LINE_HUMP_NORM again; < -1: unchanged; P agent 10)
