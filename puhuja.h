@@ -775,6 +775,7 @@ class Synth {
   struct Switches {
     int vowWordSel = 0;
     bool word1 = false, csNow = false, female = false, englishRows = false;
+    int sharedAo = 0;
     float redTongue = 1, redLip = 1, redJaw = 1, csScale = 1, fScale = 1;
   };
   struct SwitchesHeld;

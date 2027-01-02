@@ -330,6 +330,7 @@ inline const std::map<std::string, float>& tunedDefaults() {
     {"LINE_EN_VQF_12_ALIP", -0.4723f},
     {"LINE_EN_VQF_12_AOR", 0.207504f},
     {"LINE_EN_VQF_12_APH", -0.0417745f},
+    {"LINE_EN_AO_BORROW_SHARED@f", 11.0f},  // her aʊ ends on English ɔ ("out", "now": heard whole 98 of 110, with the shared one 69)
   };
   return m;
 }

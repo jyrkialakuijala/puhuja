@@ -305,6 +305,7 @@ thread_local int vowWordSel = 0;  // (per thread, and each voice's own while it 
 thread_local bool gWord1 = false;
 // The current token is English speech (Synth::emit sets it per token): English has vowel rows of its own.
 thread_local bool gEnglishRows = false;
+thread_local int gSharedAo = 0;  // the English vowels mixed toward the shared ɔ row and not English ɔ (borrowedAo)
 // kLineVowels with English's own values: LINE_EN_V<n>_* (a row's values, F1 F2 F3 its formants in lineShapeFor's blend), set in
 // tuned_defaults.h; one that is not set is the row's that all languages share. The judge of the fits knows English vowels only.
 static const LineVowelRow* englishVowelRows() {
@@ -1478,12 +1479,12 @@ thread_local float vqfScale = 1.0f;
 static Synth::Switches threadSwitches() {
   Synth::Switches s;
   s.vowWordSel = vowWordSel, s.word1 = gWord1, s.csNow = vqCsNow, s.female = vqFemale;
-  s.redTongue = gRedTongueW, s.redLip = gRedLipW, s.redJaw = gRedJawW, s.csScale = vqCsScale, s.fScale = vqfScale, s.englishRows = gEnglishRows;
+  s.redTongue = gRedTongueW, s.redLip = gRedLipW, s.redJaw = gRedJawW, s.csScale = vqCsScale, s.fScale = vqfScale, s.englishRows = gEnglishRows, s.sharedAo = gSharedAo;
   return s;
 }
 static void setThreadSwitches(const Synth::Switches& s) {
   vowWordSel = s.vowWordSel, gWord1 = s.word1, vqCsNow = s.csNow, vqFemale = s.female;
-  gRedTongueW = s.redTongue, gRedLipW = s.redLip, gRedJawW = s.redJaw, vqCsScale = s.csScale, vqfScale = s.fScale, gEnglishRows = s.englishRows;
+  gRedTongueW = s.redTongue, gRedLipW = s.redLip, gRedJawW = s.redJaw, vqCsScale = s.csScale, vqfScale = s.fScale, gEnglishRows = s.englishRows, gSharedAo = s.sharedAo;
 }
 void vowelQuality(Ph ph, TractShape* s, bool colour) {
   struct T {
@@ -4309,6 +4310,16 @@ namespace {
 // LPC on single words: puhuja's oʊ holds F2 1170-1290 (male) / 1400-1500 (female) to its end with F1 falling to
 // 320-340 and F3 to 1900-2150; the reference's F2 falls steadily 1250 -> 830-900 (female ~1000), F1 500 -> 400-440, F3
 // level 2400-2500. The ʊ end takes u's row, a fronted American u (fitted 303/1205/2049).
+// The ɔ that another English vowel is mixed toward. English ɔ has a narrow row of its own (LINE_EN_V12_*), heard as an l in a
+// mixture; the vowels in LINE_EN_AO_BORROW_SHARED take the row that all languages share: 1 the start of oʊ, 2 its end, 4 the end of
+// aʊ, 8 ʊ. (Synth::emit sets gSharedAo per token, by voice.)
+bool borrowedAo(int vowel, TractShape* out) {
+  const bool own = gEnglishRows;
+  if (gSharedAo & vowel) gEnglishRows = false;
+  const bool have = lineShapeOf(Ph::AO, out);
+  gEnglishRows = own;
+  return have;
+}
 // The o start: the ə mix (LINE_OW_START_AH, 0.5 as before), then toward ɔ (LINE_OW_START_AO), lip area / length x
 // LINE_OW_START_LIP / _LIPL.
 const float kLineOwStartAh = param("LINE_OW_START_AH", 0.5167296f);
@@ -4318,7 +4329,7 @@ void owStartShape(TractShape* sh) {
   static const float kAoCs = param("LINE_OW_START_AO_CS", 0.2806944f);
   const float ao = csv(kAo, kAoCs);
   TractShape o;
-  if (ao > 0 && lineShapeOf(Ph::AO, &o)) *sh = lineShapeMix(*sh, o, ao);
+  if (ao > 0 && borrowedAo(1, &o)) *sh = lineShapeMix(*sh, o, ao);
   if (kLip != 1.0f) sh->aLip *= kLip;
   if (kLipL != 1.0f) sh->lLip *= kLipL;
 }
@@ -4333,7 +4344,7 @@ void owEndShape(TractShape* sh) {
   const float ao = csv(kAo, kAoCs), lip = csv(kLip, kLipCs);
   TractShape o;
   if (kUh > 0 && lineShapeOf(Ph::UH, &o)) *sh = lineShapeMix(*sh, o, kUh);
-  if (ao > 0 && lineShapeOf(Ph::AO, &o)) *sh = lineShapeMix(*sh, o, ao);
+  if (ao > 0 && borrowedAo(2, &o)) *sh = lineShapeMix(*sh, o, ao);
   if (lip != 1.0f) sh->aLip *= lip;
   if (kLipL != 1.0f) sh->lLip *= kLipL;
   if (kAc != 1.0f) sh->ac *= kAc;
@@ -4627,7 +4638,7 @@ void uhShape(TractShape* sh, Ph prev, const Ph* next, bool female, bool english)
   if (u > 0 && lineShapeOf(Ph::U, &o)) *sh = lineShapeMix(*sh, o, std::min(u, 1.0f));
   if (kSw > 0 && lineShapeOf(Ph::Schwa, &o)) *sh = lineShapeMix(*sh, o, kSw);
   if (kIh > 0 && lineShapeOf(Ph::IH, &o)) *sh = lineShapeMix(*sh, o, kIh);
-  if (ao > 0 && lineShapeOf(Ph::AO, &o)) *sh = lineShapeMix(*sh, o, ao);
+  if (ao > 0 && borrowedAo(8, &o)) *sh = lineShapeMix(*sh, o, ao);
   // Before an ɹ ("sure", "tour", "insure"): the male reference holds F2 ~900 Hz (back, rounded) for ~90 ms before the r-colour,
   // puhuja 1200 with F3 falling from a third in, heard as ɝ ("sir", "answer"): toward o (LINE_UH_R_MIX_O), lips x
   // LINE_UH_R_LIPA.
@@ -4709,6 +4720,8 @@ void Synth::emit(const Token& tok, const Ph* next) {
   }
   curPh_ = tok.ph;
   gEnglishRows = english_ && !sungPhrase_;
+  static const VoiceKnob kSharedAo("LINE_EN_AO_BORROW_SHARED", 15.0f);
+  gSharedAo = int(kSharedAo(female_));
   const int wordsBefore = wordsSincePause_;  // (a pause token still belongs to the phrase it ends)
   const int leftBefore = curPhraseLeft_;
   if (tok.ph == Ph::Stop) wordsSincePause_ = 0, curPhraseLeft_ = 0;
@@ -6752,7 +6765,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     if (have && tok.ph == Ph::UH && lastPh_ == Ph::O && shapePh == Ph::U) {
       owEndShape(&sh);
       TractShape ao;
-      if (female_ && kOwFEndAo > 0 && lineShapeOf(Ph::AO, &ao)) sh = lineShapeMix(sh, ao, kOwFEndAo);
+      if (female_ && kOwFEndAo > 0 && borrowedAo(2, &ao)) sh = lineShapeMix(sh, ao, kOwFEndAo);
       if (female_ && kOwFEndLip != 1.0f) sh.aLip *= kOwFEndLip;
       if ((tok.shape.owctx & 8) && kOwhLip != 1.0f) sh.aLip *= kOwhLip;
       if ((tok.shape.owctx & 8) && kOwhAc != 1.0f) sh.ac *= kOwhAc;
@@ -6800,7 +6813,7 @@ void Synth::emit(const Token& tok, const Ph* next) {
     }
     if (have && tok.ph == Ph::UH && lastPh_ == Ph::A && shapePh == Ph::O && awEndAo > 0) {
       TractShape ao;  // aʊ's end toward ɔ: open and back (see kLineAwEndAo)
-      if (lineShapeOf(Ph::AO, &ao)) sh = lineShapeMix(sh, ao, awEndAo);
+      if (borrowedAo(4, &ao)) sh = lineShapeMix(sh, ao, awEndAo);
     }
     if (have && tok.ph == Ph::UH && lastPh_ == Ph::A && shapePh == Ph::O && kLineAwEndA > 0) {
       TractShape a;  // ... or stops short of it, part way back to the a (LINE_AW_END_A)
